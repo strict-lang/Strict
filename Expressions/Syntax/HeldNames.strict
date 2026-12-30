@@ -12,8 +12,8 @@ Types Texts
 	HeldNames(("has rows List(Mill)", "has Count = 3", "has numbers", "has mills")).Types.Length is 0
 	HeldNames(("has mill", "has compass", "mutable tower = Tower(2)")).Types is ("Mill", "Compass", "Tower")
 	for lines
-		tokens = Tokenizer(value).Tokens
-		if tokens.Length > 1 and tokens.First is in starts and value.StartsWith("\t") is false
+		tokens = value.StartsWith(starts.First) or value.StartsWith(starts(1)) then Tokenizer(value).Tokens else List(Text)
+		if tokens.Length > 1 and tokens.First is in starts
 			name = tokens.Length is 2 then FindType(tokens(1)) else tokens(tokens(2) is "=" and tokens.Length > 3 then 3 else 2)
 			if name.Lower is not name and name is not in plain and (tokens.Length < 4 or tokens(3) is not given)
 				name
@@ -21,25 +21,24 @@ FindType(member Text) Text
 	Garden.FindType("mill") is "Mill" and Garden.FindType("Mills") is "Mills" and Garden.FindType("mills") is "mills"
 	isList = member.EndsWith("s") and member.EndsWith("ss") is false
 	isList then member else member(0).Upper + member.Substring(1)
-Names(held Texts) Texts
-	Garden.Names(mill) is ("Plain", "Parts", "Wheel")
-	HeldNames(List(Text) + "\tWheel(1, 2)").Names(mill).Length is 0
-	HeldNames(("Go(by Plain) Number", "\tPlain(1)")).Names(mill).Length is 0
-	mutable found = List(Mutable(Text))
-	for lines
-		if value.StartsWith("\t")
-			found = found + Tokenizer(value.TrimStart).Tokens
-	for found.Unique
-		if value.Lower is not value and IsHeld(value, Kind(held, value))
-			value
+IsUsed(name Text) Boolean
+	Garden.IsUsed("Plain") and Garden.IsUsed("Wheel") and Garden.IsUsed("Rows") is false
+	Garden.IsUsed("Count") is false and Garden.IsUsed("Tower") is false
+	IsHeld(name, listed)
+IsShort(held Texts, name Text) Boolean
+	Garden.IsShort(mill, "Plain") and Garden.IsShort(mill, "Parts") and Garden.IsShort(mill, "Wheel")
+	Garden.IsShort(mill, "Rows") is false and Garden.IsShort(mill, "Count") is false
+	HeldNames(List(Text) + "\tWheel(1, 2)").IsShort(mill, "Wheel") is false
+	HeldNames(("Go(by Plain) Number", "\tPlain(1)")).IsShort(mill, "Plain") is false
+	IsHeld(name, Kind(held, name))
 Kind(held Texts, name Text) Text
 	Garden.Kind(mill, "Plain") is called and Garden.Kind(mill, "Wheel") is single
 	Garden.Kind(mill, "Parts") is listed and Garden.Kind(mill, "Rows") is listed
 	Garden.Kind(mill, "Other") is ""
 	for held
-		tokens = Tokenizer(value).Tokens
-		start = tokens.Length > 0 and tokens.First is in starts then 1 else 0
 		if value.StartsWith(name) or value.StartsWith("has " + name + " ") or value.StartsWith("mutable " + name + " ")
+			tokens = Tokenizer(value).Tokens
+			start = tokens.First is in starts then 1 else 0
 			if tokens(start) is name and tokens.Length > start + 1
 				isListed = tokens(start + 1) is "List" or tokens(start + 1).EndsWith("s")
 				return tokens(start + 1) is given then called else (isListed then listed else single)
@@ -52,7 +51,7 @@ IsHeld(name Text, kind Text) Boolean
 		return false
 	mutable isUsed = false
 	for lines
-		tokens = Tokenizer(value).Tokens
+		tokens = value.IndexOf(name) >= 0 then Tokenizer(value).Tokens else List(Text)
 		if name is in tokens
 			isUsed = true
 			if value.StartsWith("\t") is false or IsFit(tokens, name, kind) is false
