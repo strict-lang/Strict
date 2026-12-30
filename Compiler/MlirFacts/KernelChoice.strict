@@ -121,8 +121,11 @@ ReductionNames Texts
 	KernelChoice(DualSumming, 4).ReductionNames is ("sum", "total")
 	KernelChoice(DualSumming, 4).IsParallel
 	KernelChoice(StepFacts.Doubling, 2).ReductionNames.Length is 0
+	KernelChoice(TwoListLoop.OuterSample, 2).ReductionNames.Length is 0
 	carried = StepEntry(function, position).Carried
-	if StepEntry(function, position).IsCollecting or carried.Length is 0 or carried.Length > 4
+	if StepEntry(function, position).IsCollecting or TwoListLoop(function, position).InnerLoop >= 0 or (
+		carried.Length is 0 or carried.Length > 4
+	)
 		return List(Text)
 	for carried
 		isValue = KindFacts(function).VariableKind(position, value) is in valueKinds
