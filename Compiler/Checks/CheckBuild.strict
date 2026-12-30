@@ -286,7 +286,8 @@ CheckCompilerTouch(folder Text, helper Text, stored Number) slow
 	tB = Process.RunTool(helper, touch + Tool + "\" -1000000000", shortSeconds)
 	isNew = File(folder + changeTested).Modified is not stored
 	if tA.exitCode is not 0 or tB.exitCode is not 0 or t2.exitCode is not 0 or isNew is false
-		return Error("ChangedCompilerReusedOldBytecode: " + folder)
+		told = t2.Output + t2.error + tA.Output + tB.Output
+		return Error("ChangedCompilerReusedOldBytecode: " + folder + ", rebuilt " + isNew + "\n" + told)
 	if Build(folder, nativeChange, "") is Error
 		return Error("NativeChangeInitFailed")
 	for ("Networking/native/Hmac.c", "Networking/Hmac.strict")
