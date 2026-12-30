@@ -1,0 +1,4 @@
+has Width Number
+Size(wide Number, tall Number) Number
+	Trestle(3).Size(2, 4) is 14
+	Width * wide + tall * 2

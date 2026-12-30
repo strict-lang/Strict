@@ -1,0 +1,7 @@
+has trestle
+Tall Number
+	Gantry(Trestle(3)).Tall is 4
+	Size(2, 4).Height
+Reach Number
+	Gantry(Trestle(3)).Reach is 14
+	trestle.Size(2, 4)
