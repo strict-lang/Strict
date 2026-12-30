@@ -41,7 +41,7 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	cache = NativeCache(arguments(0), rest)
 	reason = BuildProfile.Reason(cache)
 	mutable profile = BuildProfile(answer = answer)
-	isStopped = reason is "" and arguments(0) is building and IsRefused(rest)
+	isStopped = reason is "" and arguments(0) is building and IsRefused(rest, true)
 	mutable result = isStopped then Error(releaseRefused) else OutsideTests.Rerun(cache, reason)
 	if reason is not ""
 		result = profile.Compile(cache, emission, reason)
@@ -158,7 +158,8 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 	changed = ParallelTests(logger, rest(0)).ChangedFiles(
 		ran, PendingStore.Empty.FillStamps(before.stamps, ran, answer), rest(1)
 	)
-	judged = LaterTests.IsLater(rest) then 0 else ReleaseFolder(
+	isPlainBuild = IsPlain(rest) or Path(rest(0)).FileName.text is selfBuild
+	judged = LaterTests.IsLater(rest) or isPlainBuild is false then 0 else ReleaseFolder(
 		logger, rest(0), isPlain = IsPlain(rest), way = plain.way
 	).Judge(
 		ran, rest(1), IsPlain(rest), changed
@@ -175,7 +176,7 @@ IsMobile(rest Texts) Boolean
 	NativeCompiler.IsMobile((unbuilt, ".", windows)) is false and NativeCompiler.IsMobile((unbuilt, ".")) is false
 	configured = Configure(Options(rest))
 	configured.isAndroid or configured.isIOS
-IsRefused(rest Texts) Boolean native
+IsRefused(rest Texts, isCached = false) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error
 	NativeCompiler.IsRefused((refusedApp, ".")) is false
@@ -186,7 +187,9 @@ IsRefused(rest Texts) Boolean native
 	if isSelf or (build.isReleased or build.isCrossing or build.isWeb or IsMobile(rest)) is false
 		return false
 	tool = Executable(rest(1), Process.Current.executable)
-	ReleaseFolder(logger, rest(0), tool, build.isWeb and build.isEdited, isFull = build.isFull).IsRefused(rest(1))
+	ReleaseFolder(
+		logger, rest(0), tool, build.isWeb and build.isEdited, isFull = build.isFull
+	).IsRefused(rest(1), isCached)
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty, isClean = false)
 	cached = emission
 	options = Options(rest)
