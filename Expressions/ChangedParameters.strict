@@ -15,6 +15,7 @@ constant building = Scope("from", "inner,name")
 constant shaped = Scope(("inner", "dot"), ("Shape", "Dot"))
 constant widening = ("has Size", "Wide Number", "\tWidth is 3", "\tWidth * 2", "Twice = Wide + Size.High")
 constant Sized = ChangedParameters(widening + ("Free Number", "\tRange(1, 2).Length"))
+constant sizing = ChangedParameters(("has Name Text", "Size Number", "\tName.Length", "Box(zoom Number)", "\tSize(zoom, 3) + Size"))
 constant shaping = (TypeShape("Area Number"), TypeShape("has a Number"))
 Add(scope Scope) Scope
 	Painted.TypeOf("Paint touches 0") is "!Next" and Painted.TypeOf("Paint touches 1") is "Floor"
@@ -102,7 +103,8 @@ Uses(at Number) List(TokenUses)
 AddShorts(scope Scope, members Texts) Scope
 	Sized.AddShorts(KnownTypes.NoMembers, "Size").types is ("Width", "Wide Size. High", "Range.")
 	Reading.AddShorts(KnownTypes.NoMembers, List(Text)).names.Length is 0
-	own = TypeShape(lines).MethodScope.names
+	sizing.AddShorts(KnownTypes.NoMembers, "Name").TypeOf("Box shorts") is "Size. Size"
+	own = TypeShape(lines).MethodScope.names + Called
 	mutable added = scope
 	for members.Length is 0 then List(Number) else Headers
 		mutable called = List(Mutable(Text))
@@ -110,6 +112,12 @@ AddShorts(scope Scope, members Texts) Scope
 			called = called + ShortNames(value, members).Names(own)
 		added = AddNamed(added, Tokenizer(lines(value)).Tokens.First + Short, called.Unique)
 	added
+Called Texts
+	sizing.Called is ("Box(") and painting.Called is ("Paint(", "Pass(", "Copy(", "Set(")
+	for Headers
+		header = Tokenizer(lines(value)).Tokens
+		if header.Length > 1 and header(1) is ShortNames.Opening
+			header(0) + ShortNames.Opening
 Statements(at Number) List(Texts)
 	Sized.Statements(4) is (List(Texts) + ("Wide", "+", "Size", ".", "High"))
 	Sized.Statements(1).Length is 1

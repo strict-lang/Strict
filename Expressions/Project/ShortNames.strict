@@ -2,6 +2,7 @@ has tokens Texts
 has members Texts
 constant generics = ("List", "Dictionary", "Mutable", "Iterator")
 constant based = ("Number", "Text", "Boolean", "Character", "Error", "Numbers", "Texts")
+constant Opening = "("
 constant tests = ("is", "not", "in")
 constant Named = ShortNames(("Go", "(", "Low", "=", "2", ",", "High", ")"), List(Text))
 constant Typed = ShortNames(("Dictionary", "(", "Text", ",", "Sum", ")"), List(Text))
@@ -10,15 +11,19 @@ constant Ranged = ShortNames(("Range", "(", "2", ")"), List(Text))
 constant Summed = ShortNames(("Sum", "*", "2"), List(Text))
 Names(own Texts) Texts
 	Widened.Names(List(Text)) is ("Width", "Size.", "Low")
-	ShortNames(("Wide", "*", "Limit", "(", "2", ")"), "Size").Names("Limit") is ("Wide", "Limit")
+	ShortNames(("Wide", "*", "Limit", "(", "2", ")"), "Size").Names(("Limit", "Limit(")) is ("Wide", "Limit")
+	ShortNames(("Limit", "(", "2", ")"), "Size").Names("Limit") is ("Limit.")
 	ShortNames(("count", "*", "2"), "Size").Names(List(Text)).Length is 0
 	Summed.Names(List(Text)) is ("Sum") and Named.Names(List(Text)) is ("Go.", "High")
 	Typed.Names("Text").Length is 0 and Ranged.Names(List(Text)) is ("Range.")
 	for tokens
 		isName = value.Lower is not value and value(0).Lower is not value(0) and IsFree(index)
-		isOwn = value is in own
+		isOwn = (value + (IsCalled(index) then Opening else "")) is in own
 		if isName and IsType(index) is false and (isOwn or IsBased(index) is false)
 			value + (isOwn is false and IsUsed(index) then "." else "")
+IsCalled(at Number) Boolean
+	Ranged.IsCalled(0) and Summed.IsCalled(0) is false and Ranged.IsCalled(3) is false
+	at + 1 < tokens.Length and tokens(at + 1) is Opening
 IsFree(at Number) Boolean
 	ShortNames(("Size", ".", "Low"), "Size").IsFree(2) and ShortNames(("size", ".", "Low"), "size").IsFree(2) is false
 	ShortNames(("a", ".", "Size", ".", "Low"), "Size").IsFree(4) is false
