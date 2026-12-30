@@ -1,6 +1,6 @@
 constant CrashExitCode = 128
 constant maxChildren = 16
-constant workerBytes = 4e8
+constant workerBytes = 2e9
 constant pendingPath = "./obj/output/Pending/Go.strict"
 constant pendingFile = BinaryFile(pendingPath)
 constant pendingFolder = Directory.Create("./obj/output/Pending") is not Error
@@ -126,7 +126,10 @@ Remove(folder Text) Number
 	removed
 RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 	Folders.RunFolders(List(Text)) is 0 and Folders.RunFolders(List(Text) + "version") is 0
-	limit = ToolRunner.Wave(GpuMemory.HostAvailable, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
+	ToolRunner.Wave(CommandLimit.Leave(8e9, 42), 16, workerBytes, 16) is 4
+	ToolRunner.Wave(CommandLimit.Leave(64e9, 16), 16, workerBytes, 16) is 6
+	room = CommandLimit.Leave(GpuMemory.HostAvailable)
+	limit = ToolRunner.Wave(room, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
 	mutable failed = 0
 	runner = CachePrune.Runner(Process.Current.executable)
 	for Process.RunToolBatch(runner, arguments, ToolOptions(CommandLimit.Allow, limit = limit))
