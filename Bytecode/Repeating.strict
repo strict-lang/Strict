@@ -57,6 +57,12 @@ Enumerate(loop Node) Node
 	type = loop.children(0).text
 	listed = Parser(Tokenizer("(" + type + "." + Text.Combine(named, ", " + type + ".") + ")").Tokens).Parse
 	Node(NodeKind.For, loop.text, (listed, loop.children.Last), loop.line)
+Allow(loop Node, block CodeBlock) Node
+	Plain.Allow(Limited, CodeBlock.Empty) is Limited
+	mixed = InstanceCheck(values.inference).Loop(loop, block.scope, values.methods)
+	if mixed is not ""
+		return Error(mixed + ", " + values.target.TypeName + ".strict:line " + InstanceCheck.Line(loop, block.scope))
+	Hold(loop, block)
 Hold(loop Node, block CodeBlock) Node
 	Plain.Hold(Limited, CodeBlock.Empty) is Limited
 	Plain.Hold(Limited, around).children.First to Text is "let held2x0 = outer.index"

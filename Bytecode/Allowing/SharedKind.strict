@@ -119,7 +119,8 @@ Open(scope Scope) Scope
 Read(type Text, block CodeBlock) CodeBlock
 	Checking.Read("Checker", Loaded).instructions.Last.texts is ("check", "Checker")
 	Checking.Read("Desk", Loaded) is Loaded
-	kind = Kind(type)
+	Checking.Read("Number or Text", Loaded).instructions.Last.texts is ("check", "Number or Text")
+	kind = TypeParts(type).Split(TypeParts.OrText).Length > 1 then type else Kind(type)
 	if kind is "" or IsLoose(kind) and IsOpen(block.scope) is false
 		return block
 	last = block.instructions.Last

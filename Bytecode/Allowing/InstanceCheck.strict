@@ -2,25 +2,104 @@ has inference TypeInference
 constant Marker = " instance"
 constant refused = ("ArgumentTypeMismatch", "MethodNotFound", "OperatorNeedsOneMember")
 constant Plain = InstanceCheck(TypeInference(KnownTypes.Sample, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant held = InstanceCheck(TypeInference(Composition.Partial.types, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant given = Scope(("count", Marker), ("Count", "Show(Count)"))
 constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
+constant shown = compared + ("to", "+", "<", ">")
+constant keyed = "Dictionary("
+constant mapped = "Dictionary(Text, Number)"
 constant within = " in "
 constant open = "T(a Generic)"
 constant generics = "Generics"
 constant filled = "T(a Halver)"
 constant pair = "Dictionary(Generic, Generic)"
 constant count = Node(NodeKind.Identifier, "count")
+constant told = Parser(Tokenizer("count to Text").Tokens).Parse
+constant oneType = "OperatorNeedsOneType"
+constant Placed = " instance line"
+constant twoLines = Node(NodeKind.For, Keyword.For, List(Node) + count, 2)
+constant doubled = Parser(Tokenizer("count * 2").Tokens).Parse
+constant hashed = Parser(Tokenizer("count to HashCode").Tokens).Parse
+constant failed = Parser(Tokenizer("count is Error").Tokens).Parse
+constant untold = OrTypeRules.Rule + ": Number or Boolean" + OrTypeRules.Untold + " in Show(Count)"
 constant missing = Parser(Tokenizer("count.Missing").Tokens).Parse
 Issue(node Node, scope Scope, current Scope) Text
 	Plain.Issue(missing, given, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing in Show(Count)"
 	Plain.Issue(missing, Scope("count", "Count"), KnownTypes.NoMembers) is ""
 	Plain.Issue(Parser(Tokenizer("count.Twice").Tokens).Parse, given, KnownTypes.NoMembers) is ""
 	Plain.Issue(Parser(Tokenizer("count is \"a\"").Tokens).Parse, given, KnownTypes.NoMembers) is ""
+	constant chosen = Scope(("count", Marker), ("Number or Boolean", "Show(Count)"))
+	Plain.Issue(told, chosen, KnownTypes.NoMembers) is untold
 	name = scope.TypeOf(Marker)
-	if name is "" or node.text is in compared
+	if name is ""
 		return ""
+	mixed = Mix(node, scope, current)
+	if mixed is not "" or node.text is in compared
+		return mixed is "" then "" else mixed + within + name
 	issue = FileCheck(inference, List(Text)).MethodIssue(node, scope, current)
 	issue.Split(":").First is in refused then Place(issue, name) else ""
+Ask(node Node, scope Scope, current Scope) Text
+	constant either = Scope("count", "Number or Text")
+	Plain.Ask(told, either, KnownTypes.NoMembers) is "" and Plain.Ask(count, either, KnownTypes.NoMembers) is ""
+	Plain.Ask(missing, either, KnownTypes.NoMembers).StartsWith("OperatorNeedsOneType: count is a Number or Text, ")
+	Plain.Ask(hashed, either, KnownTypes.NoMembers).StartsWith("OperatorNeedsOneType: count is a Number or Text, ")
+	Plain.Ask(doubled, either, KnownTypes.NoMembers).StartsWith("OperatorNeedsOneType: count is a Number or Text, ")
+	isCall = node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
+	checked = FileCheck(inference, List(Text))
+	if isCall
+		called = checked.MethodIssue(node, scope, current)
+		return called.StartsWith(oneType) then called else ""
+	joined = TextJoins(inference).Issue(node, scope, current)
+	asked = joined is "" then BranchTypes(inference).Alone(node, scope, current) else joined
+	asked.StartsWith(oneType) then asked else ""
+Step(node Node, block CodeBlock) CodeBlock
+	constant marked = CodeBlock.Empty.Declare(Marker, "Show(Count)")
+	InstanceCheck.Step(twoLines, marked).scope.TypeOf(Placed) is "2" and InstanceCheck.Step(count, marked) is marked
+	InstanceCheck.Step(twoLines, CodeBlock.Empty) is CodeBlock.Empty
+	InstanceCheck.Line(count, InstanceCheck.Step(twoLines, marked).scope) is "2"
+	isPlaced = node.line > 0 and block.scope.TypeOf(Marker) is not ""
+	scope = isPlaced then block.scope.With(Placed, node.line to Text) else block.scope
+	isPlaced then CodeBlock(block.instructions, block.register, block.nextId, scope) else block
+Line(node Node, scope Scope) Text
+	InstanceCheck.Line(twoLines, given) is "2" and InstanceCheck.Line(count, given) is "0"
+	kept = scope.TypeOf(Placed)
+	node.line > 0 or kept is "" then node.line to Text else kept
+Loop(node Node, scope Scope, current Scope) Text
+	constant mixed = Scope(("count", Marker), ("List(Count, Numbers)", "Show(Count)"))
+	Plain.Loop(twoLines, mixed, KnownTypes.NoMembers) is "NotIterable: count is a List(Count, Numbers) in Show(Count)"
+	Plain.Loop(twoLines, given, KnownTypes.NoMembers) is "" and Plain.Loop(count, mixed, KnownTypes.NoMembers) is ""
+	Plain.Loop(twoLines, Scope("count", "List(Count, Numbers)"), KnownTypes.NoMembers) is ""
+	name = scope.TypeOf(Marker)
+	if name is "" or node.HasValue is false
+		return ""
+	isPair = MethodBodies.Pair(inference.TypeOf(node.children.First, scope, current)).Length > 0
+	looped = ScopedStatement(node, scope, 1)
+	issue = isPair then FileCheck(inference, List(Text)).NotIterable(looped, current) else ""
+	issue is "" then "" else issue + within + name
+Mix(node Node, scope Scope, current Scope) Text
+	Plain.Mix(count, Scope("count", "Number or Boolean"), KnownTypes.NoMembers) is ""
+	Plain.Mix(told, Scope("count", "Number or Text"), KnownTypes.NoMembers) is ""
+	Plain.Mix(told, Scope("count", "Texts or Number or Text"), KnownTypes.NoMembers).IndexOf(": Texts or Text, ") > 0
+	Plain.Mix(failed, Scope("count", "Number or Boolean"), KnownTypes.NoMembers) is ""
+	asked = Ask(node, scope, current)
+	isShown = node.text is in shown and node.children.Last.text is not TypeName.Error
+	for asked is "" and isShown then node.children else List(Node)
+		kinds = TypeParts(inference.TypeOf(value, scope, current)).Split(TypeParts.OrText)
+		for first, second in kinds, kinds
+			if kinds.Index(first) < kinds.Index(second) and IsApart(first, second)
+				return OrTypeRules.Rule + ": " + first + TypeParts.OrText + second + OrTypeRules.Untold
+	asked
+IsApart(first Text, second Text) Boolean
+	Plain.IsApart("Number", "Boolean") and Plain.IsApart("Number", "Text") is false
+	Plain.IsApart("Text", mapped) and Plain.IsApart(mapped, "Texts") and held.IsApart("Lone", "Text")
+	Plain.IsApart(mapped, "Dictionary(Text, Text)") and Plain.IsApart(mapped, "Number") is false
+	branches = BranchTypes(inference)
+	if second.StartsWith(keyed) and first.StartsWith(keyed) is false
+		return IsApart(second, first)
+	if first.StartsWith(keyed)
+		return second is TypeName.Text or second.StartsWith(keyed) or branches.IsUntold(TypeName.Text, second)
+	records = Composition(inference.types)
+	branches.IsUntold(records.Unwrap(first), records.Unwrap(second))
 Return(node Node, scope Scope, current Scope, declared Text) Text
 	Plain.Return(count, given, KnownTypes.NoMembers, TypeName.Text).EndsWith("a Count is returned for Text in Show(Count)")
 	Plain.Return(count, given, KnownTypes.NoMembers, "Count") is ""

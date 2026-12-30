@@ -7,7 +7,11 @@ Element Text
 	MixedList(("Number", "List(Text)")).Element is "List(Text) or Number"
 	MixedList(("Spot", "Character")).Element is "Character or Spot"
 	MixedList(("Numbers", "List(Number, Text)", "Texts")).Element is "Numbers, List(Number, Text)"
-	hasPlain = (kinds - Plain - "Character").Length < kinds.Length
+	Spell(kinds)
+Spell(held Texts) Text
+	MixedList(("Mark", "Numbers")).Spell(("Number", "Numbers")) is "Mark or Numbers"
+	MixedList(("Mark", "Numbers")).Spell(("Mark", "Numbers")) is "Mark, Numbers"
+	hasPlain = (held - Plain - "Character").Length < held.Length
 	hasPlain then Text.Combine(kinds.Sorted, OrText) else Text.Combine(kinds.Slice(0, kinds.Length.Minimum(2)), ", ")
 Flat Texts
 	MixedList(("Number", "Number or Text", "Text")).Flat is ("Number", "Text")

@@ -296,7 +296,9 @@ Collect(node Node, scope Scope, current Scope) Text
 		if value is not in kinds and Composition(types).IsMixed(value, kinds.First, node.children.Length > 2)
 			kinds.Add(value)
 	merged = kinds.Length > 1 then Composition.Merge(kinds) else kinds
-	held = node.children.Length is 2 then Text.Combine(merged, ", ") else MixedList(merged).Element
+	isPlain = node.children.Length is 2 or merged.Length is 1
+	inner = isPlain then merged else BranchTypes(value).Unwrap(node, scope, current)
+	held = node.children.Length is 2 then Text.Combine(merged, ", ") else MixedList(merged).Spell(inner)
 	common = merged.Length is 1 then BranchTypes(value).Common(node, merged.First, scope, current) else first
 	merged.Length is 1 then Instantiation(types).Plural(common) else ListFits.Opening + held + ")"
 BinaryType(node Node, scope Scope, current Scope) Text
@@ -355,7 +357,7 @@ ConditionalType(node Node, scope Scope, current Scope) Text
 	first = types.IsPlural(thenType) then types.ElementType(thenType) else thenType
 	elseType = first is in (TypeName.Range, TypeName.Character) then TypeOf(node.children(1), narrowed, current) else ""
 	common = BranchTypes(value).Common(node, thenType, narrowed, current)
-	types.IsPlural(elseType) or elseType is TypeName.Text then elseType else common
+	types.IsPlural(elseType) and thenType is not TypeName.Character or elseType is TypeName.Text then elseType else common
 Converter(source Text, type Text) Text
 	Colors.Converter(TypeName.Text, TypeName.Text) is "" and Colors.Converter(TypeName.Number, TypeName.Text) is ""
 	Colors.Converter(TypeName.Text, TypeName.Number) is "" and Colors.Converter("Hash", "Color") is ""

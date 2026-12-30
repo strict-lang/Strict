@@ -1,0 +1,32 @@
+has separator Text
+Join(items List(Any)) Text
+	GivenKinds(" ").Join((5, "a")) is "5 a "
+	GivenKinds(" ").Join(("c", "d")) is "c d "
+	GivenKinds("-").Join((5, 6, 7)) is "5-6-7-"
+	mutable told = ""
+	for items
+		told = told + value + separator
+	told
+Keep(items List(Generic)) Text
+	GivenKinds("").Keep((5, "a")) is "5a"
+	GivenKinds("").Keep(("b", 7, 8)) is "b78"
+	mutable told = separator
+	for items
+		told = told + (value to Text)
+	told
+Show(items List(Any)) Text
+	GivenKinds(":").Show((5, "a")) is "(5, a):5"
+	GivenKinds(":").Show((true, false)) is "(true, false):true"
+	items to Text + separator + (items.First to Text)
+Find(named Dictionary(Text, Any)) Text
+	GivenKinds(":").Find(Dictionary(("k", 5))) is "((k, 5)):5"
+	GivenKinds(":").Find(Dictionary(("k", "b"))) is "((k, b)):b"
+	named to Text + separator + named("k")
+IsSame(items List(Any)) Boolean
+	GivenKinds("").IsSame((5, "5")) is false
+	GivenKinds("").IsSame(("a", "a"))
+	items.First is items.Last
+Mix Text
+	GivenKinds("").Mix is "((1, 2), 4, (3, 4)) 3"
+	parts = ((1, 2), Byte(4), (3, 4))
+	parts to Text + " " + parts.Length

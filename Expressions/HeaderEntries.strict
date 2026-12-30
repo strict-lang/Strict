@@ -6,7 +6,7 @@ constant Defaulting = HeaderEntries(HeaderTokens(Tokenizer("Add(x Number, y List
 constant Pair = HeaderEntries(HeaderTokens(Tokenizer("A(x Number, y Text)").Tokens))
 constant typesText = " types"
 constant listOf = "List("
-constant Open = (TypeName.Generic, TypeName.Any, "Generics", "List(Generic)", "Dictionary(Generic, Generic)")
+constant Open = (TypeName.Generic, TypeName.Any, "Generics", "Anys", "List(Any)", "List(Generic)", "Dictionary(Generic, Generic)")
 Parameters Scope
 	HeaderEntries(HeaderTokens(Tokenizer("Merged Numbers slow").Tokens)).Parameters.TypeOf("Merged slow") is "Slow"
 	Mutating.Parameters.TypeOf("Add mutable") is "Mutable"
@@ -90,10 +90,13 @@ Prefer(raw Texts, resolved Texts) Texts
 	Adding.Prefer(List(Text) + "Shape", List(Text) + "Generic") is ("Shape")
 	Adding.Prefer(List(Text) + "Numbers", List(Text) + "Any") is ("Numbers")
 	Adding.Prefer(List(Text) + "Texts", List(Text) + "List(Generic)") is ("Texts")
+	Adding.Prefer(List(Text) + "Texts", List(Text) + "List(Any)") is ("Texts")
+	Adding.Prefer(List(Text) + "Dictionary(Text, Number)", List(Text) + "Dictionary(Text, Any)").First.EndsWith("Number)")
 	Adding.Prefer(List(Text) + "Wrapped(Halver)s", List(Text) + "Wrappeds") is ("Wrapped(Halver)s")
 	Adding.Prefer(List(Text) + "Dictionary(Text, Number)", List(Text) + Open.Last).First.EndsWith("Number)")
 	for raw
-		IsInstance(value, resolved(index)) or resolved(index) is in Open then value else resolved(index)
+		isOpen = resolved(index) is in Open or resolved(index).EndsWith(", Any)")
+		isOpen or IsInstance(value, resolved(index)) then value else resolved(index)
 IsInstance(raw Text, resolved Text) Boolean
 	HeaderEntries.IsInstance("Wrapped(Halver)", "Wrapped") and HeaderEntries.IsInstance("Wrapped(Halver)s", "Wrappeds")
 	HeaderEntries.IsInstance("Wrapped(Halver)s", "List(Wrapped)") and HeaderEntries.IsInstance("Texts", "Texts") is false

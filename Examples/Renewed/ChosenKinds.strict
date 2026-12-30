@@ -1,0 +1,13 @@
+has mark Text
+Show(one Any, two Any, isFirst Boolean) Text
+	ChosenKinds("-").Show(5, "a", true) is "5-5"
+	ChosenKinds("-").Show(5, "a", false) is "a-a"
+	ChosenKinds("-").Show(Character("c"), (1, 2, 3), true) is "c-c"
+	ChosenKinds("-").Show(Character("c"), (1, 2, 3), false) is "(1, 2, 3)-(1, 2, 3)"
+	kept = isFirst then one else two
+	kept to Text + mark + (kept to Text)
+IsSecond(one Any, two Any, isFirst Boolean) Boolean
+	ChosenKinds("").IsSecond(5, "a", true) is false
+	ChosenKinds("").IsSecond("a", 5, false)
+	ChosenKinds("").IsSecond(Character("c"), ("a", "b"), true) is false
+	(isFirst then one else two) is two

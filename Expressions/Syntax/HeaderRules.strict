@@ -4,7 +4,10 @@ constant Advice = " Generic members, name the type, read the member or write the
 constant Fixed = "EqualityCannotBeReplaced: is always compares all members, write a method with its own name like IsSame"
 constant Untyped = "ResultCannotBeAny: "
 constant Ways = " gives Any and nobody can use it without its type, take a Generic and give it back (Keep(kept Generic) Generic) or name its types (Number or Text)"
+constant Loose = "ElementsCannotBeAny: "
+constant Naming = ", write the values as in (one, two) or name their types as in List(Number or Text)"
 constant untold = HeaderRules(("has item Any", "Pick Any", "\titem", "Tell(other Any) Text", "\tother to Text", "List(count Any) List(Any) slow", "Mix Any or Text", "Any Text"))
+constant making = HeaderRules(("Go(a List(Any))", "\ta = List(Any)", "\tDictionary(Text, Any)", "\tTell(\"List(Any)\")", "\ta is Any"))
 constant pairing = HeaderRules(("has first Generic", "mutable second Generic", "With(other Generic) Duo", "\tDuo(first, other)", "Swapped Duo", "\tDuo(second, first)"))
 constant wrapping = HeaderRules(("has item Generic", "constant Two = (", "\t1,", "\t2", ")", "Get Generic", "\titem"))
 constant comparing = HeaderRules(("has Size Number", "is(other) Boolean", "\tSize is other.Size"))
@@ -12,7 +15,7 @@ Locate(path Text) Texts
 	pairing.Locate("A.strict") is List(Text) + ("A.strict:line 3: " + Rule + "With can not tell which of the 2" + Advice)
 	comparing.Locate("A.strict") is List(Text) + ("A.strict:line 2: " + Fixed)
 	untold.Locate("A.strict").Length is 3
-	FindOpen(path) + FindOwn(path) + FindUnnamed(path) + FindAny(path)
+	FindOpen(path) + FindOwn(path) + FindUnnamed(path) + FindAny(path) + FindMade(path)
 FindAny(path Text) Texts
 	untold.FindAny("A.strict").First is "A.strict:line 2: " + Untyped + "Pick" + Ways
 	untold.FindAny("A.strict").Length is 3 and untold.FindAny("./Parsable.strict").Length is 0
@@ -24,6 +27,27 @@ FindAny(path Text) Texts
 		start = HeaderTokens(tokens).ParametersEnd + 1
 		if start < tokens.Length and TypeName.Any is in tokens.Slice(start, tokens.Length - start)
 			Spell(path, index) + Untyped + tokens(0) + Ways
+FindMade(path Text) Texts
+	making.FindMade("A.strict").First is "A.strict:line 2: " + Loose + "List(Any)" + Naming
+	making.FindMade("A.strict").Last is "A.strict:line 3: " + Loose + "Dictionary(Text, Any)" + Naming
+	making.FindMade("A.strict").Length is 2 and untold.FindMade("A.strict").Length is 0
+	HeaderRules(List(Text) + "constant all = List(Any)").FindMade("A.strict").Length is 1
+	for lines
+		isMaking = value.IndexOf(TypeName.Any) > 0 and (value.StartsWith("\t") or value.IndexOf(" = ") > 0)
+		made = isMaking then Make(Tokenizer(value.Trim).Tokens) else ""
+		if made is not ""
+			Spell(path, index) + Loose + made + Naming
+Make(tokens Texts) Text
+	HeaderRules.Make(("List", "(", "Any", ")")) is "List(Any)" and HeaderRules.Make(("Any", ")")) is ""
+	HeaderRules.Make(("Tell", "(", "Any", ")")) is "" and HeaderRules.Make(("a", ",", "Any", ")")) is ""
+	HeaderRules.Make(("Dictionary", "(", "Text", ",", "Any", ")")) is "Dictionary(Text, Any)"
+	for tokens
+		if value is TypeName.Any and index > 1
+			listed = tokens(index - 1) is "(" and tokens(index - 2) is TypeName.List
+			paired = index > 3 and tokens(index - 1) is "," then tokens(index - 4) is "Dictionary" else false
+			if listed or paired
+				return paired then "Dictionary(" + tokens(index - 2) + ", Any)" else "List(Any)"
+	""
 Header(line Text) Texts
 	HeaderRules.Header("Go Text") is ("Go", "Text") and HeaderRules.Header("\tGo Text").Length is 0
 	HeaderRules.Header("has item").Length is 0 and HeaderRules.Header("").Length is 0

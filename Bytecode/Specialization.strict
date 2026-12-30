@@ -26,6 +26,7 @@ constant traited = Specialization(ValueCodegen(TypeInference(Traits, (KnownTypes
 constant Wrap = Parser(Tokenizer("Wrapped(w)").Tokens).Parse
 constant Doubled = KnownTypes("Using", KnownTypes.NoMembers, Scope(("Through", "Through"), ("Number", "Number")), Scope(("Through", "Through types", "Through", "Through types"), ("wrapped", "Wrapped", "other", "Number")))
 constant listed = "Generics"
+constant anyLists = ("Anys", "List(Any)")
 constant genericList = "List(Generic)"
 constant Overloaded = Specialization(ValueCodegen(TypeInference(Doubled, List(Scope) + KnownTypes.NoMembers), Scope(List(Text), List(Text)), CallTarget(Doubled, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
 constant Targets = List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver), Number)"
@@ -134,7 +135,7 @@ Arguments(node Node, block CodeBlock, parameters Texts) Texts
 	first = values.ArgumentStart(node)
 	for Range(first, node.children.Length)
 		type = values.TypeOf(node.children(value), block)
-		isOpen = value - first < parameters.Length then parameters(value - first) is TypeName.Generic else false
+		isOpen = value - first < parameters.Length then IsOpen(parameters(value - first)) else false
 		isOpen then Composition.Widen(type) else type
 IsOpen(type Text) Boolean
 	Plain.IsOpen(TypeName.Generic) and Plain.IsOpen(genericList) and Plain.IsOpen("Wrapped") is false
@@ -145,7 +146,7 @@ IsOpen(type Text) Boolean
 	Plain.Header("First(items Generics) Generic", "First(Texts)") is "First(items Texts) Text"
 	constant opened = "T(a Dictionary(Generic, Generic), b Generic)"
 	Plain.Header(opened, "T(Dictionary(Text, Number), Text)") is "T(a Dictionary(Text, Number), b Text)"
-	type is in (TypeName.Generic, listed, genericList)
+	type is in (TypeName.Generic, listed, genericList) or type is in anyLists or type.EndsWith(", Any)")
 IsPlain(owner Text) Boolean
 	Plain.IsPlain("Using")
 	Plain.IsPlain("Strict/Wrapped(Halver)") is false
@@ -187,6 +188,8 @@ Header(line Text, name Text) Text
 	Plain.Header("Scored(model Generic) Number", "Scored(Halver)") is "Scored(model Halver) Number"
 	Plain.Header("Sum(all List(Wrapped)) Number", heldName) is heldHeader
 	Plain.Header("Sum(all Wrappeds) Number", heldName) is heldHeader
+	Plain.Header("Give(items List(Any)) Text", "Give(Numbers)") is "Give(items Numbers) Text"
+	Plain.Header("Give(items List(Any)) Text", "Give(List(Number or Text))") is "Give(items List(Number or Text)) Text"
 	Plain.Header("Sum(all Wrappeds) Number", "Sum(Wrapped(Halver)s)") is heldHeader
 	Plain.Header("T(generic, wrapped)", "T(Halver, Wrapped(Halver))") is "T(generic Halver, wrapped Wrapped(Halver))"
 	written = WriteTypes(line)
@@ -224,7 +227,7 @@ Parameter(line Text, name Text, index Number) Text
 		type = parameters(index)
 		held = OpenElements(values.target.types)
 		written = type is listed and line.IndexOf(listed) < 0 then genericList else held.Write(type, line)
-		return IsGeneric(type) or TypeName.Generic is in type or held.IsHolding(type) then written else ""
+		return IsGeneric(type) or IsOpen(type) or TypeName.Generic is in type or held.IsHolding(type) then written else ""
 	actual = arguments(index)
 	actual.IndexOf("(") > 0 then actual.Substring(0, actual.IndexOf("(")) else TypeName.Generic
 Methods(codegen TypeCodegen, names Texts) List(MethodEntry)
@@ -258,7 +261,10 @@ Specialize(codegen TypeCodegen, start Number, name Text) MethodEntry
 	rest = codegen.lines.Slice(start + 1, codegen.lines.Length - start - 1)
 	filled = InstanceCheck(values.inference).Fill(rest, codegen.lines(start), header)
 	lines = codegen.lines.Slice(0, start) + header + filled
-	opened = SharedKind(values.inference.types).Mark(codegen.lines(start), header).With(InstanceCheck.Marker, name)
+	opened = SharedKind(values.inference.types).Mark(codegen.lines(start), header).With(InstanceCheck.Marker, name).With(
+		InstanceCheck.Placed,
+		""
+	)
 	method = TypeCodegen(codegen, lines = lines, opened = opened).Method(start)
 	MethodEntry(name, method.parameters, method.declaredType, method.instructions)
 Complete(codegen TypeCodegen, entry TypeEntry, targets Texts) TypeEntry

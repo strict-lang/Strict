@@ -131,7 +131,7 @@ Return(node Node, wanted Text, block CodeBlock) Node
 	isValue = node.Kind is not in valueless
 	issue = isValue then InstanceCheck(values.inference).Return(node, block.scope, values.methods, wanted) else ""
 	if issue is not ""
-		return Error(issue + ", " + values.target.TypeName + ".strict:line " + node.line)
+		return Error(issue + ", " + values.target.TypeName + ".strict:line " + InstanceCheck.Line(node, block.scope))
 	ConversionCodegen(values).Want(node, wanted, block)
 IsView(node Node, block CodeBlock) Boolean
 	Plain.IsView(Letters, Spelled) and Plain.IsView(Letters.children.First, Spelled) is false
