@@ -152,4 +152,4 @@ Part(values Numbers, start Number, count Number, step Number) Numbers
 	Tiny.Part((1, 2, 3, 4), 1, 2, 2) is (2, 4)
 	Tiny.Part((1, 2, 3, 4, 5), 0, 3, 2) is (1, 3, 5)
 	for count
-		values(start + index * step)
+		values(start + index * step)
