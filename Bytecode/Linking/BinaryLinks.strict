@@ -106,16 +106,15 @@ Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources, stamps
 		Process.ChangeVariable(WholeFile.Since, "" + (Time.Now + 60)) is not Error and
 			BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text))).Length is 0
 	) is (Process.ChangeVariable(WholeFile.Since, "") is not Error)
-	short = TypeEntry.ShortName(entry.Name)
 	read = file.Unpack(WholeFile(file.Path).SealedBytes(true))
 	marks = stamps.Length > 0 then stamps else sources.Indexed
-	stored = Claim(read, marks)
+	stored = HomeGrowth.Claim(value, read, marks)
 	fresh = stored.Name is "" then own else stored
-	if fresh.Name is not "" and Add(fresh, entry).Length is 0
+	if fresh.Name is not "" and Add(fresh, entry).Length is 0 and (stored.Name is "" or file.IsCurrent(read, marks))
 		return List(Byte)
-	whole = TypeEntry(short, entry.members, fresh.methods + Add(fresh, entry))
+	whole = TypeEntry(TypeEntry.ShortName(entry.Name), entry.members, fresh.methods + Add(fresh, entry))
 	older = stored.Name is not "" then EntryDecoder.Of(read.First.content).names else List(Text)
-	named = folded.HasSources then folded.Matching(names + short) else sources.Named(names + short).sources
+	named = folded.HasSources then folded.Matching(names + whole.Name) else sources.Named(names + whole.Name).sources
 	sourced = BinarySources(stored.Name is "" and folded.HasSources then named else (named + older).Unique).Stamped(marks)
 	if sourced.IsListed(file.source) is false or isVerified is false and sourced.IsUnchanged is false
 		return List(Byte)

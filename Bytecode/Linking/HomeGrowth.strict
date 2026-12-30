@@ -17,6 +17,34 @@ constant Growing = HomeGrowth(
 constant Later = HomeGrowth(Growing, begun = Time.Now + 60)
 constant Stored = binary.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Tested, List(Text))
 constant early = binary.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Converter, List(Text))
+constant resaving = BinaryFile("./obj/output/Resaving.strict")
+constant resavedText = "Go Number\n\t1"
+constant resavedFiles = BinarySources(List(Text) + resaving.source)
+constant isResaving = File(resaving.source).Write(resavedText) is not Error
+constant Resaved = resaving.Pack(isResaving then resavedFiles.Stamped.Seal(resaving.source) else List(Number), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant later = Dictionary((resaving.source, 5))
+IsKeeping Boolean slow
+	resaving.Save(Resaved) is not Error and HomeGrowth.IsKeeping
+	File(resaving.source).Write(resavedText + "2") is not Error and HomeGrowth.IsKeeping is false
+	File(resaving.source).Write(resavedText) is not Error and HomeGrowth.IsKeeping
+	links = BinaryLinks(resaving)
+	bytes = links.Grown(BinaryLinks.Unknown, BinaryLinks.Homed, List(Text), resavedFiles, later, isVerified = true)
+	links.IsTested(resaving.Unpack(bytes))
+Claim(links BinaryLinks, entries List(ZipEntry), marks Dictionary(Text, Number)) TypeEntry
+	resaving.Save(Resaved) is not Error
+	HomeGrowth.Claim(BinaryLinks(resaving), resaving.Unpack(Resaved), later).methods.Length is 1
+	HomeGrowth.Claim(link, List(ZipEntry), later) is BinaryLinks.Unknown
+	claimed = links.Claim(entries, marks)
+	claimed.Name is "" then links.Claim(entries, HomeGrowth.Resave(links.file, entries, marks)) else claimed
+Resave(file BinaryFile, entries List(ZipEntry), marks Dictionary(Text, Number)) Dictionary(Text, Number)
+	resaving.Save(Resaved) is not Error and Growing.Resave(resaving, resaving.Unpack(Resaved), later)(resaving.source) > 5
+	Growing.Resave(resaving, BinaryFile.Packing, later) is later
+	mutable earlier = marks
+	header = EntryDecoder.Of(entries.Length > 0 then entries.First.content else List(Number))
+	for BinaryLinks(file).IsTested(entries) then file.Root(header.names) else List(Text)
+		if value is file.source
+			earlier(value) = header.stream(header.stream(0) + 3 + index)
+	earlier
 Save(signature Text, entry TypeEntry, bytes Bytes) slow
 	binary.Save(Stored) is not Error and Later.Save(own + ":Texted", BinaryLinks.Converter, early) is not Error
 	link.IsTested(binary.Head(WholeFile(binary.Path).SealedBytes)) is false
