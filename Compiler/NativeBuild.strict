@@ -242,7 +242,7 @@ Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)
-	parts = OutsideTests.Tool(base, executable, isStepped)
+	parts = StepTests(base).Tool(executable, isStepped)
 	result = parts.Under(Process.Current.executable, isCounting then 1 else module.entries)
 	logger.Log(result.Output.Trim)
 	if ToolRunner.IsCrash(result.exitCode) is false

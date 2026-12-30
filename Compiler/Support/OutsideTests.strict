@@ -13,15 +13,6 @@ Keep(output Text, count Number) slow
 	Reading.Keep(base, 2) is not Error and File(base + ending).ReadText is "2\n0\n1"
 	OutsideTests(List(TypeEntry) + steady, "").Keep(base, 1) is not Error and File(base + ending).ReadText is "1"
 	File(output + ending).Write(Text.Combine(List(Text) + ("" + count) + Entries(count), separator))
-Tool(output Text, executable Text, isStepped Boolean) TestParts slow
-	OutsideTests.Tool(base, "a.exe", false).executable is "a.exe" and OutsideTests.Tool(base, "a.exe", true).lead is not ""
-	isStepped then StepTests(output).Parts else TestParts(executable, CommandLimit.Tool)
-Rerun(cache NativeCache, reason Text) Number slow
-	OutsideTests.Rerun(NativeCache(NativeCache.Test, ("obj/output/NoOutside.strict", ".", "native")), "") is 0
-	OutsideTests.Rerun(NativeCache.Adding, "") is 0
-	output = NativeBuild.Output(cache.rest(0), false)
-	isKept = reason is "" and cache.command is NativeCache.Test
-	isKept then Again(output, Tool(output, cache.Output, Scripted.Linking is in cache.rest), cache.rest(0)) else 0
 Again(output Text, parts TestParts, source Text) Number slow
 	OutsideTests.Again("obj/output/NoOutside", echo, "A") is 0
 	Reading.Keep(base, 2) is not Error and OutsideTests.Again(base, echo, "A") is 0
