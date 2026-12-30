@@ -16,6 +16,8 @@ constant Single = "\"x\":{\"dtype\":\"F32\",\"shape\":[2],\"data_offsets\":[0,8]
 constant Second = Safetensors.Bytes.Part(Safetensors.Bytes.Values("a.weight"), 64, 64, 1)
 constant Exact = Safetensors.Bytes.Quantize("a")
 constant Firsts = Safetensors.Bytes.Part(Safetensors.Bytes.Values("a.weight"), 0, 128, 1)
+constant writtenFile = "NeuralNetworks/written" + Process.Id + ".tmp"
+constant pairFile = "NeuralNetworks/writtenpair" + Process.Id + ".tmp"
 constant weightExtension = ".weight"
 constant weightScale = ".weight_scale"
 constant weightScale2 = ".weight_scale_2"
@@ -107,19 +109,19 @@ Tune(name Text, downs Numbers, ups Numbers, scales Numbers) List(Numbers) slow
 	if merged.Length > 0
 		return merged
 	TensorFile.Tune(path, Entry(name + weightExtension), Entry(name + weightScale), downs + ups + scales)
-Write(name Text, numbers Numbers)
-	Safetensors("NeuralNetworks/written.tmp").Write("x", (1.5, -2, 3)) is not Error
-	Safetensors("NeuralNetworks/written.tmp").Values("x") is (1.5, -2, 3)
-	Safetensors("NeuralNetworks/written.tmp").Shape("x")(0) is 3
+Write(name Text, numbers Numbers) slow
+	Safetensors(writtenFile).Write("x", (1.5, -2, 3)) is not Error
+	Safetensors(writtenFile).Values("x") is (1.5, -2, 3)
+	Safetensors(writtenFile).Shape("x")(0) is 3 and File(writtenFile).Delete is not Error
 	Safetensors("NeuralNetworks/missing/written.tmp").Write("x", (1, 2)) is Error
 	Write(List(Text) + name, List(Numbers) + numbers)
-Write(names Texts, lists List(Numbers))
-	Safetensors("NeuralNetworks/writtenpair.tmp").Write(("x", "y"), ((1.5, -2), List(Number) + 3)) is not Error
-	Safetensors("NeuralNetworks/writtenpair.tmp").Values("x") is (1.5, -2)
-	Safetensors("NeuralNetworks/writtenpair.tmp").Values("y") is (3)
-	Safetensors("NeuralNetworks/writtenpair.tmp").Shape("y")(0) is 1
-	Safetensors("NeuralNetworks/writtenpair.tmp").Write(List(Text) + "x", List(Numbers) + (7, 8, 9)) is not Error
-	Safetensors("NeuralNetworks/writtenpair.tmp").Values("x") is (7, 8, 9)
+Write(names Texts, lists List(Numbers)) slow
+	Safetensors(pairFile).Write(("x", "y"), ((1.5, -2), List(Number) + 3)) is not Error
+	Safetensors(pairFile).Values("x") is (1.5, -2)
+	Safetensors(pairFile).Values("y") is (3)
+	Safetensors(pairFile).Shape("y")(0) is 1
+	Safetensors(pairFile).Write(List(Text) + "x", List(Numbers) + (7, 8, 9)) is not Error
+	Safetensors(pairFile).Values("x") is (7, 8, 9) and File(pairFile).Delete is not Error
 	TensorFile.Write(path, Header(names, lists), Combine(lists))
 Header(names Texts, lists List(Numbers)) Text
 	Tiny.Header(List(Text) + "x", List(Numbers) + (1, 2)) is "{" + Single + "}"
@@ -150,4 +152,4 @@ Part(values Numbers, start Number, count Number, step Number) Numbers
 	Tiny.Part((1, 2, 3, 4), 1, 2, 2) is (2, 4)
 	Tiny.Part((1, 2, 3, 4, 5), 0, 3, 2) is (1, 3, 5)
 	for count
-		values(start + index * step)
+		values(start + index * step)
