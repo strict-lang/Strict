@@ -251,7 +251,7 @@ IsLinkedFolderChangeDetected Boolean
 	ignore(File(extraLinked).Write("Extra Number\n\t2"))
 	AreFilesCurrent(files, changedPrefix + samplePath, false) and AreFoldersCurrent(stamps) is false
 TreeStamp(path Text, rest Texts) Text
-	CacheReason.TreeStamp("Math/**", List(Text)) is "" + Directory.ReadModified("Math/**")
+	CacheReason.TreeStamp("Networking/native/**", List(Text)) is "" + Directory.ReadModified("Networking/native/**")
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text)) is ""
 	CacheReason.TreeStamp("./Examples/Content/**", List(Text) + "windows") is "" + Directory.ReadModified(
 		"./Examples/Content/**"
