@@ -13,6 +13,8 @@ constant subFiles = ("./List.strict", "App/Supply.strict")
 constant clashFiles = ("./List.strict", "A/Supply.strict", "B/Supply.strict")
 constant ownFiles = (listOnly.First, "App/List.strict", "App/Supply.strict")
 constant ownKnown = Dictionary(("Strict/List:Run", TypeEntry(subList, Name = "Strict/List")))
+constant apartMember = MemberEntry("sacks", "Strict/List(A/Supply)", List(InstructionEntry), false)
+constant apartKnown = Dictionary(("Strict/Dep:Run", TypeEntry(subList, Name = "Strict/Dep", members = List(MemberEntry) + apartMember)))
 constant listPrefix = "Strict/List("
 constant dictPrefix = "Strict/Dictionary("
 constant listIterator = MemberEntry("iterator", "Strict/Iterator", List(InstructionEntry), false)
@@ -117,6 +119,8 @@ Select(known Dictionary(Text, TypeEntry), baseFiles Texts, exclude Texts, isProj
 	LinkSignature(List(Text)).Select(Dictionary(Text, TypeEntry), List(Text), List(Text), false).Length is 0
 	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text), true).Length is 1
 	LinkSignature(clashFiles).Select(subKnown, listOnly, List(Text), true).Length is 0
+	LinkSignature(clashFiles + "Dep.strict").Select(apartKnown, listOnly, List(Text), true).Length is 0
+	LinkSignature(subFiles + "Dep.strict").Select(apartKnown, listOnly, List(Text), true).Length is 1
 	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text) + "Supply", true).Length is 0
 	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text), false).Length is 0
 	LinkSignature(subFiles).Select(ownKnown, listOnly, List(Text), true).Length is 1
@@ -129,9 +133,11 @@ Select(known Dictionary(Text, TypeEntry), baseFiles Texts, exclude Texts, isProj
 	base = MarkOwned(baseNames + (Mentions.Reserved - baseNames), refused)
 	owned = MarkOwned(all, refused)
 	unique = isProject then MarkOwned(all, refused, true) else owned
+	twinned = Mentions.MarkNames(Ambiguous(names))
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
-		if IsCached(value.Value, owned, base, isProject) or isProject and IsProjectGeneric(value.Value, unique)
+		isCached = IsCached(value.Value, owned, base, isProject) or isProject and IsProjectGeneric(value.Value, unique)
+		if isCached and PlacedNames.IsApart(value.Value.UsedTypes, twinned) is false
 			kept(value.Key) = value.Value
 	kept
 Keys(known Dictionary(Text, TypeEntry)) Texts

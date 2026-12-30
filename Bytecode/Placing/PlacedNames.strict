@@ -14,6 +14,25 @@ Keep(entries Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
 		if IsFitting(value.Value.UsedTypes + value.Value.Name)
 			kept(value.Key) = value.Value
 	kept
+IsApart(names Texts, twinned Dictionary(Text, Boolean)) Boolean
+	constant twin = Dictionary(("Image", true))
+	PlacedNames.IsApart(List(Text) + "Strict/List(Game/Image)", twin)
+	PlacedNames.IsApart(List(Text) + "Strict/Dictionary(Text, Mutable(Game/Image))", twin)
+	PlacedNames.IsApart(("Strict/List(Image)", "Strict/Game/Image", "Strict/List(Game/Color)"), twin) is false
+	if twinned.Length is 0
+		return false
+	for names
+		start = value.IndexOf("(") + 1
+		if start > 0 and IsAnyApart(value.Substring(start).Replace("(", ",").Replace(")", "").Split(","), twinned)
+			return true
+	false
+IsAnyApart(parts Texts, twinned Dictionary(Text, Boolean)) Boolean
+	PlacedNames.IsAnyApart(("Text", " Game/Image"), Dictionary(("Image", true)))
+	PlacedNames.IsAnyApart(("Image", "Game/Color"), Dictionary(("Image", true))) is false
+	for parts
+		if value.IndexOf("/") > 0 and TypeEntry.ShortName(value.Trim) is in twinned
+			return true
+	false
 IsFitting(names Texts) Boolean
 	Own.IsFitting(("Strict/List(Game/Image)", "Strict/Color")) and Own.IsFitting(List(Text) + "Image")
 	Own.IsFitting(("Strict/Color", "Strict/ImageProcessing/Image")) is false
