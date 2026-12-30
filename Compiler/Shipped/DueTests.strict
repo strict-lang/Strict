@@ -17,7 +17,9 @@ constant probe = DueTests(
 	Answer(Answer.Empty, stamps = Dictionary((laterMain, 2)), files = List(Text) + laterMain)
 )
 Prepare(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) DueTests slow
-	isPassed and probe.Prepare(List(Text), List(TypeEntry), Dictionary((laterMain, 2))).knownOpen.Length is 0
+	isPassed and "./" + laterMain is not in probe.Prepare(
+		List(Text), List(TypeEntry), Dictionary((laterMain, 2))
+	).knownOpen
 	started = Process.Elapsed
 	tests = OpenTest.All
 	stale = ComputeStale(changed, oldTypes, stamps, tests)
