@@ -3,6 +3,7 @@ has Emission = EmissionMemory.Empty
 has Told = 0
 has Programs Texts
 has Inputs Texts
+has Outputs Texts
 constant None = FileCounts(List(Number))
 IsEmpty Boolean
 	None.IsEmpty and FileCounts(List(Number) + 0).IsEmpty is false and FileCounts((0, Number.NotFound)).IsEmpty
@@ -24,8 +25,8 @@ Trace(index Number) TestTrace
 		return TestTrace.None
 	TestTrace(Programs.Length > index then Programs(index) else "", Inputs.Length > index then Inputs(index) else "")
 Spread(places Numbers, length Number) FileCounts
-	constant spread = FileCounts((0, 2), Programs = ("a", "b")).Spread((1, 2), 4)
-	spread.perFile is (0, 0, 2, 0) and spread.Programs is ("", "a", "", "")
+	constant spread = FileCounts((0, 2), Programs = ("a", "b"), Outputs = ("", "err")).Spread((1, 2), 4)
+	spread.perFile is (0, 0, 2, 0) and spread.Programs is ("", "a", "", "") and spread.Outputs is ("", "", "err", "")
 	FileCounts(List(Number) + 0, Inputs = List(Text) + "c").Spread(List(Number) + 1, 2).Inputs is ("", "c")
 	None.Spread(List(Number), 1).perFile is (0)
 	mutable counts = List(Number)
@@ -36,7 +37,16 @@ Spread(places Numbers, length Number) FileCounts
 		counts.Add(at < 0 then 0 else perFile(at))
 		programs.Add(at < 0 then "" else Trace(at).Program)
 		inputs.Add(at < 0 then "" else Trace(at).Inputs)
-	FileCounts(counts, Programs = programs, Inputs = inputs)
+	FileCounts(counts, Programs = programs, Inputs = inputs, Outputs = SpreadOutputs(places, length))
+SpreadOutputs(places Numbers, length Number) Texts
+	FileCounts(List(Number) + 0, Outputs = List(Text) + "err").SpreadOutputs(List(Number) + 1, 2) is ("", "err")
+	for length
+		at = places.Index(value)
+		at >= 0 and Outputs.Length > at then Outputs(at) else ""
+Output(index Number) Text
+	FileCounts((0, 1), Outputs = ("", "bad")).Output(1) is "bad"
+	None.Output(0) is ""
+	Outputs.Length > index then Outputs(index) else ""
 Watch(place Text) FileCounts slow
 	None.Watch("obj/output/NoCounts.steps").Inputs.Length is 0
 	File(TestTrace.Place("obj/output/Counts.steps", "1")).Write("a") is not Error

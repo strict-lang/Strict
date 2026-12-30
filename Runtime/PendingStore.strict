@@ -94,7 +94,8 @@ SaveMain slow
 		if TestReads.HasApplied(file.source) is false
 			Baseline(Mutants(file.source)).Mark(linked.entries)
 		Trace.Note(file.source)
-		Execute("Go").Store(file, stamped, linked, times)
+		if NeedsTests is false or file.IsCurrent(file.Head(WholeFile(file.Path).SealedBytes), stamped.Indexed) is false
+			Execute("Go", isDeferringTests = NeedsTests).Store(file, stamped, linked, times)
 		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
 SaveRounds slow
 	PendingStore.Empty.SaveRounds is not Error

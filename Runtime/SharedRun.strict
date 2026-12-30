@@ -112,7 +112,9 @@ Joint(rounds List(LinkRound), path Text, isQuiet Boolean) FileCounts slow
 	mutable counts = List(Number)
 	for rounds
 		counts.Add(counted.At(index))
-	counted.Told is 0 then FileCounts(counted, perFile = counts) else FileCounts(counts)
+	counted.Told is 0 then FileCounts(counted, perFile = counts) else FileCounts(
+		counts, Outputs = counted.Outputs
+	)
 IsTested(type TypeEntry) Boolean
 	SharedRun.IsTested(TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three))
 	SharedRun.IsTested(TypeEntry.Kept) is false

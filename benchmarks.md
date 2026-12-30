@@ -54,7 +54,29 @@ Baseline split sub-parts before optimization (`stage77` instrumentation, reverte
 
 The review took out two of these shortcuts: a waiting test keeps no old time any more (a tester of another strict could store its old red result) and each used file is looked up on the disk (a file deleted while clang runs could end the build with FileNotFound). The steps take the same time without them. The gain of the step used files comes from git, which runs beside `clang` now: both versions choose the same files, 0 of 61 in a committed project.
 
-All 6 due-test safety cases (changed file, changed test, red run before, killed build, file changed during build, two builds at once) are covered in `Compiler/Checks/Incremental/CheckDueSafety.strict` via `Compiler/Checks/Outside/CheckLaterTests.strict`.
+All 7 due-test safety cases (changed file, changed test, red run before, killed build, file changed during build, two builds at once, second `strict` beside build) are covered in `Compiler/Checks/Incremental/CheckDueSafety.strict` via `Compiler/Checks/Outside/CheckLaterTests.strict`.
+
+## Batch-linking deferred tests from Pass 1 links (`DueBatch`)
+
+Measured on AiServer, 2026-12-30. Step 1 baseline (`stage8` at `a5fd5d181`, `STRICT_LATER=1`, save to `strict test --last`, 1 run per edit kind):
+
+- 61-file trial project (`Core/Baseak.strict` edit -> `Main.strict`): `body` `build 2848.2 ms + last 4184.7 ms (17 files) = 7032.9 ms`; `const` `build 1157.2 ms + last 4217.7 ms (17 files) = 5374.9 ms`; `member` `build 943.7 ms + last 7035.9 ms (17 files) = 7979.6 ms`.
+- `DeltaEngine` `Games/ArenaWars` (`Profile.strict` edit -> `ArenaWars.strict`): `body` `9353.0 + 18533.4 (10 files) = 27886.5 ms`; `const` `4455.0 + 5498.7 (3 files) = 9953.8 ms`; `member` `5248.2 + 20353.5 (6 files) = 25601.7 ms`.
+- `DeltaEngine` `Games/TorinsDefense` (`Hud.strict` edit -> `TorinsDefense.strict`): `body` `14366.8 + 60154.2 (17 files) = 74521.0 ms`; `const` `6611.7 + 80732.2 (33 files) = 87343.9 ms`; `member` `10331.0 + 94695.1 (36 files) = 105026.1 ms`.
+
+Paired 20 alternating ABBA runs (`stage0` at `a5fd5d181` vs `stage8` with `DueTests.SaveLinks` + `DueBatch` + `TestLanes` `SharedRun.Joint` + `PendingStore.SaveMain`/`Execute.Store` defer-renew fix) on separate warmed 61-file trial projects (`Core/Base0.strict` edits -> `Main.strict`, `STRICT_LATER=1`):
+
+| Edit kind | stage0 median (min..max; build + last) | stage8 median (min..max; build + last) | Delta | stage8 faster |
+| --- | --- | --- | --- | --- |
+| Body (`+ 0` / `+ 1`) | 1781.7 ms (1630.4..2357; 427.6 + 1342.8) | 940.6 ms (861.1..2317.8; 407.3 + 533.2) | -47.2% | 19/20 |
+| Constant (`Factor`) | 2627.6 ms (2203.2..8728.4; 606.2 + 1936.4) | 1362.5 ms (1079.9..2380.6; 624.4 + 722.2) | -48.1% | 20/20 |
+| Member (`has extra`) | 3070.7 ms (1933.8..7994.6; 604.6 + 2212.1) | 1415.0 ms (920.9..2655.9; 715.6 + 651.3) | -53.9% | 20/20 |
+
+Paired single round on `DeltaEngine` `Games/ArenaWars` (`Profile.strict` edit -> `ArenaWars.strict`, warmed per compiler before edits, original bytes restored):
+- `body` (`+ 0`, 5/6 files): `stage0` `4957.4 + 7556.1 = 12513.6 ms` -> `stage8` `4024.4 + 2953.4 = 6977.8 ms` (`-44.2%`, `last -60.9%`).
+- `const` (`maximumPoints`, 4 files): `stage0` `2030.2 + 3145.7 = 5175.9 ms` -> `stage8` `6186.4 + 2943.3 = 9129.7 ms` (`last -6.4%`, `build` spiked on single run).
+- `member` (`has benchMember`, 9 files): `stage0` `4268.7 + 15185.7 = 19454.5 ms` -> `stage8` `4233.6 + 8392.1 = 12625.7 ms` (`-35.1%`, `last -44.7%`).
+- `Games/TorinsDefense` (`Hud.strict` `body`): `stage0` ran `6101.0 + 37133.3 = 43234.4 ms` (`10 files`); `stage8` timed out during its compiler-change warmup at the 5-minute tool limit (`Hud.strict` restored clean), so `TorinsDefense` post-fix runs were not completed.
 
 ## Inference and record copies
 

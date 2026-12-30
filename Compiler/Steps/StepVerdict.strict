@@ -15,7 +15,11 @@ Counts(memory = EmissionMemory.Empty) FileCounts native
 	ran = tests.Parts.Each(targets.Length)
 	known = Known(ran)
 	Show(known)
-	FileCounts(Calm(Judge(ran)), memory, Tell(known)).Watch(tests.Place)
+	FileCounts(Calm(Judge(ran)), memory, Tell(known), Outputs = Outputs(ran)).Watch(tests.Place)
+Outputs(ran List(ProcessResult)) Texts
+	Sample.Outputs(List(ProcessResult) + ProcessResult(1, "Test failed: a\nHi", "")) is ("Test failed: a")
+	for ran
+		Report(value.Output)
 Show(ran List(ProcessResult))
 	Sample.Show(List(ProcessResult)) is not Error
 	for ran

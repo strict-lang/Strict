@@ -70,7 +70,9 @@ Work(lock Text) slow
 	isShown and File(shown + Stopping).Write("") is not Error and TestLanes(probe, begun = 5).Work(shown) is not Error
 	given = Process.Variable(slowTests)
 	Process.ChangeVariable(slowTests, ToldSlow.Tell)
-	mutable lanes = TestLanes(value, waiting = OpenTest.Newest(OpenTest.Current(OpenTest.Waiting)))
+	found = OpenTest.Newest(OpenTest.Current(OpenTest.Waiting))
+	left = DueBatch(logger, File(root + "/Any.strict").Exists then root else TypeSource.Root, lock, begun).Run(found)
+	mutable lanes = TestLanes(value, waiting = left)
 	for as long as lanes.waiting.Length + lanes.running.Length > 0 and IsStopped(lock) is false
 		lanes = lanes.Started.Settled
 	for lanes.running

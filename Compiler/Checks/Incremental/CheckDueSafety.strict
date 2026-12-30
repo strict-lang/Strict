@@ -22,15 +22,18 @@ constant pollDelay = 0.02
 Run(folder Text) slow
 	home = Directory.Current
 	Setup(folder)
+	CheckAll
+	Expect(stop, true, "")
+	Directory.Change(home)
+	Directory.Delete(folder)
+CheckAll slow
 	CheckChangedFile
 	CheckChangedTest
 	CheckRedBefore
 	CheckKilledBuild
 	CheckEditedDuringBuild
 	CheckTwoBuildsAtOnce
-	Expect(stop, true, "")
-	Directory.Change(home)
-	Directory.Delete(folder)
+	CheckSecondStrictBeside
 Setup(folder Text) slow
 	Directory.Create(folder + "/Sub")
 	Directory.Change(folder)
@@ -95,6 +98,15 @@ CheckTwoBuildsAtOnce slow
 	for Process.RunTools(CheckTests.Tool, (build, build), seconds)
 		if value.exitCode is not 0
 			return Error("ConcurrentBuildFailed: exit " + value.exitCode + "\n" + value.Output + "\n" + value.error)
+	Expect(last, false, wrong)
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	RestoreGreen
+CheckSecondStrictBeside slow
+	File(helperFile).Write(badTestHelper)
+	for Process.RunTools(CheckTests.Tool, (build, "test " + leafFile), seconds)
+		if value.exitCode is not 0
+			return Error("BesideStrictFailed: exit " + value.exitCode + "\n" + value.Output + "\n" + value.error)
 	Expect(last, false, wrong)
 	Expect(build, true, "")
 	Expect(last, false, wrong)

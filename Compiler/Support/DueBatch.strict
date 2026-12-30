@@ -1,0 +1,203 @@
+has logger
+has root = ""
+has lock = ""
+has begun = 0
+constant testProbe = "obj/output/DueBatch/Item.strict"
+constant probeRound = LinkRound(
+	Linker(".", TypeCodegen("Strict/obj/output/DueBatch/Item", List(Text), TypeInference.NoInference, List(Text))),
+	List(TypeEntry),
+	List(Text)
+)
+Run(waiting OpenTests) OpenTests slow
+	DueBatch(Logger, "obj/output/TestLanes", "obj/output/TestLanes/Missing.stop", 5).Run(List(OpenTest)) is List(OpenTest)
+	if waiting.Length is 0 or TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return waiting
+	existing = Existing(waiting)
+	if existing.Length is 0
+		return waiting
+	paths = OpenTest.Paths(existing)
+	files = SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)
+	covered = Cover(paths, files)
+	if covered.Length is 0
+		return waiting
+	checked = BinarySources(files).Stamped
+	rounds = KeepSlow(Link(covered, files, checked), checked)
+	if TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return Keep(waiting)
+	ignore(RunGroups(rounds, checked))
+	Keep(waiting)
+Existing(waiting OpenTests) OpenTests slow
+	DueBatch(Logger).Existing(List(OpenTest) + OpenTest("Missing/NoBatch.strict")).Length is 0
+	for waiting
+		if File(value.path).Exists
+			value
+Cover(paths Texts, files Texts) Texts
+	DueBatch(Logger).Cover(("./A.strict", "./B.strict"), List(Text) + "./A.strict") is ("./A.strict")
+	marked = Mentions.MarkNames(files)
+	for paths
+		if FileCompiler.Normalize(value) is in marked
+			value
+Link(paths Texts, files Texts, checked BinarySources) List(LinkRound) slow
+	DueBatch(Logger).Link(List(Text), List(Text), BinarySources(List(Text))).Length is 0
+	mutable current = PrepareCompiler(files, checked)
+	mutable rounds = List(Mutable(LinkRound))
+	for RoundOrder(root).Sort(paths)
+		if TestLanes(logger, root, begun = begun).IsStopped(lock)
+			return rounds
+		linked = CompileRound(current, value, checked)
+		if linked.entries.Length > 0
+			current = MethodGroups.Advance(current, linked)
+			rounds.Add(linked)
+	rounds
+PrepareCompiler(files Texts, checked BinarySources) FileCompiler slow
+	DueBatch(Logger, ".").PrepareCompiler(List(Text), BinarySources(List(Text))).isSaving is false
+	inference = InferenceDisk(root).Load(files, checked.Indexed)
+	known = LinkCache(root).At(files, checked.stamps, Dictionary(Text, TypeEntry), false)
+	MethodGroups.Prepare(FileCompiler(true, isSaving = false, Known = known), files, root, inference)
+CompileRound(current FileCompiler, path Text, checked BinarySources) LinkRound slow
+	DueBatch(Logger, ".").CompileRound(
+		FileCompiler, "Missing/NoBatch.strict", BinarySources(List(Text))
+	).entries.Length is 0
+	cached = CachedRound(path, current.Files, current.Inferred, checked)
+	cached.entries.Length > 0 then cached else FileCompiler(current, isChecked = false).Build(
+		path, root, current.Files, current.Inferred, true, current.Known, checked.Indexed
+	)
+KeepSlow(rounds List(LinkRound), checked BinarySources) List(LinkRound) slow
+	DueBatch(Logger, ".").KeepSlow(List(LinkRound), BinarySources(List(Text))).Length is 0
+	mutable kept = List(Mutable(LinkRound))
+	for rounds
+		if SlowTests.Count(value.entries.First) > 0
+			kept.Add(value)
+		else
+			SettleNoTests(value, checked)
+	kept
+CachedRound(path Text, files Texts, inference TypeInference, checked BinarySources) LinkRound slow
+	DueBatch(Logger, ".").CachedRound(
+		"Missing/NoBatch.strict", List(Text), TypeInference.NoInference, BinarySources(List(Text))
+	).entries.Length is 0
+	if VerdictLog.Of(path).IsFailed
+		return FileCompiler.Unlinked
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	entries = cache.Current(cache.Unpack(WholeFile(cache.Path).SealedBytes))
+	if entries.Length is 0
+		return FileCompiler.Unlinked
+	full = FileCompiler.FullName(path, root)
+	linker = Linker(root, TypeCodegen(full, List(Text), inference, files), Sourced = checked, calls = LinkCalls(
+		Dictionary((full, cache.source))
+	))
+	LinkRound(linker, entries, List(Text))
+SettleNoTests(round LinkRound, checked BinarySources) slow
+	DueBatch(Logger, ".", "obj/output/TestLanes/Missing.stop", Time.Now).SettleNoTests(
+		FileCompiler.Unlinked, BinarySources(List(Text))
+	) is not Error
+	if TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return
+	test = OpenTest.Of(NearRounds.Locate(round))
+	if test.path is "" or test.time > begun or LiveSources.IsUnchanged(round.linker.Sourced, checked) is false
+		return
+	RecordRound(round)
+	ignore(test.Drop)
+RunGroups(rounds List(LinkRound), checked BinarySources) Texts slow
+	DueBatch(Logger, ".").RunGroups(List(LinkRound), BinarySources(List(Text))).Length is 0
+	mutable unsettled = List(Text)
+	tester = Execute(isAllowing = false, way = StepRequest(List(Text) + root).Way)
+	for NearRounds(rounds).Groups
+		unsettled = unsettled + RunGroup(value, tester, checked)
+	unsettled
+RunGroup(group List(LinkRound), tester Execute, checked BinarySources) Texts slow
+	DueBatch(Logger, ".").RunGroup(List(LinkRound), Execute, BinarySources(List(Text))).Length is 0
+	if group.Length is 0
+		return List(Text)
+	ignore(logger.Capture(true))
+	counts = SharedRun(SharedRun.Sample, execute = tester).Joint(group, NearRounds.Locate(group.First), true)
+	ignore(logger.Capture(false))
+	SettleGroup(group, counts, tester, checked)
+SettleGroup(group List(LinkRound), counts FileCounts, tester Execute, checked BinarySources) Texts slow
+	DueBatch(Logger, ".").SettleGroup(List(LinkRound), FileCounts.None, Execute, BinarySources(List(Text))).Length is 0
+	isGroupFresh = IsFresh(checked, checked)
+	mutable unsettled = List(Text)
+	for group
+		if counts.At(index) is Number.NotFound
+			unsettled = unsettled + RunSingle(value, NearRounds.Locate(value), tester, checked)
+		else if IsSettledItem(value, counts.At(index), counts.Output(index), isGroupFresh) is false
+			unsettled = unsettled + NearRounds.Locate(value)
+	unsettled
+RunSingle(round LinkRound, located Text, tester Execute, checked BinarySources) Texts slow
+	DueBatch(Logger, ".").RunSingle(
+		LinkRound.Greeting, "Missing/NoBatch.strict", Execute, BinarySources(List(Text))
+	).Length is 0
+	if TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return List(Text) + located
+	ignore(logger.Capture(true))
+	got = tester.TestTypes(round.entries, located, true)
+	captured = logger.Capture(false)
+	isFresh = IsFresh(round.linker.Sourced, checked)
+	IsSettledItem(round, got.code, captured, isFresh) then List(Text) else List(Text) + located
+IsSettledItem(round LinkRound, count Number, output Text, isFresh Boolean) Boolean slow
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, ".", begun = 20
+	).IsSettledItem(probeRound, 0, "", false) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and (
+		OpenTest(testProbe).Drop is not Error
+	)
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, ".", begun = 5
+	).IsSettledItem(probeRound, 0, "", true) and OpenTest.Of(testProbe).kind is OpenTest.Waiting and (
+		OpenTest(testProbe).Drop is not Error
+	)
+	test = OpenTest.Of(NearRounds.Locate(round))
+	if test.path is "" or test.time > begun
+		return true
+	if count > 0 or ToldSlow.IsTold(output)
+		return HasRecordedFailure(test, NearRounds.Locate(round), count, output)
+	if isFresh
+		RecordRound(round)
+		ignore(test.Drop)
+	isFresh
+HasRecordedFailure(test OpenTest, located Text, count Number, output Text) Boolean slow
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, "."
+	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, "Test failed: x") and OpenTest.Of(
+		testProbe
+	).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, "."
+	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, ToldSlow.Line) and OpenTest.Of(
+		testProbe
+	).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, "."
+	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 0, ToldSlow.Line) and OpenTest.Of(
+		testProbe
+	).kind is OpenTest.Slow and OpenTest(testProbe).Drop is not Error
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, "."
+	).HasRecordedFailure(
+		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, TestCodegen.SlowStep, ToldSlow.Line
+	) and OpenTest.Of(testProbe).kind is OpenTest.Slow and OpenTest(testProbe).Drop is not Error
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, "."
+	).HasRecordedFailure(
+		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, TestCodegen.SlowStep + 1, ToldSlow.Line
+	) and OpenTest.Of(testProbe).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
+	isSlow = count is 0 or ProgramRun.IsSlowOnly(List(Number) + count, "")
+	if isSlow is false
+		ignore(VerdictLog.Of(located).MarkFailed)
+	ignore(test.Judged(output, isSlow).Save)
+	true
+RecordRound(round LinkRound) slow
+	DueBatch(Logger, ".").RecordRound(LinkRound.Greeting) is not Error
+	located = NearRounds.Locate(round)
+	cache = BinaryFile(located)
+	if round.signatures.Length is 0 and cache.IsCurrent(cache.Unpack(WholeFile(cache.Path).SealedBytes))
+		ignore(VerdictLog.Of(located).Renew(round.linker.Sourced))
+	else
+		Execute.Record(located, "", round)
+Keep(waiting OpenTests) OpenTests slow
+	DueBatch(Logger).Keep(List(OpenTest)).Length is 0
+	for waiting
+		found = OpenTest.Of(value.path)
+		if found.path is not "" and found.kind is OpenTest.Waiting
+			value
+IsFresh(sourced BinarySources, baseline BinarySources) Boolean slow
+	DueBatch(Logger).IsFresh(BinarySources(List(Text)), BinarySources(List(Text)))
+	TestLanes(logger, root, begun = begun).IsStopped(lock) is false and LiveSources.IsUnchanged(sourced, baseline)

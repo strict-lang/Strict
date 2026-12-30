@@ -23,8 +23,19 @@ Prepare(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)
 	stale = ComputeStale(changed, oldTypes, stamps, tests)
 	MarkOpen(stale)
 	AddMain(oldTypes)
+	SaveLinks(stale)
 	Phases.Report("Frontend / tests for later", started)
 	DueTests(value, knownOpen = (stale + Open(tests)).Unique)
+SaveLinks(stale Texts) slow
+	probe.SaveLinks(List(Text)) is not Error
+	if (stale.Length > 0 or gate.pending.NeedsTests) is false
+		return
+	if gate.files.Length >= InferenceDisk.MinimumFiles and gate.known.Length > 0
+		ignore(LinkCache(root).Save(BinarySources(gate.files).Stamped(gate.stamps, false), gate.known, List(Text) + path, 0))
+	if gate.pending.NeedsTests and gate.pending.linked.entries.Length > 0 and gate.pending.IsUnchanged
+		Execute("Go", isDeferringTests = true).Store(
+			gate.pending.file, gate.pending.stamped, gate.pending.linked, gate.pending.times
+		)
 Finish(builtCode Number) Answer slow
 	probe.Finish(1).code is 1 and OpenTest.Of(laterMain).path is ""
 	isPassed and probe.Finish(0).code is 0 and OpenTest.Of(laterMain).path is ""
