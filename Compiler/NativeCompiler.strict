@@ -41,7 +41,7 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	cache = NativeCache(arguments(0), rest)
 	reason = BuildProfile.Reason(cache)
 	mutable profile = BuildProfile(answer = answer)
-	isStopped = reason is "" and arguments(0) is building and IsRefused(rest, true)
+	isStopped = reason is "" and arguments(0) is building and IsRefused(rest)
 	mutable result = isStopped then Error(releaseRefused) else OutsideTests.Rerun(cache, reason)
 	if reason is not ""
 		result = profile.Compile(cache, emission, reason)
@@ -176,7 +176,7 @@ IsMobile(rest Texts) Boolean
 	NativeCompiler.IsMobile((unbuilt, ".", windows)) is false and NativeCompiler.IsMobile((unbuilt, ".")) is false
 	configured = Configure(Options(rest))
 	configured.isAndroid or configured.isIOS
-IsRefused(rest Texts, isCached = false) Boolean native
+IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error
 	NativeCompiler.IsRefused((refusedApp, ".")) is false
@@ -187,9 +187,7 @@ IsRefused(rest Texts, isCached = false) Boolean native
 	if isSelf or (build.isReleased or build.isCrossing or build.isWeb or IsMobile(rest)) is false
 		return false
 	tool = Executable(rest(1), Process.Current.executable)
-	ReleaseFolder(
-		logger, rest(0), tool, build.isWeb and build.isEdited, isFull = build.isFull
-	).IsRefused(rest(1), isCached)
+	ReleaseFolder(logger, rest(0), tool, build.isWeb and build.isEdited, isFull = build.isFull).IsRefused(rest(1))
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty, isClean = false)
 	cached = emission
 	options = Options(rest)
