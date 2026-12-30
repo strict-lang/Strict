@@ -6,7 +6,7 @@ constant FilesVar = "STRICT_FILES_READ"
 constant StateVar = "STRICT_TEST_STATE"
 constant readMethods = ("ReadText", "ReadLines", "ReadBytes")
 constant statMethods = ("Exists", "Modified", "Length")
-constant pureTypes = (
+constant PureTypes = (
 	"Json", "Regex", "Tokenizer", "Logger", "TestBudget", "Phases",
 	"ConstantCache", "Memo", "Sampler", "FrameSlots", "GpuMemory", "Strict"
 )
@@ -25,7 +25,7 @@ IsPure(type Text, method Text) Boolean
 	TestReads.IsPure("Process", "OperatingSystem") and TestReads.IsPure("Time", "Now") is false
 	if type is fileType and method is in readMethods
 		return true
-	type + "." + method is in HostedMethods.Pure or type is in pureTypes
+	type + "." + method is in HostedMethods.Pure or type is in PureTypes
 MarkImpure
 	TestReads.MarkImpure is not Error
 	if Process.Variable(TrackVar) is "1"

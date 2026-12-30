@@ -105,6 +105,7 @@ Emit(base Text, root Text) Text
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
 	built = Compile(path, root, true, isCounting, sources, emission)
 	if built is not Error
+		OutsideTests(module.types, path).Keep(Output(path, false), module.entries)
 		return RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
 	isBroken = built is Error(noTypesCompiled) and Directory.Exists(path) is false
 	broken = BrokenMethods(FileCompiler(false, selection), path, root)
@@ -241,7 +242,7 @@ Rebuilt(base Text, mlir Text, tools Toolchain, other = "") Text slow
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)
-	parts = isStepped then StepTests(base).Parts else TestParts(executable, CommandLimit.Tool)
+	parts = OutsideTests.Tool(base, executable, isStepped)
 	result = parts.Under(Process.Current.executable, isCounting then 1 else module.entries)
 	logger.Log(result.Output.Trim)
 	if ToolRunner.IsCrash(result.exitCode) is false

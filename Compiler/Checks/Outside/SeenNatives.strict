@@ -1,0 +1,53 @@
+constant place = "SeenNative"
+constant seconds = CommandLimit.Scale(120)
+constant ending = ".strict"
+constant told = place + "/Told.txt"
+constant called = "SEEN_NATIVE"
+constant whole = "test " + place + " native"
+constant single = "test " + place + "/Told.strict native"
+constant again = "outside passed again: "
+constant one = again + "1 of 1 files"
+constant most = again + "4 of 5 files"
+constant passed = "All tests passed"
+constant right = "one"
+constant files = (
+	"Told|File(\"SeenNative/Told.txt\").ReadText is \"one\"",
+	"Used|Told.Get",
+	"Wanted|Process.Variable(\"SEEN_NATIVE\") is \"\"",
+	"Timed|Time.Now > 5",
+	"Plain|1 is 1"
+)
+Judge slow
+	Directory.Delete(place)
+	Directory.Create(place)
+	given = Process.Variable(called)
+	Process.ChangeVariable(called, "")
+	Write
+	Expect(single, true, passed)
+	Expect(single, true, one)
+	Expect(whole, true, passed)
+	Expect(whole, true, most)
+	JudgeChanged
+	Process.ChangeVariable(called, given)
+	Directory.Delete(place)
+JudgeChanged slow
+	File(told).Write("two")
+	Expect(single, false, "1 tests failed")
+	Expect(whole, false, "2 tests failed")
+	File(told).Write(right)
+	Process.ChangeVariable(called, "x")
+	Expect(whole, false, "Test failed: Wanted.Get")
+	Process.ChangeVariable(called, "")
+	Expect(single, true, one)
+	Expect(whole, true, most)
+Write slow
+	for files
+		type = value.Split("|").First
+		body = value.Split("|").Last
+		File(place + "/" + type + ending).Write("Get Boolean\n\t" + type + ".Get\n\t" + body)
+	File(told).Write(right)
+Expect(command Text, isGood Boolean, wanted Text) slow
+	result = Process.RunTool(CheckTests.Tool, command, seconds)
+	shown = result.Output + result.error
+	if (result.exitCode is 0) is not isGood or wanted is not in shown or again is in wanted and "Plain.Get" is in shown
+		return Error("NativeInputNotSeen: " + command + ": exit " + result.exitCode + ", wanted " + wanted + "\n" + shown)
