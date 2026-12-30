@@ -19773,6 +19773,39 @@
   ^done:
     return
   }
+  // the same with the name of the member behind the message, %text is the constant of the program (its lengths stand in front)
+  func.func private @strict_member_missing(%text: !llvm.ptr) -> f64 {
+    %name = llvm.getelementptr %text[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %error = func.call @strict_error_named(%name) : (!llvm.ptr) -> f64
+    return %error : f64
+  }
+  // the numbers of an instance nobody gave, %kept holds the one error of this member
+  func.func private @strict_member_left(%slots: !llvm.ptr, %count: i64, %text: !llvm.ptr, %kept: !llvm.ptr) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %bits = llvm.load %kept atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isMade = arith.cmpi ne, %bits, %none : i64
+    cf.cond_br %isMade, ^made(%bits : i64), ^make
+  ^make:
+    %fresh = func.call @strict_member_missing(%text) : (!llvm.ptr) -> f64
+    func.call @strict_pin(%fresh) : (f64) -> ()
+    %word = arith.bitcast %fresh : f64 to i64
+    llvm.store %word, %kept atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^made(%word : i64)
+  ^made(%errorBits: i64):
+    %error = arith.bitcast %errorBits : i64 to f64
+    cf.br ^next(%none : i64)
+  ^next(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^fill, ^done
+  ^fill:
+    %slot = llvm.getelementptr %slots[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %error, %slot : f64, !llvm.ptr
+    %following = arith.addi %index, %one : i64
+    cf.br ^next(%following : i64)
+  ^done:
+    return
+  }
   llvm.mlir.global internal constant @strict_directory_not_found("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00DirectoryNotFound\00") : !llvm.array<34 x i8>
   func.func private @strict_directory_changed(%isChanged: i1) -> f64 {
     %none = arith.constant 0.0 : f64

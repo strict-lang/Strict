@@ -6,6 +6,9 @@ constant boxOuter = (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict
 constant Boxing = MethodEntry("Run", List(MemberEntry), "None", boxShape + boxOuter + (InstructionEntry(InstructionType.FieldLoad, "weight", (4, 3, -1)), InstructionEntry(InstructionType.FieldLoad, "outer", (5, 3, -1))))
 constant Boxer = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Instances.Outer + Boxed, Boxed, Boxing)
 constant Sample = Embedded(Boxer)
+constant Kept = "$kept"
+constant ofPointer = " : !llvm.ptr"
+constant addressOf = " = llvm.mlir.addressof "
 constant Making = Boxing.instructions(3)
 constant Building = Instances(Boxer, 3)
 constant Weight = Boxed.members.Last
@@ -131,11 +134,14 @@ Copy(source Text, destination Text, typeName Text) Texts
 	bytes = IrText.Indent + source + nArithConstant + Slots(typeName) * 8 + IrText.OfI64
 	copy = " = llvm.call @memcpy(" + destination + ", " + source + "p, " + source + "n)"
 	(pointer, bytes, IrText.Indent + source + "m" + copy + " : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr")
-Fill(count Text, slot Text, typeName Text) Texts
-	Sample.Fill("%n", "%s", "Strict/Outer").First is "    %n = arith.constant 2 : i64"
-	Sample.Fill("%n", "%s", "Strict/Outer").Last.IndexOf("@strict_member_fill(%s, %n)") > 0
-	call = "func.call @strict_member_fill(" + slot + ", " + count + ") : (!llvm.ptr, i64) -> ()"
-	(IrText.Indent + count + " = arith.constant " + Slots(typeName) + IrText.OfI64, IrText.Indent + call)
+Fill(count Text, slot Text, typeName Text, name Text) Texts
+	Sample.Fill("%n", "%s", "Strict/Outer", "@dBoxed_outer").First is "    %n = arith.constant 2 : i64"
+	Sample.Fill("%n", "%s", "Strict/Outer", "@dBoxed_outer").Last.IndexOf("(%s, %n, %ng, %nk)") > 0
+	counted = IrText.Indent + count + " = arith.constant " + Slots(typeName) + IrText.OfI64
+	named = IrText.Indent + count + "g" + addressOf + name + ofPointer
+	kept = IrText.Indent + count + "k" + addressOf + name + Kept + ofPointer
+	call = "func.call @strict_member_left(" + slot + ", " + count + ", " + count + "g, " + count + "k)"
+	(counted, named, kept, IrText.Indent + call + " : (!llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> ()")
 Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 	Sample.Place(Boxed, Boxed.members.First, "%a", "%s").Last.IndexOf("@memcpy(%s, %ap, %an)") > 0
 	Sample.Place(Boxed, Boxed.members.Last, "%a", "%s").Last is Instances.Counting.Replace("%s", "%s")

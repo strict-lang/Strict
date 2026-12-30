@@ -1,0 +1,63 @@
+has types List(TypeEntry)
+has owner TypeEntry
+constant Unset = "unset"
+constant Needs = "MemberNeedsInstance: "
+constant Chain = TypeEntry(
+	"Strict/Chain",
+	(
+		MemberEntry("text", "Strict/Text", List(InstructionEntry), false),
+		MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)
+	),
+	List(MethodEntry)
+)
+constant Chains = UnsetLoads(List(TypeEntry) + Chain, Chain)
+constant Following = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next")
+constant Reading = InstructionEntry(InstructionType.FieldLoad, ("next", "Chain"), (1, 0, -1, -2))
+constant Building = InstructionEntry.Invoke(1, ("Strict/Chain", Implicit.From, "Strict/Chain", "next"), 0, -1)
+constant returned = InstructionEntry.Return(0)
+constant plainly = MethodEntry("Rest", List(MemberEntry), "Strict/Chain", (Following, returned))
+Mark(method MethodEntry) List(InstructionEntry)
+	Chains.Mark(plainly).First.texts is ("next", "Strict/Chain", Unset)
+	Chains.Mark(MethodEntry(plainly, instructions = (Following, Building))).First is Following
+	Chains.Mark(MethodEntry(plainly, Name = Implicit.From)).First is Following
+	left = method.Name is Implicit.From then List(Text) else LeftNames(owner) - method.ParameterNames
+	reuse = LoadReuse(method.instructions)
+	for method.instructions
+		holder = Holder(value, left)
+		isLeft = holder is not "" and reuse.IsBuilding(value.payload(0), index) is false
+		isLeft then InstructionEntry(value, texts = (value.texts(0), holder, Unset)) else value
+Holder(entry InstructionEntry, left Texts) Text
+	Chains.Holder(Following, "next") is "Strict/Chain" and Chains.Holder(Following, List(Text)) is ""
+	Chains.Holder(Reading, List(Text)) is "Strict/Chain" and Chains.Holder(returned, "next") is ""
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return entry.texts(0) is in left then owner.Name else ""
+	if entry.kind is not InstructionType.FieldLoad or entry.texts.Length < 2 or entry.payload.Length < 4
+		return ""
+	holder = TypeOf(entry.texts.Last)
+	entry.texts(0) is in LeftNames(holder) then holder.Name else ""
+TypeOf(name Text) TypeEntry
+	Chains.TypeOf("Chain") is Chain and Chains.TypeOf("Strict/Other").members.Length is 0
+	place = TypePlace(types).Of(name)
+	place < 0 then TypeEntry(name, List(MemberEntry), List(MethodEntry)) else types(place)
+LeftNames(type TypeEntry) Texts
+	Chains.LeftNames(Chain) is ("next")
+	Chains.LeftNames(TypeEntry.Kept).Length is 0
+	for type.members
+		held = TypeOf(value.typeName)
+		if value.initial.Length is 0 and held.members.Length > 0 and held.IsStruct and IsFillable(held)
+			value.Name
+IsFillable(type TypeEntry) Boolean
+	Chains.IsFillable(Chain) and Chains.IsFillable(TypeEntry.CharacterEntry) is false
+	traits = TraitMethods(types)
+	for type.Unconstant
+		held = TypeOf(value.typeName)
+		isListed = value.typeName.StartsWith("Strict/List(") or value.typeName.StartsWith("Strict/Dictionary(")
+		isPlain = isListed or TypeEntry.ShortName(held.Name) is in (TypeName.Any, TypeName.Boolean, TypeName.Text)
+		if isPlain or held.members.Length > 0 or traits.Holders(held).Length + traits.Inheritors(held).Length > 0
+			return true
+	false
+Load(entry InstructionEntry, route Number, position Number) InstructionEntry
+	UnsetLoads.Load(InstructionEntry(Following, payload = (0, 7)), 3, 1).payload is (0, 7, -1, -1, 1)
+	UnsetLoads.Load(Reading, 3, 1).payload is (1, 0, 3, 1, 1)
+	place = entry.kind is InstructionType.FieldLoad then (route, position) else (-1, -1)
+	InstructionEntry(entry, kind = InstructionType.FieldLoad, payload = entry.payload.Slice(0, 2) + place + 1)

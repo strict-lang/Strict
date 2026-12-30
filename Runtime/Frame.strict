@@ -70,7 +70,9 @@ Finish(arguments List(VmValue)) List(VmValue)
 		else
 			result = Value(entry, position, slots)
 			isStored = kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2
-			isRead = kind is InstructionType.FieldLoad and slots(entry.payload(1)).kind is TypeName.None
+			isRead = kind is InstructionType.FieldLoad and (
+				entry.payload.Length > 4 or slots(entry.payload(1)).kind is TypeName.None
+			)
 			isRefused = (isStored or isRead) and Looping.IsFailed(result)
 			slots(isRefused then LoopSlot else entry.Target) = isRefused then Trace(result, position, slots) else result
 			if isRefused

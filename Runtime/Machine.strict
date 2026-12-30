@@ -215,8 +215,11 @@ Field(entry InstructionEntry, instance VmValue) VmValue
 	Hello.Field(tracing, VmValue.Failed).items.First.kind is "Strict/Stacktrace"
 	Machine(List(TypeEntry) + TypeEntry.CharacterEntry).Field(Coded, VmValue.OfText("a")).number is 97
 	Pairing.Field(InstructionEntry(InstructionType.FieldLoad, ("x", "Pair"), (1, 0, 0, 1)), Resolver.Two).number is 2
-	if entry.payload.Length > 3 then entry.payload(2) >= 0 else false
-		return MemberValue(types(entry.payload(2)), instance, entry.payload(3))
+	isMarked = entry.payload.Length > 4
+	if isMarked or (entry.payload.Length > 3 then entry.payload(2) >= 0 else false)
+		found = entry.payload(2) < 0 then instance else MemberValue(types(entry.payload(2)), instance, entry.payload(3))
+		isMissing = isMarked and found.kind is TypeName.None
+		return isMissing then VmValue.OfError(UnsetLoads.Needs + entry.texts.First) else found
 	name = entry.texts.Length > 1 then entry.texts.Last else instance.kind
 	owner = name is in places then types(places(name)) else Natives(types).TypeOf(name)
 	for owner.members

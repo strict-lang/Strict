@@ -22,7 +22,7 @@ constant exactSummed = Statements(
 )
 Emitted Texts
 	Copy.Emitted.Last is "    llvm.store %t0c, %r0 : f64, !llvm.ptr"
-	Text.Combine(unsetting.Emitted).IndexOf("@strict_member_unset()") > 0
+	Text.Combine(unsetting.Emitted).IndexOf("@strict_member_missing(%t0g)") > 0
 	Statements(JumpTable.Five.function, 0).Emitted.Length is JumpTable.Five.Emitted.Length + 2
 	entry = function.method.instructions(position)
 	kind = entry.kind
@@ -40,9 +40,8 @@ Load(entry InstructionEntry) Texts
 	unsetting.Load(Failures.Chaining.First).Last is "  ^bb0set:"
 	Loading.Load(loadingBranch.First).Length is 2
 	copied = function.Copy(IrText.ValuePrefix + entry.texts(0), "%r" + entry.payload(0), Temp(""))
-	if Failures(function, position).IsUnsettable(entry) is false
-		return copied
-	copied + Checks(function, position).Unset(Temp(""))
+	unset = Failures(function, position).Unset(entry)
+	unset is "" then copied else copied + Checks(function, position).Unset(Temp(""), unset)
 Binary(entry InstructionEntry) Texts
 	singledExact.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged
 	Copy.Binary(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4

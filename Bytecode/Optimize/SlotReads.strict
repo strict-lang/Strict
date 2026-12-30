@@ -72,8 +72,9 @@ Direct(at Number, merged Numbers) Number
 	Adding.Direct(0, (0, 0, 0)) is -2 and Adding.Direct(1, (0, 0, 0)) is -1 and Adding.Direct(2, (0, 0, 0)) is 0
 	Adding.Direct(0, (1, 0, 0)) is 0 and Changed.Direct(0, (0, 0, 0)) is 0
 	SlotReads.Of(Adding.method.instructions, fixedA).Direct(0, (0, 0, 0)) is 0
+	SlotReads.Of((InstructionEntry(loadA, texts = ("a", "T", "unset")), addBoth)).Direct(0, (0, 0, 0)) is 0
 	entry = method.instructions(at)
-	if entry.kind is not InstructionType.LoadVariableToRegister
+	if entry.kind is not InstructionType.LoadVariableToRegister or entry.texts.Length > 1
 		return 0
 	slot = Slot(entry.texts.First)
 	register = entry.payload.First

@@ -7,7 +7,7 @@ constant leveled = Rick(1, Levels = (4, 5))
 constant filled = Rick(2, Sheaf((7, 8), "c"))
 constant copied = Rick(2, sheaf = Sheaf(Rick(1).sheaf, marks = (1, 2)))
 constant given = Sheaf((1, 2, 3), "a")
-constant unset = Error("MemberNeedsInstance")
+constant unset = Error("MemberNeedsInstance: sheaf")
 Held Number
 	Rick(1, given).Held is unset
 	Rick(1, given, 4).Held is unset
@@ -35,3 +35,18 @@ Default(more = kept) Number
 	Rick(1, given).Default(Rick(1, given)) is 4
 	Rick(1, given).Default is unset
 	more.sheaf.Count
+Taken Number
+	Rick(1, given).Taken is 4
+	Rick(1).Taken is unset
+	Tally(sheaf)
+Tally(other Sheaf) Number
+	Rick.Tally(given) is 4
+	other.Count
+Shown Text
+	Rick(1, given).Shown is "((1, 2, 3), (a), , )"
+	Rick(1).Shown is unset
+	sheaf to Text
+Again Number
+	Rick(1, given).Again is 2
+	Rick(1).Again is 2
+	Rick(2, sheaf).start
