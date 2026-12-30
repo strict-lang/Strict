@@ -230,10 +230,13 @@ Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBloc
 	Byting.Argument(ValueCodegen.One, 0, Bytes, CodeBlock.Empty) is Byting.values.Expression(oneListed, CodeBlock.Empty)
 	Byting.Argument(Keyed, 0, List(Text) + "Numbers", byteKey) is Byting.values.Expression(Keyed, byteKey)
 	Plain.Argument(ValueCodegen.NoNode, 1, List(Text), Declared).instructions.Length is 1
+	Plain.Argument(ErrorCodegen.Failing, 0, List(Text) + "Text", Declared).instructions.Last.payload.Length is 1
 	Iterated.Argument(ValueCodegen.Ones, 0, "List", Declared).instructions(0).payload(3) is 2
 	parameter = position < parameters.Length then parameters(position) else ""
 	element = values.inference.types.ElementType(parameter)
 	type = values.TypeOf(node, block)
+	if parameter is TypeName.Text and type is in ErrorCodegen.ErrorTypes
+		return ErrorCodegen(values).Guard(node, block, true)
 	types = values.inference.types
 	isRaw = node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 	fits = isRaw and Overloads(types).IsAssignable(type, element, false) or type is TypeName.Number and element is "Byte"

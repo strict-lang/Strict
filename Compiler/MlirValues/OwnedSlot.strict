@@ -6,6 +6,8 @@ constant Reloaded = Ownership.Reloaded
 constant Copying = Ownership.Copying
 constant Making = Ownership.Making
 constant Rebuilding = Ownership.Rebuilding
+constant names = Rebuilding(7).texts
+constant failing = InstructionEntry(Rebuilding(7), texts = List(Text) + "Error" + names.Slice(1, names.Length - 1))
 constant loadList = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "listResult0")
 constant storeHeld = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "held")
 constant loadHeld = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "held")
@@ -118,13 +120,15 @@ Target(entry InstructionEntry, owner TypeEntry) Text
 	Rebuilt.Target(Rebuilding(7), Instances.Outer) is "moved"
 	Rebuilt.Target(Rebuilding(7), TypeEntry(Instances.Outer, Name = "Outer")) is "moved"
 	OwnedSlot(Rebuilt.function, 4).Target(Making, Instances.Outer) is ""
+	Rebuilt.Target(failing, TypeEntry(Instances.Outer, Name = TypeName.Error)) is ""
 	OwnedSlot(Rebuilt.function, 2).Target(Making, Instances.Outer) is ""
 	steps = function.method.instructions
 	next = position + 1 < steps.Length then steps(position + 1) else entry
 	isStored = next.kind is Inliner.Store and next.payload(0) is entry.payload(0)
 	exact = entry.texts(0) is owner.Name
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
-	isBuilt = (exact or local) and ConstantPool(function, position).IsConstant is false
+	isOther = TypeEntry.ShortName(owner.Name) is in StepEntry.ErrorKinds
+	isBuilt = (exact or local) and isOther is false and ConstantPool(function, position).IsConstant is false
 	isOwned = isStored and isBuilt then Ownership(function).IsOwned(next.texts(0)) else false
 	isFree = isOwned then IsRewritable(entry, next.texts(0)) else false
 	(isFree then IsNeeded(entry, owner, next.texts(0)) else true) then "" else next.texts(0)

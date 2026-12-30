@@ -1,3 +1,4 @@
+constant late = "Late"
 Failing
 	ErrorStatements.Failing is Error
 	Error("InHelper")
@@ -5,3 +6,20 @@ Calling
 	ErrorStatements.Calling is Error
 	Failing
 	logger.Log("after")
+IsKept Boolean
+	ErrorStatements.IsKept
+	mutable text = "x"
+	text = Error(late)
+	text is Error
+Later Number
+	ErrorStatements.Later is Error(late)
+	mutable text = "x"
+	if text.Length is 1
+		text = Error(late)
+	text.Length
+Given Number
+	ErrorStatements.Given is Error("Given")
+	Long(Error("Given")) + 1
+Long(text Text) Number
+	Long("abc") is 3
+	text.Length

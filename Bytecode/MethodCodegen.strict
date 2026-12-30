@@ -192,10 +192,15 @@ Store(assigned Node, name Text, block CodeBlock, isDeclaration Boolean) CodeBloc
 	Plain.Store(One, "a", CodeBlock.Empty, true).instructions.Length is 1
 	Plain.Store(Node(NodeKind.Identifier, "Error"), "a", CodeBlock.Empty, true).instructions(0).texts is ("a")
 	Plain.Store(Node(NodeKind.Identifier, "Error"), "a", InRun, false).instructions(0).texts is ("Run")
+	Plain.Store(ErrorCodegen.Failing, "a", InRun.Declare("a", "Text"), false).instructions.Length is 4
+	Plain.Store(ErrorCodegen.Failing, "a", InRun.Declare("a", "Number"), false).instructions.Length is 3
 	Plain.Store(One, "a(0)", CodeBlock.Empty, false).instructions.Last.kind is InstructionType.StoreRegisterToVariable
 	named = isDeclaration then block.Declare(CodeBlock.ErrorMarker, name) else block
 	isLocal = isDeclaration or ErrorScope(values).IsFallible(name, block)
-	generated = isLocal then ErrorCodegen(values).Handle(assigned, named) else values.Expression(assigned, named)
+	isText = values.TypeOf(Node(NodeKind.Identifier, name), block) is TypeName.Text
+	isLeaving = isText and values.TypeOf(assigned, block) is in ErrorCodegen.ErrorTypes
+	errors = ErrorCodegen(values)
+	generated = isLocal then errors.Handle(assigned, named) else errors.Guard(assigned, named, isLeaving)
 	restored = CodeBlock(generated.instructions, generated.register, generated.nextId, block.scope)
 	isConstant = assigned.IsLiteral and name.IndexOf("(") < 0
 	isConstant then block.Add(StoreConstant(generated.instructions.Last, name)) else restored.Stored(name)

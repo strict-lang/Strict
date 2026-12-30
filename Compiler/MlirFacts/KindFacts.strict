@@ -41,6 +41,22 @@ constant Chosen = KindFacts(
 		))
 	)
 )
+constant Late = KindFacts(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry("Run", List(MemberEntry), "None", (
+			InstructionEntry.LoadText(0, "A"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "kept"),
+			Failed,
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "kept"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "kept"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "kept"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 9, "kept"),
+			InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 9)
+		))
+	)
+)
 constant characters = "characters"
 constant elementsText = "elements"
 constant list = "List("
@@ -120,18 +136,22 @@ Writer(position Number, register Number) Number
 		if reuse.Write(function.method.instructions(at)) is register or IsChanged(at, register)
 			return at
 	Number.NotFound
-VariableKind(position Number, name Text) Text
+VariableKind(position Number, name Text, isPast = false) Text
 	Graded.VariableKind(2, "letter") is TypeName.Text
 	Graded.VariableKind(2, "width") is TypeName.Number
 	Chosen.VariableKind(5, "conditional0") is "Shape" and Chosen.VariableKind(5, "failure") is TypeName.Error
 	Chosen.KindOf(6, 8) is "Shape" and Chosen.VariableKind(8, "logical0") is "Shape"
+	Late.VariableKind(4, "kept") is TypeName.Error and Late.VariableKind(6, "kept") is TypeName.Text
 	found = Store(position, name)
 	if found < 0
 		return DeclaredKind(position, name)
 	kind = StoredKind(found, name)
-	isFailed = kind is in StepEntry.ErrorKinds and (name.IndexOf(choice) >= 0 or name.IndexOf("logical") >= 0)
-	other = isFailed then Store(found, name) else Number.NotFound
-	other < 0 then kind else StoredKind(other, name)
+	steps = function.method.instructions
+	isChecked = position + 1 < steps.Length and steps(position + 1).kind is InstructionType.CheckError
+	isPassing = isPast or isChecked or name.IndexOf(choice) >= 0 or name.IndexOf("logical") >= 0
+	isMember = MembersKind(function.type.members, name) is TypeName.Text
+	isFailed = isMember or isPassing and Store(found, name) >= 0
+	kind is in StepEntry.ErrorKinds and isFailed then VariableKind(found, name, true) else kind
 StoredKind(found Number, name Text) Text
 	Chosen.StoredKind(1, "conditional0") is "Shape" and Chosen.StoredKind(3, "conditional0") is TypeName.Error
 	known = function.kindTable.Kind(function, found)
