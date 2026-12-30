@@ -11,6 +11,15 @@ constant changing = EmitFunction(
 		)
 	)
 )
+constant Writers = (
+	InstructionType.StoreRegisterToVariable,
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeRemove
+)
+constant elementWrite = InstructionEntry(InstructionType.StoreRegisterToVariable, "start(1)", (0, -1, 1))
+constant written = EmitFunction(Seeding, method = MethodEntry(Seeding.method, instructions = Seeding.method.instructions + elementWrite))
+constant listAdd = InstructionEntry(InstructionType.InvokeWriteToList, "start", (0, 1))
+constant adding = MethodEntry(Seeding.method, instructions = Seeding.method.instructions + listAdd)
 constant Dropping = Dying(Ownership.RebuiltFunction, 10)
 constant Dropped = InstructionEntry.Return(4)
 constant Numbered = Dying(EmitFunction(Dropping.function, method = MethodEntry(Dropping.function.method, declaredType = "Strict/Number")), 10)
@@ -56,8 +65,11 @@ Seed(name Text) Text
 	""
 IsStored(name Text) Boolean
 	Dying(Seeding, 0).IsStored("moved") and Dying(Seeding, 0).IsStored("start") is false
+	Dying(written, 0).IsStored("start") and Dying(written, 0).Seed("moved") is ""
+	Dying(EmitFunction(Seeding, method = adding), 0).IsStored("start")
 	for function.method.instructions
-		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+		isWritten = value.kind is in Writers and value.texts.Length > 0
+		if isWritten and (value.texts(0) is name or value.texts(0).StartsWith(name + "("))
 			return true
 	false
 EmitGuard(lines Texts, seed Text) Texts
