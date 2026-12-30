@@ -5,14 +5,14 @@ has kept List(MethodEntry)
 constant Everything = "**"
 constant Unmarked = "*unit"
 constant Fast = "*fast"
-constant MissingTests = "missing"
-constant IsRelease = Process.Variable("STRICT_ALL_TESTS") is in ("1", MissingTests)
 constant Even = TestCodegen(TypeCodegen("Strict/Even", ("IsEven(number Number) Boolean", "\tIsEven(2) is true", "\tnumber % 2 is 0"), TypeCodegen.NoTypes, List(Text)))
 constant Inner = TypeCodegen(Even.types, fullName = "Strict/Compiler/Even")
 constant Inward = TestCodegen(Inner, false, Unmarked)
 constant Counter = CodeBlock.Empty.Declare("$failed", "Number").Declare("$started", "Number")
 constant Budgeted = Counter.Declare(" slow test", "Budgeted")
 constant SlowStep = 65536
+constant MissingTests = "missing"
+constant IsRelease = Process.Variable("STRICT_ALL_TESTS") is in ("1", MissingTests)
 constant Quiet = TestCodegen(Even.types, true)
 constant TestedNumber = Counter.Declare(ErrorCodegen.Tested, "Number")
 constant Reported = Quiet.Report(TestedNumber, "x", false).instructions

@@ -134,7 +134,7 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 	if chosen >= 0
 		source = PairCouples(function, position).Round(member, arguments(chosen), Temp("a" + slot))
 		isStatic = ConstantPool(function, position).IsStatic(arguments(chosen))
-		isPlain = isStatic and Embedded(function).IsInline(owner, member) is false
+		isPlain = isStatic and HeldMember(function).IsInline(owner, member) is false
 		stored = List(Text) + function.Store(Temp("a" + slot), Temp("s" + slot))
 		counted = Embedded(function).Place(owner, member, Temp("a" + slot), Temp("s" + slot))
 		return ((List(Text) + target) + source) + (isPlain then stored else counted)
@@ -150,14 +150,14 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	Text.Combine(tiler.Construct(tiling, "Strict/Tiled")).IndexOf("@strict_gc_written_in(") < 0
 	if Traits(function.types).IsSlot(owner, member)
 		return Traits(function.types).Kind(owner, slot, Temp(suffix))
-	named = FieldDefault(function).Name(owner, member)
+	named = HeldMember(function).Default(owner, member)
 	initial = Natives(function.types).Initial(member)
 	if KindShapes(function).FlatKind(member.typeName) is not ""
 		return FlatSlots(function, position).Default(member.typeName, initial, slot, suffix)
 	cache = CacheClaim(function, position).Name(owner, member)
 	pool = LiteralPool(function, position, named)
 	written = cache is "" then pool.Literal(initial, slot, suffix) else pool.Share(initial, slot, suffix, cache)
-	if Embedded(function).IsInline(owner, member) is false
+	if HeldMember(function).IsInline(owner, member) is false
 		return written
 	if member.initial.Length is 0
 		return Embedded(function).Fill(Temp(suffix + "c"), slot, member.typeName, named)
@@ -181,13 +181,13 @@ Initialize(owner TypeEntry, member MemberEntry, slot Text, prefix Text) Texts
 	memberType = function.TypeOf(member.typeName)
 	isNested = Layout(function).IsStruct(member.typeName) and memberType.members.Length > 0
 	isFresh = isNested and member.initial.Length is 0 and memberType.Name is not in creating
-	if isFresh and Embedded(function).IsInline(owner, member)
+	if isFresh and HeldMember(function).IsInline(owner, member)
 		return Embedded(function, position).Inline(memberType, slot, prefix + "_", creating)
 	fresh = isFresh then Fresh(memberType, slot, prefix + "_") else List(Text)
 	(isFresh then fresh else Default(owner, member, slot, prefix + "d")) + TypeOps.Pointer.Write(slot)
 Field(entry InstructionEntry) Texts
 	Instances(Shapes, 2).Field(Width).Length is 5
-	Text.Combine(Instances(Failures.Chains, 1).Field(Failures.Following)).IndexOf("@strict_member_missing(") > 0
+	Text.Combine(Instances(HeldMember.Chains, 1).Field(HeldMember.Following)).IndexOf("@strict_member_missing(") > 0
 	if entry.texts is in (Named.texts, KindFacts.Traced.texts)
 		return ErrorName(entry)
 	kind = PackedKinds(function, position).Owner(KindFacts(function).KindOf(position, entry.payload(1)), entry)
@@ -198,7 +198,7 @@ Field(entry InstructionEntry) Texts
 		return List(Text) + function.Unsupport("member " + kind + "." + entry.texts(0))
 	memory = MemoryEmission(function, position)
 	loaded = List(Text) + function.Load(Temp("i"), "%r" + entry.payload(1)) + memory.Pointer(Temp("i"), "i")
-	unset = Failures(function, position).Unset(entry)
+	unset = HeldMember(function, position).Unset(entry)
 	guarded = unset is "" then List(Text) else Checks(function, position).Unset(Temp("mv"), unset)
 	loaded + Member(memory, function.TypeOf(kind), slot) + guarded + function.Store(Temp("mv"), "%r" + entry.payload(0))
 Member(memory MemoryEmission, owner TypeEntry, slot Number) Texts

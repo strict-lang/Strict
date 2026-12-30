@@ -43,13 +43,6 @@ Parts TestParts slow
 	StepTests(sample, isAllowing = true).Parts.lead is sample.Parts.lead + "allow "
 	lead = Starting + " \"" + Place + "\" " + (isAllowing then Allowing + " " else "")
 	TestParts(CachePrune.Runner(Process.Current.executable), CommandLimit.Tool, lead)
-Tool(executable Text, isStepped Boolean) TestParts slow
-	sample.Tool("a.exe", false).executable is "a.exe" and sample.Tool("a.exe", true) is sample.Parts
-	isStepped then Parts else TestParts(executable, CommandLimit.Tool)
-Again(executable Text, rest Texts) Number slow
-	StepTests("obj/output/NoOutside").Again("a.exe", List(Text) + "A") is 0
-	OutsideTests.Reading.Keep(sample.base, 1) is not Error and sample.Again("", List(Text) + "A") is 0
-	executable is "" then 0 else OutsideTests.Again(base, Tool(executable, Scripted.Linking is in rest), rest(0))
 Allow(arguments Texts) Texts
 	sample.Allow(("a.steps", "0", "2")) is ("a.steps", "0", "2") and sample.Allow(List(Text) + "a.steps") is ("a.steps")
 	sample.Allow(("a.steps", Allowing, "0", "2")) is ("a.steps", "0", "2") and TestBudget.Threads(Allowing, 0) is 0

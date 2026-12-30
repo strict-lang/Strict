@@ -14,10 +14,6 @@ constant Mixed = TypeCodegen("Strict/Mixed", ("has empty Text = \"\"", "has coun
 constant Mixing = FieldDefault(EmitFunction(List(TypeEntry) + Mixed, Mixed, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
 constant LabelGlobal = "  llvm.mlir.global internal constant @dLabeled_label(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Names\\00\") : !llvm.array<22 x i8>"
 constant HiGlobal = "  llvm.mlir.global internal constant @dp" + FieldDefault.Hash("Hi") + "(\"\\02\\00\\00\\00\\00\\00\\00\\00\\02\\00\\00\\00\\00\\00\\00\\00Hi\\00\") : !llvm.array<19 x i8>"
-Name(owner TypeEntry, member MemberEntry) Text
-	Labeling.Name(Labeled, Label) is "@dLabeled_label"
-	Text.Combine(Instances(Labeling.function, 0).Default(Labeled, Label, "%s", "d")).IndexOf(" @dLabeled_label ") > 0
-	"@d" + function.Escape(owner.JustName) + "_" + member.Name
 ParameterName(text Text) Text
 	Greets.ParameterName("Hi") is "@dp" + FieldDefault.Hash("Hi")
 	Greets.ParameterName("") is ""

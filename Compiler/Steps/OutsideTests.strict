@@ -13,6 +13,14 @@ Keep(output Text, count Number) slow
 	Reading.Keep(base, 2) is not Error and File(base + ending).ReadText is "2\n0\n1"
 	OutsideTests(List(TypeEntry) + steady, "").Keep(base, 1) is not Error and File(base + ending).ReadText is "1"
 	File(output + ending).Write(Text.Combine(List(Text) + ("" + count) + Entries(count), separator))
+Tool(output Text, executable Text, isStepped Boolean) TestParts slow
+	OutsideTests.Tool(base, "a.exe", false).executable is "a.exe" and OutsideTests.Tool(base, "a.exe", true).lead is not ""
+	isStepped then StepTests(output).Parts else TestParts(executable, CommandLimit.Tool)
+Rerun(output Text, executable Text, source Text) Number slow
+	OutsideTests.Rerun("obj/output/NoOutside", "a.exe", "A") is 0
+	Reading.Keep(base, 2) is not Error and OutsideTests.Rerun(base, "noSuchStrictTool", "") is 0
+	Reading.Keep(base, 1) is not Error and OutsideTests.Rerun(base, "noSuchStrictTool", "A") is not 0
+	source is "" then 0 else Again(output, Tool(output, executable, executable is StepTests(output).Place), source)
 Again(output Text, parts TestParts, source Text) Number slow
 	OutsideTests.Again("obj/output/NoOutside", echo, "A") is 0
 	Reading.Keep(base, 2) is not Error and OutsideTests.Again(base, echo, "A") is 0

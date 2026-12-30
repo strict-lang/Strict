@@ -2,21 +2,22 @@ has used List(TypeEntry)
 has first EmitFunction
 has memory EmissionMemory
 constant blankLine = "\n\n"
+constant HelpersKept = "|helpersVal"
 constant helperKeyPrefix = "|hl|"
 constant counting = EmitFunction.CountingRun
 constant Empty = EmissionHelpers(List(TypeEntry), counting, EmissionMemory.Empty)
 constant Counting = EmissionHelpers(Empty, used = List(TypeEntry) + counting.type)
 constant hashed = Dictionary((TypeEntry.Base(counting.type.Name), 5))
 Cache(hashes Dictionary(Text, Number)) EmissionMemory
-	Empty.Cache(Dictionary(Text, Number)).Call(EmitModule.HelpersKept) is ""
-	Counting.Cache(hashed).Call(EmitModule.HelpersKept) is Counting.Part(counting.type)
+	Empty.Cache(Dictionary(Text, Number)).Call(HelpersKept) is ""
+	Counting.Cache(hashed).Call(HelpersKept) is Counting.Part(counting.type)
 	renewed = Renew(hashes)
 	mutable next = Dictionary(Text, Text)
 	for renewed
 		if value is not ""
 			next(helperKeyPrefix + used(index).Name) = value
 	updated = memory.RememberAll(next)
-	updated.Remember(EmitModule.HelpersKept, EmissionHelpers(value, memory = updated).Built)
+	updated.Remember(HelpersKept, EmissionHelpers(value, memory = updated).Built)
 Renew(hashes Dictionary(Text, Number)) Texts
 	Counting.Renew(hashed) is ("5:" + Counting.Part(counting.type))
 	EmissionHelpers(Counting, memory = Counting.Cache(hashed)).Renew(hashed) is ("")

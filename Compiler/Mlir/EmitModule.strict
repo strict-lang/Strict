@@ -45,7 +45,6 @@ constant Crowded = EmitModule(Twins.types + TypeEntry("Strict/Point", List(Membe
 constant Prefixed = EmitModule((TypeEntry("Text", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))), "Run")
 constant functionsText = " functions)"
 constant helpersKey = "|helpersKey"
-constant HelpersKept = "|helpersVal"
 constant nestedKey = "|nestedKey"
 constant nestedVal = "|nestedVal"
 constant nestKeys = "|nestKeys"
@@ -135,9 +134,9 @@ Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
 	known = hashes.Length > 0 then hashes else TypeKeys(functions.First.types, functions.First.typeIndex).Hashes
 	key = Emission(functions, List(Text)).LayoutKey(used, known)
-	if memory.Call(helpersKey) is not key or memory.Call(HelpersKept) is "" and used.Length > 0
+	if memory.Call(helpersKey) is not key or memory.Call(EmissionHelpers.HelpersKept) is "" and used.Length > 0
 		memory = EmissionHelpers(used, functions.First, memory).Cache(known).Remember(helpersKey, key)
-	saved = memory.Call(HelpersKept)
+	saved = memory.Call(EmissionHelpers.HelpersKept)
 	saved is "" then List(Text) else saved.Split(helpersJoin)
 Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, edges = List(Numbers)) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0

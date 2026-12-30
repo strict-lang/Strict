@@ -1,7 +1,8 @@
 has name Text
 constant seconds = CommandLimit.Scale(60)
-constant untold = "has logger\nRun\n\tlogger.Log(OWNER.Pick(5) to Text)\n"
-constant picking = "Pick(count Number) Any\n\tOWNER.Pick(5) to Text is \"5\"\n\tcount"
+constant untold = "has logger\nRun\n\tlogger.Log(OWNER.Pick(5, \"a\", Process.Id > 0))\n"
+constant picking = "Pick(one Any, two Any, isFirst Boolean) Text\n\tOWNER.Pick(5, \"a\", true) is \"5\"\n" + chosen
+constant chosen = "\tkept = isFirst then one else two\n\tkept to Text"
 constant plain = "has number\nTwice Number\n\tPlain(2).Twice is 4\n\tnumber * 2"
 constant testing = "test "
 constant unit = " unit"
