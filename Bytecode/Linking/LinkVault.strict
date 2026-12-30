@@ -7,6 +7,7 @@ has Keys = List(Text)
 has isSavingHomes = true
 constant Empty = LinkVault
 constant loggerKey = "Strict/Logger:"
+constant twins = BinarySources(("Loft/Sack.strict", "Quay/Sack.strict"), (1, 2))
 constant Sample = LinkVault(
 	(9, 9) + TypeEntry.HelloLogger.Bytes,
 	Dictionary((loggerKey, 2)),
@@ -19,7 +20,11 @@ Outdate(stored BinarySources, sigs Numbers, requested BinarySources) Texts slow
 	LinkVault.Outdate(BinarySources.Mixed, (0, 0, 0), BinarySources.Mixed).Length is 0
 	constant moved = BinarySources(List(Text) + "./Math/A.strict", List(Number) + 1)
 	LinkVault.Outdate(BinarySources.Mixed, (0, 0, 0), moved) is ("A")
+	LinkVault.Outdate(twins, (0, 0), twins).Length is 0
+	LinkVault.Outdate(twins, (0, 0), BinarySources(List(Text) + "Loft/Sack.strict", List(Number) + 1)) is ("Sack")
 	known = LinkSignature.MarkOwned(ResolveCheck.TypeNames(stored.sources))
+	twinned = LinkSignature.Ambiguous(ResolveCheck.TypeNames(stored.sources))
+	parted = Mentions.MarkNames(twinned - LinkSignature.Ambiguous(ResolveCheck.TypeNames(requested.sources)))
 	signing = LinkSignature(requested.sources)
 	pos = SharedInference.IndexFiles(stored.sources)
 	mutable outdated = List(Mutable(Text))
@@ -27,7 +32,7 @@ Outdate(stored BinarySources, sigs Numbers, requested BinarySources) Texts slow
 		short = ResolveCheck.TypeName(value)
 		isEdited = value is in pos and stored.stamps(pos(value)) is not requested.stamps(index)
 		hasChange = isEdited and signing.HasSigChange(value, sigs, pos(value))
-		if value is not in pos and short is in known or hasChange
+		if value is not in pos and short is in known or hasChange or short is in parted
 			outdated.Add(short)
 	outdated
 Has(key Text) Boolean
