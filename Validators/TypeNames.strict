@@ -3,6 +3,7 @@ has reached Texts
 constant Rule = TypeChoice.BaseHidden
 constant Twins = ("./A/F.strict", "./A/f.strict")
 constant strictFiles = "*.strict"
+constant namedProgram = "./obj/output/Named/Other.strict"
 Count Number slow
 	TypeNames("Math").Count is 0
 	TypeNames("Math/Vector2.strict").Count is 0
@@ -40,13 +41,15 @@ IsDuplicate(first Text, second Text) Boolean slow
 FindShadowed(files Texts, bases Texts) Texts slow
 	TypeNames("").FindShadowed(List(Text) + "./Learning/Number.strict", List(Text) + "./Number.strict").Length is 1
 	TypeNames("").FindShadowed(List(Text) + "./Learning/Other.strict", List(Text) + "./File.strict").Length is 1
+	Directory.Create("obj/output/Named") is not Error and File(namedProgram).Write("Run\n\t1") is not Error
+	TypeNames("").FindShadowed(List(Text) + namedProgram, List(Text) + "./File.strict").Length is 1
 	TypeNames("").FindShadowed(List(Text) + "./Learning/File.strict", List(Text) + "./File.strict").Length is 1
 	TypeNames("").FindShadowed(List(Text) + "./Learning/Trial.strict", List(Text) + "./Trial.strict").Length is 0
 	TypeNames("").FindShadowed(List(Text) + "./WebWars/Range.strict", List(Text) + "./Range.strict").Length is 0
 	TypeNames("").FindShadowed(List(Text) + "./Number.strict", List(Text) + "./Number.strict").Length is 0
 	for files
 		short = Path(value).FileName.RemoveExtension.text
-		if value is not in bases and short is in TypeChoice.Reserved and IsProgram(value) is false
+		if value is not in bases and short is in TypeChoice.Reserved
 			value + " has the name of the base type " + short + ", rename it"
 Names(files Texts) Texts
 	TypeNames("").Names(List(Text) + "./Library.strict") is ("Library.strict")

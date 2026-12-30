@@ -34,6 +34,7 @@ constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
 constant noTexts = List(Text)
 constant caseLoop = "obj/CaseLoop/Probe.strict"
+constant namedOther = "./obj/CaseLoop/Other.strict"
 constant caseLoopReady = Directory.Create("obj/CaseLoop") is not Error and File(caseLoop).Write("has point VECTOR2\nRun Number\n\t1") is not Error
 constant noTypes = Dictionary(Text, TypeEntry)
 constant parent = "../"
@@ -207,7 +208,9 @@ Unparsable(lines Texts) Number
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	FileCompiler.IsResolved("./Logger.strict", InferenceDisk.Logged, Logging + "./Learning/Text.strict") is false
-	hiding = FindHiding(files - source, source)
+	File(namedOther).Write("Run Number\n\t1") is not Error
+	FileCompiler.IsResolved(namedOther, InferenceDisk.Logged, Logging) is false
+	hiding = FindHiding(files - source + source, source)
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)
 	if hiding is not ""
 		unresolved = List(Text) + hiding
@@ -223,7 +226,8 @@ Unfound(lines Texts, files Texts, main Text) Text slow
 	FileCompiler.Unfound(("Run", "	Scene.Start"), TypeChoice.Scenes, "Main.strict").IndexOf("AmbiguousType: Scene") > 0
 	FileCompiler.Unfound(("Run", "	LogoApp/Scene.Start"), TypeChoice.Scenes, "Main.strict") is ""
 	FileCompiler.Unfound(("Run", "	UnfoundBody.Start"), noTexts, "Main.strict").IndexOf("TypeNotFound: UnfoundBody") > 0
-	hiding = FindHiding(files - main, main)
+	FileCompiler.Unfound(List(Text) + "Run", noTexts, "./Learning/Other.strict").IndexOf(TypeChoice.BaseHidden) > 0
+	hiding = FindHiding(files - main + main, main)
 	if hiding is not ""
 		return hiding
 	missing = Mentions(lines).Missing(files)
