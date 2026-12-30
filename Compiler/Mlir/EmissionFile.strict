@@ -58,7 +58,7 @@ Mark(key Text, body Text) Text
 	EmissionFile.Mark("a", "Aa") is not EmissionFile.Mark("a", "BB")
 	key + " " + Digest128.Hash(body)
 Failed Error slow
-	File(path).Delete
+	ignore(File(path).Delete)
 	Error("FileNotWritten: " + path)
 Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 	Written.Whole(("a", "a"), ("x", "y"))("a") is "x"

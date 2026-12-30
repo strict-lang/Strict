@@ -155,7 +155,7 @@ SharedBuild(cache PtxCache, device Text, isTiling Boolean, builder DeviceBuild) 
 	result
 Discard(stage PtxCache)
 	for (ptxExtension, olderPtx, kernelsMlir)
-		File(stage.base + value).Delete
+		ignore(File(stage.base + value).Delete)
 	Directory.Delete(Path(stage.base).PathOnly.text)
 IsWritten(ptx Texts, ending Text) Boolean
 	Sample.IsWritten(("// new", "// old"), ptxExtension)
@@ -186,11 +186,11 @@ Save(ending Text, text Text)
 	path = base + ending
 	temporary = path + "." + 1000000000.Random.Floor + ".tmp"
 	if File(temporary).Write(text) is Error
-		File(temporary).Delete
+		ignore(File(temporary).Delete)
 		return Error(cacheNotWritten)
 	ignore(File(temporary).Rename(path))
 	isLeft = File(temporary).Exists
-	File(temporary).Delete
+	ignore(File(temporary).Delete)
 	if isLeft or File(path).Exists is false
 		return Error(cacheNotWritten)
 	StoredFile(path).NoteWritten

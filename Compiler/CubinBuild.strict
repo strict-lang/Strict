@@ -55,7 +55,7 @@ Pack(stem Text, base Text) Text
 	arguments = "--compress-all --create=" + tools.Quote(stem + fatbinExtension) + Images(stem)
 	packed = ToolRunner(tools.Locate("fatbinary")).Execute(arguments)
 	for Architectures
-		File(stem + "." + value + cubinExtension).Delete
+		ignore(File(stem + "." + value + cubinExtension).Delete)
 	if packed.HasFailed
 		return "fatbinary failed: " + packed.error
 	File(stem + fatbinExtension).Rename(base + fatbinExtension)

@@ -94,7 +94,7 @@ IsLocked Boolean slow
 	File(root + buildLock).IsLocked
 IsUnlocked Boolean
 	SelfBuild("obj/output", "s").IsLocked and SelfBuild("obj/output", "s").IsUnlocked
-	File(root + buildLock).Delete
+	ignore(File(root + buildLock).Delete)
 	File(root + buildLock).Exists is false
 Mark
 	Directory.Create(root + objFolder)

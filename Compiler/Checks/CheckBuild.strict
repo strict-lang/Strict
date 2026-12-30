@@ -1,4 +1,4 @@
-constant Tool = Path(Process.Find("strict").executable).PathOnly.text + "/strict.checked.exe"
+constant Tool = TypeSource.Absolute("strict.checked.exe")
 constant ToolSeconds = 270
 constant shortSeconds = 60
 constant traitExit = 49
@@ -92,7 +92,7 @@ Run Number
 	Process.ChangeVariable(ToolRunner.OnePiece, "1")
 	result = CheckHeadersAndTraits(folder)
 	ignore(Process.RunTool(Tool, stop, shortSeconds))
-	File(Tool).Delete
+	ignore(Intermediates.Delet(Tool))
 	deleted = Directory.Delete(folder)
 	if result is Error or deleted is Error
 		return result is Error then result else deleted
@@ -120,7 +120,7 @@ CheckHeadersAndTraits(folder Text) slow
 CheckCleanup(folder Text, helper Text) slow
 	src = folder + "/CleanupCheck.strict"
 	locked = folder + "/Locked"
-	call = "Intermediates(Logger).Remove(\"" + locked + "\")"
+	call = "Intermediates.Remove(\"" + locked + "\")"
 	File(src).Write(("has build Compiler/NativeBuild", runNumber, "\t" + call, number0))
 	cmd = quoteQuoteText + Tool + "\\\" \\\"" + src + quoteQuoteText
 	ran = Process.RunTool(helper, "lock \"" + locked + ".ll\" \"" + cmd + "\"", ToolSeconds)

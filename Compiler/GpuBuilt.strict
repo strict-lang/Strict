@@ -32,7 +32,7 @@ Compile(types Texts, texts Texts, targets Texts) Text slow
 	failure
 Finish(slot Text, key Text) slow
 	for (mlirExtension, llvmMlir, llExtension)
-		File(slot + value).Delete
+		ignore(File(slot + value).Delete)
 	File(slot + keyExtension).Write(key)
 Stale(types Texts, texts Texts, targets Texts) Numbers slow
 	for types

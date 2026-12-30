@@ -1250,6 +1250,34 @@
     %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
     return %state : i32
   }
+  // true when no file is left at name, a missing one too: retried briefly while another process (a reader or a scanner)
+  // holds it open or a program that just ended still holds its own file, a folder and a read-only file are refused at once
+  func.func private @strict_file_removed(%name: !llvm.ptr) -> i1 {
+    %true = arith.constant true
+    %false = arith.constant false
+    %none = arith.constant 0 : i32
+    %once = arith.constant 1 : i32
+    %missing = arith.constant -1 : i32
+    %sharingViolation = arith.constant 32 : i32
+    cf.br ^try(%none : i32)
+  ^try(%attempt: i32):
+    %deleted = llvm.call @DeleteFileA(%name) : (!llvm.ptr) -> i32
+    %isDeleted = arith.cmpi ne, %deleted, %none : i32
+    cf.cond_br %isDeleted, ^done(%true : i1), ^refused
+  ^refused:
+    %next = arith.addi %attempt, %once : i32
+    %isAgain = func.call @strict_file_retried(%next, %sharingViolation) : (i32, i32) -> i1
+    %attributes = llvm.call @GetFileAttributesA(%name) : (!llvm.ptr) -> i32
+    %isMissing = arith.cmpi eq, %attributes, %missing : i32
+    cf.cond_br %isMissing, ^done(%true : i1), ^judged
+  ^judged:
+    %isUnwritable = func.call @strict_file_unwritable(%name) : (!llvm.ptr) -> i1
+    %isOpen = arith.xori %isUnwritable, %true : i1
+    %isTried = arith.andi %isAgain, %isOpen : i1
+    cf.cond_br %isTried, ^try(%next : i32), ^done(%false : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   // replaces newPath, retried briefly while another process (a reader or a scanner) still holds or deletes it
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64

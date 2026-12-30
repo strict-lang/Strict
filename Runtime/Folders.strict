@@ -117,8 +117,8 @@ Remove(folder Text) Number
 	mutable removed = 0
 	for Directory.Files(folder)
 		if StoredFile(value).IsOwn and IsKept(value) is false
-			File(value).Delete
-			removed = removed + (value.Replace("\\", "/").EndsWith(CodeTree.Kept) then 0 else 1)
+			isLeft = File(value).Delete is Error
+			removed = removed + (isLeft or value.Replace("\\", "/").EndsWith(CodeTree.Kept) then 0 else 1)
 	for Directory.Directories(folder)
 		removed = removed + (StoredFile(value).IsFolder then Remove(value) else 0)
 	if StoredFile(folder).IsEmpty

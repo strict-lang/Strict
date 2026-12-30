@@ -77,7 +77,7 @@ Clear(limit = most) Number slow
 	for files
 		if left > limit
 			left = left - File(value).Length
-			File(value).Delete
+			ignore(File(value).Delete)
 	left
 Total(files Texts) Number slow
 	KeptProgram.Total(List(Text)) is 0

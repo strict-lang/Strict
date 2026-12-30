@@ -33,7 +33,7 @@ Owner Text
 	Path + ".owner"
 IsFreed Boolean
 	Again.IsTaken and Again.IsFreed and Again.IsTaken and Again.IsFreed
-	File(Owner).Delete
+	ignore(File(Owner).Delete)
 	File(Path).Delete is not Error
 CanLock(lock Text, inputs Texts) Boolean slow
 	File("obj/output/Fresh.h").Write("x") is not Error and File("obj/output/Fresh.lock").Delete is not Error

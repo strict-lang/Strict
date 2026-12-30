@@ -129,7 +129,7 @@ CheckProject(files Texts) Number slow
 	Directory.Create(validators + objFolder)
 	File(targetFile).Write(UnionTree(targets))
 	issues = ProjectRules(root).Check("@" + targetFile)
-	File(targetFile).Delete
+	ignore(File(targetFile).Delete)
 	issues
 UnionTree(files Texts) Texts slow
 	GroupCheck(".").UnionTree(List(Text)).Length is 0
@@ -157,4 +157,4 @@ Commands(paths Texts) Texts
 DeleteFiles(paths Texts) slow
 	GroupCheck(".").DeleteFiles(List(Text)) is not Error
 	for paths
-		File(value).Delete
+		ignore(File(value).Delete)

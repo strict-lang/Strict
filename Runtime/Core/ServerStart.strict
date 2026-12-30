@@ -15,8 +15,8 @@ IsReady(seconds Number) Boolean
 	false
 Drop
 	Missing.Drop is not Error
-	File(server.Stamped).Delete
-	File(server.Freed).Delete
+	ignore(File(server.Stamped).Delete)
+	ignore(File(server.Freed).Delete)
 Release(port Number, claim Text, isGreeted Boolean)
 	IsWritten and File(Deaf.server.Stamped).Write("59998") is not Error and File(Claimed).Write("1") is not Error
 	Deaf.Release(59998, "7", true) is not Error and File(Deaf.server.Freed).Exists and File(Deaf.server.Stamped).Exists
@@ -28,4 +28,4 @@ Release(port Number, claim Text, isGreeted Boolean)
 	if stamp.Exists and stamp.ReadLines.First is (port to Text)
 		ignore(File(server.Freed + "." + claim).Rename(server.Freed))
 	else
-		File(server.Freed + "." + claim).Delete
+		ignore(File(server.Freed + "." + claim).Delete)

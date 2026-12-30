@@ -56,6 +56,6 @@ Take List(ListedFile) slow
 		ignore(File(folder + written).Rename(folder + Taken) is Error)
 	listed = Files
 	if WholeFile(folder + Known).Write(Format(listed)) is not Error
-		File(folder + Taken).Delete
+		ignore(File(folder + Taken).Delete)
 	File(folder + lock).Delete
 	listed

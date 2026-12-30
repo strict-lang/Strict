@@ -111,8 +111,8 @@ Clear(stamp Number) Number slow
 	links = Directory.Files(folder, "*.links") + Directory.Files(folder, "*.inference")
 	for Stale(links + Directory.Files(folder, "*" + ScriptBase), stamp)
 		if StoredFile(value).IsOwn
-			File(value).Delete
-			removed = removed + 1
+			ignore(File(value).Delete)
+			removed = removed + (File(value).Exists then 0 else 1)
 	removed
 Finish(problem Text) Text slow
 	Directory.Create(SweptFolder + "/obj") is not Error and File(SweepDead).Write("old") is not Error

@@ -119,7 +119,7 @@ IsPlaced(source Text, target Text) Boolean
 	if isComplete
 		ignore(File(temporary).Rename(target))
 	isPlaced = isComplete and File(temporary).Exists is false and File(target).Exists
-	File(temporary).Delete
+	ignore(File(temporary).Delete)
 	isProgram = Platform.Current is not Platform.Windows and Path(target).RemoveExtension.text is target
 	isPlaced and (isProgram is false or Process.RunTool("chmod", "+x \"" + target + "\"").HasSucceeded)
 Sidecar(release Text)

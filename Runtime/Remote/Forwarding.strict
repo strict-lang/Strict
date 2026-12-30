@@ -166,7 +166,7 @@ Keep(objects Text, log Text)
 	if (current.Exists then current.Length > logLimit else false) is false
 		return
 	previous = objects + log.Replace("/server", Previous)
-	File(previous).Delete
+	ignore(File(previous).Delete)
 	ignore(current.Rename(previous))
 FindFree(objects Text, log Text) Text
 	Missing.FindFree("obj/output/Unserved", Output) is Output and Missing.FindFree("obj/output", Output) is Output

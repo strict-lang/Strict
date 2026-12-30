@@ -227,4 +227,4 @@ FinishSwap(executable Text, target Text, old Text) slow
 		ignore(File(old).Rename(executable))
 	else
 		PromoteTarget(executable, executable)
-	File(old).Delete
+	ignore(File(old).Delete)

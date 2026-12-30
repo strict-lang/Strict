@@ -134,8 +134,8 @@ Finish(socket Number, code Number) slow
 End(socket Number, code Number) slow
 	Sample.End(0, 1) is not Error
 	if code is Refused
-		File(Stamped).Delete
-		File(Freed).Delete
+		ignore(File(Stamped).Delete)
+		ignore(File(Freed).Delete)
 	if Finish(socket, code) is Error
 		Socket.Close(socket)
 Close(server Number) slow
@@ -145,6 +145,6 @@ Close(server Number) slow
 	File(Sample.Stamped).Exists
 	stamp = File(Stamped)
 	if stamp.Exists and stamp.ReadLines.First is (Socket.Port(server) to Text)
-		stamp.Delete
-		File(Freed).Delete
+		ignore(stamp.Delete)
+		ignore(File(Freed).Delete)
 	Socket.Close(server)

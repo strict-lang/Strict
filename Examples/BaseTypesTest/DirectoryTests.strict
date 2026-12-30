@@ -18,6 +18,10 @@ Create(path) slow
 Change(path) slow
 	Change("Missing/Changed") is Error
 	Directory.Change(path)
+Delete(path) slow
+	Delete("Examples/BaseTypesTest/Missing.txt") is not Error
+	Delete("Examples/BaseTypesTest") is Error("FileNotDeleted: Examples/BaseTypesTest")
+	File(path).Delete
 IsCreated(path Text) Boolean slow
 	IsCreated("Examples/BaseTypesTest/NewFolder")
 	Directory.Create(path)
