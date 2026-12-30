@@ -11,7 +11,7 @@ All Texts slow
 	shipped is in Discovery.All
 	isInside = Discovery(List(Text)).IsNested(Directory.Current.Replace("\\", "/"))
 	near = isInside then List(Text) else Discovery(TypeFolders.None.Siblings).Installed
-	near + Discovery(near).Further(Here.above)
+	near + Discovery(Discovery(near).Further(Here.above)).Installed
 Installed Texts slow
 	Discovery(("../Ben", shipped)).Installed is ("../Ben", shipped)
 	home = InstalledLibrary.Share(TypeSource.Root)

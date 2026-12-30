@@ -4,6 +4,9 @@ constant far = Beside("../../far")
 constant hud = "../../far/DeltaEngine/Games/Hud.strict"
 constant kata = "../Ben/Asking/Kata.strict"
 constant up = ".."
+constant Library = "/obj/Library"
+constant shipped = "C:/a/far/Strict"
+constant copied = shipped + Library + "/5/Strict"
 constant Elsewhere = Path(Path(Directory.Current).PathOnly.text).PathOnly.text
 Of(files Texts) Beside
 	Beside.Of(("./Any.strict", "../Strict/Any.strict")) is Near and Beside.Of(List(Text)) is Near
@@ -19,12 +22,17 @@ From(current Text, strict Text) Beside
 	Beside.From("C:/a/Luke", "C:/a/far/Strict").above is "../far"
 	Beside.From("D:/Luke", "C:/a/Strict") is Near and Beside.From("C:/a/Luke", ".") is Near
 	Beside.From("C:/a", "C:/a/Strict") is Near and Beside.From("/a/B", "/a/b/Strict").above is "../b"
+	Beside.From("C:/a/b/Luke", copied) is far and Beside.From("C:/a/far/Ben", copied) is Near
 	here = current.Replace("\\", "/").Split("/")
-	home = strict.Replace("\\", "/").Split("/")
+	home = Share(strict.Replace("\\", "/")).Split("/")
 	shared = Match(here, home.Slice(0, home.Length - 1), current.IndexOf(":") is 1)
 	if shared is 0 or shared is here.Length
 		return Near
 	Beside(Text.Combine(Ups(here.Length - shared) + home.Slice(shared, home.Length - 1 - shared), "/"))
+Share(root Text) Text
+	Beside.Share(copied) is shipped and Beside.Share(shipped) is shipped and Beside.Share(".") is "."
+	at = root.IndexOf(Library + "/")
+	at < 0 then root else root.Substring(0, at)
 Match(here Texts, home Texts, isLoose Boolean) Number
 	Near.Match(("C:", "a", "b"), ("C:", "a", "c"), true) is 2 and Near.Match(("C:", "a"), ("C:", "a", "c"), true) is 2
 	Near.Match(("C:", "A"), ("c:", "a"), true) is 2 and Near.Match(("", "A"), ("", "a"), false) is 1

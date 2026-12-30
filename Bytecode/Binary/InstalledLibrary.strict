@@ -1,5 +1,5 @@
 has executable Text
-constant Folder = "/obj/Library"
+constant Folder = Beside.Library
 constant markName = "/installed.txt"
 constant named = "/Strict"
 constant switchName = "STRICT_LIBRARY"
@@ -64,9 +64,8 @@ IsInside(current Text, base Text) Boolean
 	InstalledLibrary.IsInside(home + "Comfy", home) is false
 	(current.Replace("\\", "/") + "/").StartsWith(base + "/")
 Share(root Text) Text
-	InstalledLibrary.Share(copied) is home and InstalledLibrary.Share(home) is home and InstalledLibrary.Share(".") is "."
-	at = root.IndexOf(Folder + "/")
-	at < 0 then root else root.Substring(0, at)
+	InstalledLibrary.Share(copied) is home and InstalledLibrary.Share(home) is home
+	Beside.Share(root)
 Show(path Text) Text
 	InstalledLibrary.Show(copied + "/Math/Size.strict") is home + "/Math/Size.strict"
 	InstalledLibrary.Show("Math/Size.strict") is "Math/Size.strict"
