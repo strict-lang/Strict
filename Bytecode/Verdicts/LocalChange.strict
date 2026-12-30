@@ -118,12 +118,12 @@ Seen(lines Texts, hidden Texts) Texts
 	Adding.Seen(changing, List(Text)) is not Adding.Seen(changing, List(Text) + "Next")
 	changed = Text.Combine(Changes(lines).Methods - hidden, " ")
 	read = Text.Combine(Changes(lines, true).Methods - hidden, " ")
-	needing = Text.Combine(Defaults(lines).Needing - hidden, " ")
-	(List(Text) + changed + read + needing) + Touch(lines, hidden) + Fusion.AveragedMarks(lines)
+	(List(Text) + changed + read) + Touch(lines, hidden) + Fusion.AveragedMarks(lines)
 Touch(lines Texts, hidden Texts) Texts
 	constant touching = ("Paint(ticker Ticker)", "	ticker.Next", "Keep(ticker Ticker)", "	ticker.Next")
 	Adding.Touch(touching, List(Text)).Length > Adding.Touch(touching, List(Text) + "Paint").Length
-	scope = ChangedParameters(lines).Add(KnownTypes.NoMembers)
+	Adding.Touch(("has Size", "Wide Number", "	Width"), List(Text)) is ("Wide shorts:Width")
+	scope = Defaults(lines).Mark(ChangedParameters(lines).Add(KnownTypes.NoMembers))
 	for scope.names
 		if value.Split(" ").First is not in hidden
 			value + ":" + scope.types(index)

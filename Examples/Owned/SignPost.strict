@@ -1,0 +1,8 @@
+has SignSize = SignSize(4)
+Wide Number
+	SignPost.Wide is 8
+	SignPost(SignSize(3)).Wide is 6
+	Width * 2
+Tall Number
+	SignPost.Tall is 13
+	Wide + High

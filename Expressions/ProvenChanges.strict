@@ -45,6 +45,21 @@ constant Sample = ProvenChanges(
 		)
 	)
 )
+constant based = (TypeName.Number, TypeName.Text, TypeName.Boolean, TypeName.Character, TypeName.List, "Dictionary")
+constant Sized = ProvenChanges(
+	KnownTypes(
+		("Hud", "Size"),
+		(Scope("Size", "Size"), Scope(("Width", "Depth"), (TypeName.Number, TypeName.Number))),
+		(
+			Scope(("Wide", "Twice", "Free"), (TypeName.Number, TypeName.Number, TypeName.Number)),
+			Scope(("High", "Tall", "Flat"), (TypeName.Number, TypeName.Number, TypeName.Number))
+		),
+		(
+			Scope(("Wide shorts", "Twice shorts", "Free shorts"), ("Width", "Wide High", "Size.")),
+			Scope(("High needs", "Tall shorts", "Flat shorts", "Depth default"), ("needs", "Width", "Depth", "3"))
+		)
+	)
+)
 constant Full = ProvenChanges(Sample.types, ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"))
 constant trait = " trait"
 constant showing = ProvenChanges(SharedArguments.Types)
@@ -152,3 +167,30 @@ IsTouched(owner Text, method Text, at Number, kind Text) Boolean
 			return true
 	parameters = types.ParameterScope(owner)
 	parameters.TypeOf(trait) is not "" and method + " types" is in parameters.names
+IsReading(type Text, method Text, isInside = false) Boolean
+	Sized.IsReading("Hud", "Wide") and Sized.IsReading("Hud", "Twice") and Sized.IsReading("Hud", "Free") is false
+	Sized.IsReading("Size", "High") and Sized.IsReading("Size", "Flat") is false
+	ProvenChanges(Sized.types, "HudWide").IsReading("Hud", "Wide") is false
+	marks = types.ParameterScope(type)
+	key = type + method
+	if marks.TypeOf(method + " needs") is not "" or key is in seen
+		return key is not in seen
+	names = marks.TypeOf(method + ChangedParameters.Short)
+	for names is "" then List(Text) else names.Split(" ")
+		name = value.Replace(".", "")
+		isType = value is not name and types.IsKnown(name)
+		isHere = isType is false and IsHeld(type, name, isInside)
+		if isHere or isType is false and ProvenChanges(types, seen + key).IsReading(type, name, isInside)
+			return true
+	false
+IsHeld(type Text, name Text, isInside = false) Boolean
+	Sized.IsHeld("Hud", "Width") and Sized.IsHeld("Hud", "High") and Sized.IsHeld("Hud", "Tall")
+	Sized.IsHeld("Size", "Width") and Sized.IsHeld("Hud", "Size") is false
+	Sized.IsHeld("Size", "Depth") is false and Sized.IsHeld("Hud", "Depth") and Sized.IsHeld("Hud", "Flat")
+	Sized.IsHeld("Hud", "Missing") is false and Sized.IsHeld("Size", "High") is false
+	if types.MembersOf(type).TypeOf(name) is not in ("", name)
+		return isInside or types.ParameterScope(type).TypeOf(name + " default") is ""
+	holder = types.Holder(type, name, types.IsKnown(name) then 1 else 3)
+	held = holder is "" then "" else types.BaseName(types.MembersOf(type).TypeOf(holder))
+	isField = types.MembersOf(held).TypeOf(name) is not ""
+	holder is not "" and (held is in based or isField or IsReading(held, name, true) or IsHeld(held, name, true))

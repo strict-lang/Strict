@@ -1,0 +1,58 @@
+has tokens Texts
+has members Texts
+constant generics = ("List", "Dictionary", "Mutable", "Iterator")
+constant based = ("Number", "Text", "Boolean", "Character", "Error", "Numbers", "Texts")
+constant tests = ("is", "not", "in")
+constant Named = ShortNames(("Go", "(", "Low", "=", "2", ",", "High", ")"), List(Text))
+constant Typed = ShortNames(("Dictionary", "(", "Text", ",", "Sum", ")"), List(Text))
+constant Widened = ShortNames(("Width", "+", "a", ".", "High", "+", "Size", ".", "Low"), "Size")
+constant Ranged = ShortNames(("Range", "(", "2", ")"), List(Text))
+constant Summed = ShortNames(("Sum", "*", "2"), List(Text))
+Names(own Texts) Texts
+	Widened.Names(List(Text)) is ("Width", "Size.", "Low")
+	ShortNames(("Wide", "*", "Limit", "(", "2", ")"), "Size").Names("Limit") is ("Wide", "Limit")
+	ShortNames(("count", "*", "2"), "Size").Names(List(Text)).Length is 0
+	Summed.Names(List(Text)) is ("Sum") and Named.Names(List(Text)) is ("Go.", "High")
+	Typed.Names("Text").Length is 0 and Ranged.Names(List(Text)) is ("Range.")
+	for tokens
+		isName = value.Lower is not value and value(0).Lower is not value(0) and IsFree(index)
+		isOwn = value is in own
+		if isName and IsType(index) is false and (isOwn or IsBased(index) is false)
+			value + (isOwn is false and IsUsed(index) then "." else "")
+IsFree(at Number) Boolean
+	ShortNames(("Size", ".", "Low"), "Size").IsFree(2) and ShortNames(("size", ".", "Low"), "size").IsFree(2) is false
+	ShortNames(("a", ".", "Size", ".", "Low"), "Size").IsFree(4) is false
+	Named.IsFree(2) is false and Named.IsFree(6) and Summed.IsFree(0)
+	before = at > 0 then tokens(at - 1) else ""
+	isNamed = before is in ("(", ",") and at + 1 < tokens.Length and tokens(at + 1) is "="
+	held = at > 1 and before is "." then tokens(at - 2) else ""
+	isOuter = at > 2 and tokens(at - 3) is "."
+	isNamed is false and (before is not "." or held is in members and held.Lower is not held and isOuter is false)
+IsUsed(at Number) Boolean
+	Summed.IsUsed(0) is false and Ranged.IsUsed(0)
+	ShortNames(("a", "to", "Low"), "a").IsUsed(2) and Named.IsUsed(6) is false
+	isAsked = at > 0 and tokens(at - 1) is "to"
+	isAsked or at + 1 < tokens.Length and tokens(at + 1) is in ("(", ".", "/")
+IsType(at Number) Boolean
+	Summed.IsType(0) is false and Ranged.IsType(0) is false and Named.IsType(6) is false
+	Typed.IsType(0) and Typed.IsType(2) and Typed.IsType(4)
+	tokens(at) is in generics or IsAlone(at) and FindCaller(at) is in generics
+IsBased(at Number) Boolean
+	ShortNames(("a", "is", "Text"), "a").IsBased(2) and ShortNames(("a", "is", "Sum"), "a").IsBased(2) is false
+	ShortNames(("a", "to", "Text"), "a").IsBased(2) and ShortNames(("Text", ".", "Combine"), "a").IsBased(0)
+	ShortNames(("Text", "+", "a"), "a").IsBased(0) is false
+	tokens(at) is in based and (IsAlone(at) or IsUsed(at))
+IsAlone(at Number) Boolean
+	Typed.IsAlone(2) and Typed.IsAlone(4) and Summed.IsAlone(0) is false and Ranged.IsAlone(0) is false
+	before = at > 0 then tokens(at - 1) else ""
+	before is in ("(", ",") + tests and (at + 1 < tokens.Length then tokens(at + 1) else "") is in ("", ",", ")")
+FindCaller(at Number) Text
+	Typed.FindCaller(4) is "Dictionary" and Typed.FindCaller(0) is "" and Named.FindCaller(7) is "Go"
+	ShortNames(("List", "(", "Max", "(", "1", ")", ",", "Sum"), "a").FindCaller(7) is "List"
+	mutable depth = 0
+	for Range(0, at)
+		token = tokens(at - 1 - index)
+		depth = depth + (token is ")" then 1 else token is "(" then -1 else 0)
+		if depth < 0
+			return at - 2 - index < 0 then "" else tokens(at - 2 - index)
+	""

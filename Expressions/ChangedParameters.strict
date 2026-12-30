@@ -1,6 +1,7 @@
 has lines Texts
 constant Marker = " touches "
 constant Suffix = " alters"
+constant Short = " shorts"
 constant Owned = ("mutable count Number", "has size Number", "mutable queue List(Task)", "mutable ticker Ticker")
 constant Paint = ("Paint(ticker Ticker, count Number) Number", "\tPaint(a, 1) is 1", "\tticker.Next + count.Floor", "Pass(ticker Ticker) Number", "\tPaint(1, ticker)")
 constant Keep = ("Copy(ticker Ticker) Number", "\tmutable own = ticker", "\town.Next", "Set(ticker Ticker)", "\tticker = other.ticker")
@@ -12,6 +13,8 @@ constant Reading = ChangedParameters(Owned + Read)
 constant Altered = Reading.Add(KnownTypes.NoMembers)
 constant building = Scope("from", "inner,name")
 constant shaped = Scope(("inner", "dot"), ("Shape", "Dot"))
+constant widening = ("has Size", "Wide Number", "\tWidth is 3", "\tWidth * 2", "Twice = Wide + Size.High")
+constant Sized = ChangedParameters(widening + ("Free Number", "\tRange(1, 2).Length"))
 constant shaping = (TypeShape("Area Number"), TypeShape("has a Number"))
 Add(scope Scope) Scope
 	Painted.TypeOf("Paint touches 0") is "!Next" and Painted.TypeOf("Paint touches 1") is "Floor"
@@ -96,6 +99,26 @@ Uses(at Number) List(TokenUses)
 	painting.Uses(0).Length is 1 and painting.Uses(5).Length is 2
 	for Body(at)
 		TokenUses(Tokenizer(value.TrimStart).Tokens)
+AddShorts(scope Scope, members Texts) Scope
+	Sized.AddShorts(KnownTypes.NoMembers, "Size").types is ("Width", "Wide Size. High", "Range.")
+	Reading.AddShorts(KnownTypes.NoMembers, List(Text)).names.Length is 0
+	own = TypeShape(lines).MethodScope.names
+	mutable added = scope
+	for members.Length is 0 then List(Number) else Headers
+		mutable called = List(Mutable(Text))
+		for Statements(value)
+			called = called + ShortNames(value, members).Names(own)
+		added = AddNamed(added, Tokenizer(lines(value)).Tokens.First + Short, called.Unique)
+	added
+Statements(at Number) List(Texts)
+	Sized.Statements(4) is (List(Texts) + ("Wide", "+", "Size", ".", "High"))
+	Sized.Statements(1).Length is 1
+	header = Tokenizer(lines(at)).Tokens
+	first = HeaderTokens(header).ParametersEnd + 2
+	if TypeShape(lines).IsComputed(lines(at))
+		return List(Texts) + header.Slice(first, header.Length - first)
+	for Body(at)
+		Tokenizer(value.TrimStart).Tokens
 Touch(name Text, uses List(TokenUses)) Texts
 	painting.Touch("ticker", painting.Uses(0)) is ("!Next") and painting.Touch("ticker", painting.Uses(8)) is ("=")
 	painting.Touch("other", painting.Uses(8)).Length is 0

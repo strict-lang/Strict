@@ -1,0 +1,4 @@
+has posts Numbers
+Total Number
+	SignRow((1, 2)).Total is 24
+	SignPost.Wide + SignPost.Tall + posts.Sum

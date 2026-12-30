@@ -169,7 +169,7 @@ Refuse(call Node, scope Scope, current Scope) Text
 	marks = inference.types.ParameterScope(type)
 	isWhole = EmptyMembers(inference.types.MembersOf(type), marks).IsWhole
 	isListed = call.text is "Members" and inference.types.MethodsOf(type).TypeOf(call.text) is "" and isWhole is false
-	isReading = isMember or isListed or marks.TypeOf(call.text + " needs") is not ""
+	isReading = isMember or isListed or ProvenChanges(inference.types).IsReading(type, call.text)
 	isUnset = isReading and ConstantCalls(inference).HasDefaults(type) is false
 	isUnset then needsInstance + type + "." + call.text + staticHint else ""
 Fill(node Node, scope Scope, current Scope) Text

@@ -254,7 +254,8 @@ IsStatement(line Text) Boolean
 	line.IndexOf(equals) > 0 and line.StartsWith(deepIndent) is false and Tokenizer(line.Trim).Tokens(1) is "="
 Mark(scope Scope) Scope
 	Keyed.Mark(Scope("a", "b")).TypeOf("Key needs") is needs and Keyed.Mark(Scope("a", "b")).TypeOf("Free needs") is ""
+	Defaults(("has Size", "Wide Number", "\tWidth")).Mark(Scope("a", "b")).TypeOf("Wide shorts") is "Width"
 	mutable added = scope
 	for Needing
 		added = added.With(value + " needs", needs)
-	added
+	ChangedParameters(lines).AddShorts(added, Changes(lines, true).Members)

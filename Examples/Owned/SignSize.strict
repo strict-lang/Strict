@@ -1,0 +1,4 @@
+has Width Number
+High Number
+	SignSize(4).High is 5
+	Width + 1

@@ -223,7 +223,7 @@ IsReading(type Text, method Text) Boolean
 	isWhole = EmptyMembers(types.MembersOf(type), types.ParameterScope(type)).IsWhole
 	hasDefaults = isWhole or ConstantCalls(values.inference).HasDefaults(type)
 	isListed = method is "Members" and types.MethodsOf(type).TypeOf(method) is ""
-	isRead = types.ParameterScope(type).TypeOf(method + " reads") is not ""
+	isRead = types.ParameterScope(type).TypeOf(method + " reads") is not "" or ProvenChanges(types).IsReading(type, method)
 	hasDefaults and (isRead or isListed or IsMember(type, method))
 IsDetached(node Node, block CodeBlock) Boolean
 	Held.IsDetached(plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
