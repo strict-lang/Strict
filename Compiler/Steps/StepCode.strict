@@ -10,4 +10,7 @@ Enter(name Text, inputs Numbers) Number
 Give(argument Text) Number
 Launch(name Text) Number
 Vary(number Number, seconds Number) Number
+Note Number
+Noted Text
+Look(name Text) Text
 Connect Number

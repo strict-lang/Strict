@@ -159,6 +159,8 @@ IsRerun(path Text) Boolean
 	if mark.Exists is false
 		return false
 	text = mark.ReadText
+	if InputMark(text).IsKnown
+		return InputMark(text).IsChanged
 	if text is Directory.Current
 		return false
 	text.StartsWith(ReadDeps.FilesPrefix + "\n") then ReadDeps.IsFilesChanged(text) else true

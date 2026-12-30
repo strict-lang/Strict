@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "strict.h"
 #if defined(_WIN32)
 /* __builtin_setjmp of clang keeps another frame pointer here than the code behind it reads with. Without a frame the way
@@ -51,7 +52,6 @@ typedef int kept_place;
 #include <signal.h>
 #include <spawn.h>
 #include <sys/stat.h>
-#include <time.h>
 #include <unistd.h>
 extern char** environ;
 #endif
@@ -84,7 +84,7 @@ typedef step (*handler)(step at, cell* frame, const cell* pool);
 #define JUMP(places, isSecond) GO(at + ((const int32_t*)(at + WORDS(places)))[isSecond])
 /* the words of a method are never changed: new steps for it are a new body, a call that runs keeps the one it began with */
 typedef struct body { cell* code; const cell* pool; int64_t cells; const cell* start; int64_t low, high; } body;
-typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part, own; struct method* before; } method;
+typedef struct method { const char* name; const body* body; void* address; void* (*local)(void); void* entry; char* text; const char* held; int64_t part, own, linked; struct method* before; } method;
 
 #define NOT_INLINE __attribute__((noinline))
 #define ONE(name, field, value) HANDLER(name) { cell a = READ(1); RESULT.field = (value); NEXT(2); }
@@ -668,17 +668,22 @@ static method* find_method(const char* name, size_t size)
 }
 #define LIBRARIES 64
 static void* libraries[LIBRARIES];
+/* whether the calls a library makes to the outside are seen, see watch_library */
+static char watched[LIBRARIES];
 static int opened;
 /* a function neither the runtime nor the program has comes from a library of the program */
 static void find_linked(method* named)
 {
 #if !defined(__wasm__)
 	for (int index = 0; index < opened && !named->address; index++)
+	{
 #if defined(_WIN32)
 		named->address = (void*)GetProcAddress((HMODULE)libraries[index], named->name);
 #else
 		named->address = dlsym(libraries[index], named->name);
 #endif
+		named->linked = named->address ? index + 1 : 0;
+	}
 #endif
 }
 static int is_end(char letter) { return letter == ' ' || letter == '\n' || !letter; }
@@ -763,8 +768,612 @@ static void* entry_of(method* named, const char* form, size_t size)
 	return named->entry;
 }
 
+/* What a test learns from outside of its program, each with the state it had when the test looked: a later start runs the
+   test again only when one of them has changed (InputMark). A file the test wrote before it looked is no input. What has
+   no state to compare, as the time, a random number, a tool or C code, leaves the test without such a list */
+static int isNoting;
+static const char* volatile unknown_input;
+static char first_folder[4096];
+static const struct { const char* name; char kind; } looks[] = {
+	{ "file_exists", 'e' }, { "file_length", 'f' }, { "file_modified", 'm' }, { "file_readtext", 'f' },
+	{ "file_readbytes", 'f' }, { "file_read_lines", 'f' }, { "file_append", 'f' }, { "file_writetext", 'w' },
+	{ "file_writelines", 'w' }, { "file_writebytes", 'w' }, { "file_inmemory", 'w' }, { "file_delete", 'x' },
+	{ "file_rename", 'r' }, { "directory_exists", 'd' }, { "directory_files", 'l' }, { "directory_directories", 'g' },
+	{ "directory_create", 'k' }, { "directory_delete", 'z' }, { "directory_change", 'd' }, { "directory_current", 'c' },
+	{ "process_variable", 'v' }, { "process_changevariable", 'h' }, { "system_locale", 's' },
+	{ "process_operatingsystem", 0 }, { "process_isinterpreted", 0 }, { "process_istesting", 0 }, { "process_edits", 0 },
+	{ "process_wait", 0 }, { "process_collect", 0 }, { "testbudget_start", 0 }, { "testbudget_finish", 0 },
+	{ "testbudget_entered", 0 }, { "testbudget_left", 0 }, { "testbudget_expired", 0 }, { "testbudget_isredirected", 0 },
+	{ "testbudget_isstopped", 0 }, { "testbudget_variant", 0 }, { "testbudget_watch", 0 }, { "testbudget_rest", 0 },
+	{ "testbudget_hold", 0 }, { "testbudget_tells", 0 }, { "testbudget_repays", 0 }, { "testbudget_confine", 0 } };
+static const char* const outsides[] = { "file_", "directory_", "process_", "system_", "time_", "library_", "socket_", "http_",
+	"memo_", "number_random", "random_", "testbudget_", "phases_", "constantcache_", "sampler_", "frameslots_", "strict_",
+	"gpu_hostavailable", "gpu_hosttotal", "gpu_freed" };
+/* how a function looks outside: 0 not at all, ? in a way that can not be compared later */
+static char look_of(const method* named)
+{
+	const char* name = named->name;
+	if (named->linked)
+		return watched[named->linked - 1] ? 0 : '?';
+	if (strncmp(name, "strict_", 7))
+		return 0;
+	for (size_t index = 0; index < sizeof looks / sizeof *looks; index++)
+		if (!strcmp(name + 7, looks[index].name))
+			return looks[index].kind;
+	for (size_t index = 0; index < sizeof outsides / sizeof *outsides; index++)
+		if (!strncmp(name + 7, outsides[index], strlen(outsides[index])))
+			return '?';
+	return 0;
+}
+/* the names already noted, e and a path for its state, o and a path for one the test made itself */
+static struct { char** names; uint32_t slots, used; char* lines; size_t size, room; } notes;
+static int noting_now;
+static void begin_note(void) { while (__atomic_exchange_n(&noting_now, 1, __ATOMIC_ACQUIRE)) while (__atomic_load_n(&noting_now, __ATOMIC_RELAXED)) ; }
+static void end_note(void) { __atomic_store_n(&noting_now, 0, __ATOMIC_RELEASE); }
+static char** note_place(const char* name)
+{
+	uint32_t slot = hashed(name, strlen(name)) & (notes.slots - 1);
+	while (notes.names[slot] && strcmp(notes.names[slot], name))
+		slot = (slot + 1) & (notes.slots - 1);
+	return notes.names + slot;
+}
+/* false when it was noted before */
+static int note_name(const char* name)
+{
+	if (notes.used >= notes.slots / 2)
+	{
+		char** old = notes.names;
+		uint32_t slots = notes.slots;
+		notes.slots = slots ? slots * 2 : 1024;
+		notes.names = (char**)calloc(notes.slots, sizeof(char*));
+		for (uint32_t index = 0; index < slots; index++)
+			if (old[index])
+				*note_place(old[index]) = old[index];
+		free(old);
+	}
+	char** place = note_place(name);
+	if (*place)
+		return 0;
+	*place = strdup(name);
+	notes.used++;
+	return 1;
+}
+static int note_once(char kind, const char* path)
+{
+	char name[4100];
+	snprintf(name, sizeof name, "%c%s", kind, path);
+	begin_note();
+	int isNew = note_name(name);
+	end_note();
+	return isNew;
+}
+static int is_noted(char kind, const char* path)
+{
+	char name[4100];
+	snprintf(name, sizeof name, "%c%s", kind, path);
+	begin_note();
+	int isKnown = notes.slots && *note_place(name) != 0;
+	end_note();
+	return isKnown;
+}
+static void note_line(const char* line, size_t size)
+{
+	begin_note();
+	if (notes.size + size + 2 > notes.room)
+	{
+		notes.room = (notes.size + size) * 2 + 4096;
+		notes.lines = (char*)realloc(notes.lines, notes.room);
+	}
+	memcpy(notes.lines + notes.size, line, size);
+	notes.size += size;
+	notes.lines[notes.size++] = '\n';
+	notes.lines[notes.size] = 0;
+	end_note();
+}
+#define NOTED(...) do { char line[8300]; int size = snprintf(line, sizeof line, __VA_ARGS__); \
+	if (size < (int)sizeof line) note_line(line, (size_t)size); else unknown_input = "a path that is too long"; } while (0)
+#define SUMMED(sum, letter) ((sum) * 65599u + (unsigned char)(letter))
+static void* runtime_of(const char* name) { return find_method(name, strlen(name))->address; }
+/* the bytes of a text or of a part of one, false when it does not fit or has a letter that ends a note */
+static int note_text(double text, char* room, size_t limit)
+{
+	const char* (*data)(double) = (const char* (*)(double))runtime_of("strict_text_data");
+	int64_t (*length)(double) = (int64_t (*)(double))runtime_of("strict_text_size");
+	int64_t size = data && length ? length(text) : -1;
+	if (size < 0 || (size_t)size >= limit)
+		return 0;
+	memcpy(room, data(text), (size_t)size);
+	room[size] = 0;
+	return strlen(room) == (size_t)size && !strpbrk(room, "\t\r\n");
+}
+/* the whole path with / between its folders, small letters where the system does not tell them apart */
+static int whole_path(const char* path, char* room, size_t limit)
+{
+	char full[8300];
+	int isWhole = *path == '/' || *path == '\\' || (*path && path[1] == ':');
+	if (isWhole)
+		snprintf(full, sizeof full, "%s", path);
+	else
+	{
+		if (!getcwd(full, 4096))
+			return 0;
+		snprintf(full + strlen(full), sizeof full - strlen(full), "/%s", path);
+		if (note_once('c', ""))
+			NOTED("c\t%s", first_folder);
+	}
+	size_t used = 0;
+	for (const char* at = full; *at && used + 2 < limit;)
+	{
+		size_t size = 0;
+#if defined(_WIN32)
+		while (at[size] && at[size] != '/' && at[size] != '\\')
+#else
+		while (at[size] && at[size] != '/')
+#endif
+			size++;
+		if (size == 2 && at[0] == '.' && at[1] == '.' && used)
+			while (used && room[--used] != '/') ;
+		else if ((size && !(size == 1 && *at == '.')) || at == full)
+		{
+			if (at != full)
+				room[used++] = '/';
+			for (size_t index = 0; index < size && used + 2 < limit; index++)
+#if defined(_WIN32)
+				room[used++] = at[index] >= 'A' && at[index] <= 'Z' ? (char)(at[index] + 32) : at[index];
+#else
+				room[used++] = at[index];
+#endif
+		}
+		at += size + (at[size] != 0);
+	}
+	room[used] = 0;
+	return used + 2 < limit;
+}
+static int64_t micros(double seconds) { return (int64_t)floor(seconds * 1000000); }
+static double state_of(const char* function, const char* path)
+{
+	double (*asked)(double) = (double (*)(double))runtime_of(function);
+	double (*text)(const char*) = (double (*)(const char*))runtime_of("strict_text_from");
+	return asked && text ? asked(text(path)) : 0;
+}
+static int is_there(const char* path) { return state_of("strict_file_exists", path) == 1; }
+static int is_folder(const char* path)
+{
+	double (*asked)(double, double) = (double (*)(double, double))runtime_of("strict_directory_exists");
+	double (*text)(const char*) = (double (*)(const char*))runtime_of("strict_text_from");
+	return asked && text && asked(0, text(path)) == 1;
+}
+/* what the test made itself, or what is missing below a folder it deleted */
+static int is_own_path(const char* path)
+{
+	if (is_noted('o', path))
+		return 1;
+	char above[4100];
+	snprintf(above, sizeof above, "%s", path);
+	for (char* at = strrchr(above, '/'); at && at > above; at = strrchr(above, '/'))
+	{
+		*at = 0;
+		if (is_noted('z', above))
+			return !is_there(path) && !is_folder(path);
+	}
+	return 0;
+}
+/* files up to this size are compared by their bytes when only their time is another one, a test may write them again */
+#define COMPARED 262144
+static void note_file(char kind, const char* path)
+{
+	if (is_own_path(path) || !note_once(kind, path))
+		return;
+	int isThere = is_there(path);
+	if (kind == 'e')
+	{
+		NOTED("e\t%s\t%d", path, isThere);
+		return;
+	}
+	int64_t changed = isThere ? micros(state_of("strict_file_modified", path)) : 0;
+	if (kind == 'm')
+	{
+		NOTED("m\t%s\t%lld", path, (long long)changed);
+		return;
+	}
+	int64_t length = isThere ? (int64_t)state_of("strict_file_length", path) : 0, sum = -1;
+	/* a file just written can change again within the same tick of the clock, its bytes are compared then */
+	if (isThere && (double)time(0) - (double)changed / 1000000 < 2)
+		changed = 1;
+	FILE* file = isThere && length <= COMPARED ? strict_open(path, "rb") : 0;
+	if (file)
+	{
+		uint32_t made = 5381;
+		int64_t count = 0;
+		for (int letter = fgetc(file); letter != EOF; letter = fgetc(file), count++)
+			made = SUMMED(made, letter);
+		fclose(file);
+		sum = count == length ? (int64_t)made : -1;
+	}
+	NOTED("f\t%s\t%lld\t%lld\t%lld", path, (long long)changed, (long long)length, (long long)sum);
+}
+/* the files or folders of a folder without the ones the test made before, those are named behind the sum of the others */
+static void note_list(char kind, const char* folder, const char* pattern)
+{
+	char name[8300];
+	snprintf(name, sizeof name, "%s\t%s", folder, pattern);
+	double (*text)(const char*) = (double (*)(const char*))runtime_of("strict_text_from");
+	double (*files)(double, double, double) = (double (*)(double, double, double))runtime_of("strict_directory_files");
+	double (*folders)(double, double) = (double (*)(double, double))runtime_of("strict_directory_directories");
+	if (!note_once(kind, name))
+		return;
+	cell found = { kind == 'l' ? files(0, text(folder), text(pattern)) : folders(0, text(folder)) };
+	uint64_t count = is_failure(found) ? 0 : strict_count(found.d);
+	const double* items = count ? strict_items(found.d) : 0;
+	if (is_failure(found) || (count && !items))
+	{
+		unknown_input = "a folder that can not be read";
+		return;
+	}
+	uint32_t sum = 5381;
+	size_t size = 0, room = 4096;
+	char* own = (char*)malloc(room);
+	*own = 0;
+	for (uint64_t index = 0; index < count; index++)
+	{
+		char entry[4100], path[4100];
+		if (!note_text(items[index], entry, sizeof entry) || !whole_path(entry, path, sizeof path))
+		{
+			unknown_input = "a name that can not be noted";
+			break;
+		}
+		if (!is_noted('o', path))
+		{
+			for (const char* at = entry; *at; at++)
+				sum = SUMMED(sum, *at);
+			sum = SUMMED(sum, '\n');
+			continue;
+		}
+		size_t length = strlen(path);
+		if (size + length + 2 > room)
+			own = (char*)realloc(own, room = (room + length) * 2);
+		own[size++] = '\t';
+		memcpy(own + size, path, length + 1);
+		size += length;
+	}
+	char* line = (char*)malloc(size + sizeof name + 64);
+	int start = snprintf(line, sizeof name + 64, "%c\t%s\t%u", kind, name, sum);
+	memcpy(line + start, own, size);
+	note_line(line, (size_t)start + size);
+	free(line);
+	free(own);
+}
+static void note_variable(const char* name)
+{
+	if (!note_once('v', name))
+		return;
+	const char* value = getenv(name);
+	uint32_t sum = 5381;
+	for (const char* at = value ? value : ""; *at; at++)
+		sum = SUMMED(sum, *at);
+	NOTED("v\t%s\t%u", name, sum);
+}
+static void note_locale(void)
+{
+	char text[4100];
+	double (*asked)(double) = (double (*)(double))runtime_of("strict_system_locale");
+	if (note_once('s', "") && note_text(asked(0), text, sizeof text))
+		NOTED("s\t%s", text);
+}
+/* C code of a project comes to the outside only through the functions its library takes from the system. Those that
+   compute, keep memory or let threads wait are inner ones, each other one gets a few bytes of code before it that set a
+   mark: a test is without a list of inputs only when it really came to such a function */
+static const char* const spoken[] = { "CompareStringEx", "CompareStringW", "GetLocaleInfoEx", "GetLocaleInfoW",
+	"GetUserDefaultLCID", "GetUserDefaultLocaleName", "LCMapStringEx", "LCMapStringW" };
+typedef struct { void* target; const char* name; int64_t isReached; } passage;
+/* the last ones are for the functions C code asks for by their names */
+static struct { passage* first; int64_t count; } passages[LIBRARIES + 1];
+static int is_listed(const char* name, const char* const* names, size_t count)
+{
+	for (size_t index = 0; index < count; index++)
+		if (!strcmp(name, names[index]))
+			return 1;
+	return 0;
+}
+#define LISTED(name, names) is_listed(name, names, sizeof names / sizeof *names)
+#if defined(_WIN32) && defined(__x86_64__)
+static const char* const inner[] = { "AcquireSRWLockExclusive", "AcquireSRWLockShared", "BCryptCloseAlgorithmProvider",
+	"BCryptHash", "BCryptOpenAlgorithmProvider", "CloseHandle", "CreateEventA", "CreateEventW", "CreateSemaphoreA",
+	"CreateSemaphoreW", "CreateThread", "CryptBinaryToStringA", "DecodePointer", "DeleteCriticalSection", "EncodePointer",
+	"EnterCriticalSection", "ExitThread", "FlsAlloc", "FlsFree", "FlsGetValue", "FlsSetValue", "FreeEnvironmentStringsW",
+	"GetACP", "GetCPInfo", "GetCurrentProcess", "GetCurrentThread", "GetCurrentThreadId", "GetLastError", "GetModuleHandleA",
+	"GetModuleHandleExW", "GetModuleHandleW", "GetOEMCP",
+	"GetProcessHeap", "GetStringTypeW", "GlobalAlloc", "GlobalFree", "GlobalLock", "GlobalUnlock", "HeapAlloc", "HeapFree",
+	"HeapReAlloc", "HeapSize", "InitializeConditionVariable", "InitializeCriticalSection",
+	"InitializeCriticalSectionAndSpinCount", "InitializeCriticalSectionEx", "InitializeSListHead", "InitializeSRWLock",
+	"InterlockedFlushSList", "InterlockedPushEntrySList", "IsProcessorFeaturePresent", "IsValidCodePage",
+	"LeaveCriticalSection", "MultiByteToWideChar", "OffsetRect", "PtInRect", "QueryPerformanceFrequency", "RaiseException",
+	"ReleaseSRWLockExclusive", "ReleaseSRWLockShared", "ReleaseSemaphore", "ResetEvent", "RtlCaptureContext",
+	"RtlLookupFunctionEntry", "RtlPcToFileHeader", "RtlUnwind", "RtlUnwindEx", "RtlVirtualUnwind", "SetEvent",
+	"SetLastError", "SetRect", "SetThreadPriority", "Sleep", "SleepConditionVariableCS", "SleepConditionVariableSRW",
+	"SwitchToThread", "TlsAlloc", "TlsFree", "TlsGetValue", "TlsSetValue", "TryEnterCriticalSection", "VerSetConditionMask",
+	"VirtualAlloc", "VirtualFree", "VirtualProtect", "WaitForMultipleObjects", "WaitForSingleObject", "WaitOnAddress",
+	"WakeAllConditionVariable", "WakeByAddressAll", "WakeByAddressSingle", "WakeConditionVariable", "WideCharToMultiByte",
+	"wglGetCurrentContext", "wglGetProcAddress" };
+static DWORD WINAPI seen_variable(const char* name, char* value, DWORD size)
+{
+	if (isNoting && name)
+		note_variable(name);
+	return GetEnvironmentVariableA(name, value, size);
+}
+static int is_code(const void* place)
+{
+	MEMORY_BASIC_INFORMATION found;
+	return VirtualQuery(place, &found, sizeof found) && found.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ |
+		PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY);
+}
+#define PASSAGE 16
+/* mov byte [rip + mark], 1 and jmp [rip + target], all registers stay as they are */
+static void write_passage(unsigned char* code, const passage* to)
+{
+	int32_t mark = (int32_t)((const char*)&to->isReached - (const char*)(code + 7));
+	int32_t target = (int32_t)((const char*)&to->target - (const char*)(code + 13));
+	code[0] = 0xC6;
+	code[1] = 0x05;
+	memcpy(code + 2, &mark, 4);
+	code[6] = 1;
+	code[7] = 0xFF;
+	code[8] = 0x25;
+	memcpy(code + 9, &target, 4);
+}
+/* room for passages, their code is written at once and is not changed later. The code lies before them */
+static passage* make_passages(size_t count, unsigned char** code)
+{
+	size_t coded = (count * PASSAGE + 4095) & ~(size_t)4095;
+	*code = (unsigned char*)VirtualAlloc(0, coded + count * sizeof(passage), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	if (!*code)
+		return 0;
+	passage* made = (passage*)(*code + coded);
+	for (size_t index = 0; index < count; index++)
+		write_passage(*code + index * PASSAGE, made + index);
+	DWORD before;
+	return VirtualProtect(*code, coded, PAGE_EXECUTE_READ, &before) ? made : 0;
+}
+#define FOUND 1024
+static unsigned char* found_code;
+/* a function C code asks for by its name counts when it is called */
+static FARPROC WINAPI seen_address(HMODULE library, const char* name)
+{
+	FARPROC address = GetProcAddress(library, name);
+	if (!isNoting || !address || ((uintptr_t)name >> 16 && LISTED(name, inner)))
+		return address;
+	if (!((uintptr_t)name >> 16) || !is_code((void*)address))
+	{
+		unknown_input = "GetProcAddress";
+		return address;
+	}
+	begin_note();
+	if (!passages[LIBRARIES].first)
+		passages[LIBRARIES].first = make_passages(FOUND, &found_code);
+	passage* first = passages[LIBRARIES].first;
+	int64_t count = passages[LIBRARIES].count, at = 0;
+	while (first && at < count && first[at].target != (void*)address)
+		at++;
+	if (first && at == count && count < FOUND)
+	{
+		first[at] = (passage){ (void*)address, strdup(name), 0 };
+		passages[LIBRARIES].count++;
+	}
+	end_note();
+	if (first && at < FOUND)
+		return (FARPROC)(void*)(found_code + at * PASSAGE);
+	unknown_input = "GetProcAddress";
+	return address;
+}
+/* the parts of Windows are always there, whether another library is there is an input */
+static const char* const parts_of_windows[] = { "api-ms-", "ext-ms-", "kernel", "ntdll", "opengl32.dll" };
+static int is_windows(const char* name)
+{
+	for (size_t index = 0; index < sizeof parts_of_windows / sizeof *parts_of_windows; index++)
+		if (!_strnicmp(name, parts_of_windows[index], strlen(parts_of_windows[index])))
+			return 1;
+	return 0;
+}
+static HMODULE WINAPI seen_module(const char* name)
+{
+	if (!is_windows(name))
+		unknown_input = "LoadLibraryA";
+	return LoadLibraryA(name);
+}
+static HMODULE WINAPI seen_library(const wchar_t* name, HANDLE file, DWORD flags)
+{
+	char narrow[260];
+	if (!WideCharToMultiByte(CP_UTF8, 0, name, -1, narrow, sizeof narrow, 0, 0) || !is_windows(narrow))
+		unknown_input = "LoadLibraryExW";
+	return LoadLibraryExW(name, file, flags);
+}
+/* what is only shown is no input */
+static BOOL WINAPI seen_write(HANDLE file, const void* bytes, DWORD size, DWORD* written, OVERLAPPED* later)
+{
+	if (file != GetStdHandle(STD_ERROR_HANDLE) && file != GetStdHandle(STD_OUTPUT_HANDLE))
+		unknown_input = "WriteFile";
+	return WriteFile(file, bytes, size, written, later);
+}
+static const struct { const char* name; void* place; } seen[] = { { "GetEnvironmentVariableA", (void*)seen_variable },
+	{ "GetProcAddress", (void*)seen_address }, { "LoadLibraryA", (void*)seen_module },
+	{ "LoadLibraryExW", (void*)seen_library }, { "WriteFile", (void*)seen_write } };
+static void* seen_instead(const char* name, void* entry)
+{
+	for (size_t index = 0; index < sizeof seen / sizeof *seen; index++)
+		if (!strcmp(name, seen[index].name))
+			return seen[index].place;
+	return entry;
+}
+static char watch_library(int at)
+{
+	char* base = (char*)libraries[at];
+	const IMAGE_NT_HEADERS* head = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+	const IMAGE_DATA_DIRECTORY* listed = head->OptionalHeader.DataDirectory + IMAGE_DIRECTORY_ENTRY_IMPORT;
+	if (!listed->VirtualAddress)
+		return 1;
+	const IMAGE_IMPORT_DESCRIPTOR* first = (const IMAGE_IMPORT_DESCRIPTOR*)(base + listed->VirtualAddress);
+	size_t count = 0;
+	for (const IMAGE_IMPORT_DESCRIPTOR* from = first; from->Name; from++)
+	{
+		if (!from->OriginalFirstThunk)
+			return 0;
+		for (const IMAGE_THUNK_DATA* name = (const IMAGE_THUNK_DATA*)(base + from->OriginalFirstThunk); name->u1.AddressOfData;)
+			name++, count++;
+	}
+	unsigned char* code;
+	passage* made = make_passages(count, &code);
+	if (!made)
+		return 0;
+	int64_t used = 0;
+	for (const IMAGE_IMPORT_DESCRIPTOR* from = first; from->Name; from++)
+	{
+		const IMAGE_THUNK_DATA* named = (const IMAGE_THUNK_DATA*)(base + from->OriginalFirstThunk);
+		void** place = (void**)(base + from->FirstThunk);
+		for (; named->u1.AddressOfData; named++, place++)
+		{
+			const char* name = IMAGE_SNAP_BY_ORDINAL(named->u1.Ordinal) ? base + from->Name :
+				((const IMAGE_IMPORT_BY_NAME*)(base + named->u1.AddressOfData))->Name;
+			if (LISTED(name, inner))
+				continue;
+			DWORD before;
+			made[used] = (passage){ *place, name, 1 };
+			if (is_code(*place) && VirtualProtect(place, sizeof *place, PAGE_READWRITE, &before))
+			{
+				made[used].isReached = 0;
+				*place = seen_instead(name, code + used * PASSAGE);
+				VirtualProtect(place, sizeof *place, before, &before);
+			}
+			used++;
+		}
+	}
+	passages[at].first = made;
+	passages[at].count = used;
+	return 1;
+}
+#else
+static char watch_library(int at) { return 0; }
+#endif
+/* what the C code came to until now */
+static void note_passages(void)
+{
+	for (int at = 0; at <= LIBRARIES; at++)
+		for (int64_t index = 0; index < passages[at].count; index++)
+		{
+			const passage* from = passages[at].first + index;
+			if (from->isReached && LISTED(from->name, spoken))
+				note_locale();
+			else if (from->isReached && !unknown_input)
+				unknown_input = from->name;
+		}
+}
+static NOT_INLINE void note_look(const method* named, cell first, cell second)
+{
+	char kind = look_of(named), text[4100], path[4100], pattern[4100] = "";
+	if (!isNoting || unknown_input)
+		return;
+	if (kind == '?')
+	{
+		unknown_input = named->name;
+		return;
+	}
+	if (kind == 'c')
+	{
+		if (note_once('c', ""))
+			NOTED("c\t%s", first_folder);
+		return;
+	}
+	if (kind == 's')
+	{
+		note_locale();
+		return;
+	}
+	int isFile = !strncmp(named->name, "strict_file_", 12);
+	cell given = isFile ? first : second;
+	if (is_failure(given))
+		return;
+	if (!note_text(given.d, text, sizeof text))
+	{
+		unknown_input = "a name that can not be noted";
+		return;
+	}
+	if (kind == 'h')
+		note_once('v', text);
+	else if (kind == 'v')
+		note_variable(text);
+	if (kind == 'v' || kind == 'h')
+		return;
+	if (!whole_path(text, path, sizeof path))
+	{
+		unknown_input = "a path that is too long";
+		return;
+	}
+	if (kind == 'e' || kind == 'f' || kind == 'm')
+		note_file(kind, path);
+	else if (kind == 'x')
+		note_file('e', path);
+	else if (kind == 'd' || kind == 'z')
+	{
+		if (!is_own_path(path) && note_once('d', path))
+			NOTED("d\t%s\t%d", path, is_folder(path));
+	}
+	if (kind == 'w' || kind == 'x' || kind == 'k')
+		note_once('o', path);
+	else if (kind == 'z')
+	{
+		note_once('o', path);
+		note_once('z', path);
+	}
+	else if (kind == 'r')
+	{
+		note_file('f', path);
+		note_once('o', path);
+		if (is_failure(second) || !note_text(second.d, text, sizeof text) || !whole_path(text, path, sizeof path))
+			unknown_input = "a name that can not be noted";
+		else
+		{
+			note_file('e', path);
+			note_once('o', path);
+		}
+	}
+	else if (kind == 'g')
+		note_list(kind, path, pattern);
+	else if (kind == 'l')
+		note_list(kind, path, pattern);
+}
+HANDLER(note) { note_look((const method*)READ(0).p, READ(1), READ(2)); NEXT(3); }
+/* From now on methods are made with a step before each call that looks outside */
+STRICT_EXPORT double StepCode_Note(double self)
+{
+	if (!getcwd(first_folder, sizeof first_folder))
+		unknown_input = "the folder of the program";
+	isNoting = 1;
+	return 1;
+}
+/* All a test has looked at, one a line, or why this is not known */
+STRICT_EXPORT double StepCode_Noted(double self)
+{
+	static char* told;
+	note_passages();
+	const char* reason = unknown_input;
+	free(told);
+	told = (char*)malloc(notes.size + (reason ? strlen(reason) : 0) + 16);
+	if (reason)
+		sprintf(told, "unknown\t%s", reason);
+	else
+		sprintf(told, "inputs\n%s", notes.lines ? notes.lines : "");
+	isNoting = 0;
+	return strict_text_result(told);
+}
+/* How a function of the runtime looks outside, see looks */
+STRICT_EXPORT double StepCode_Look(double self, double name)
+{
+	static _Thread_local char kind[2];
+	kind[0] = look_of(find_method(strict_text(name), strlen(strict_text(name))));
+	return strict_text_result(kind);
+}
+
 typedef struct { cell* code; cell* pool; int64_t* starts; int64_t* jumping; int64_t* heads; int64_t used, cells, first; int pooled;
-	const method* owned[80]; int named, isLocal, isTelling; const char* refused; char problem[160];
+	const method* owned[80]; int named, isLocal, isTelling; const method* looking; const char* refused; char problem[160];
 	int64_t lead, low, high; } assembly;
 static int refuse(assembly* made, const char* reason, const char* at)
 {
@@ -840,6 +1449,10 @@ static int operand(assembly* made, const char* text, const char* end)
 		value.p = named && named->address ? named->address : (void*)named;
 		if (named && (named->local || named->own))
 			made->isLocal = 1;
+		if (isNoting && named && look_of(named))
+			made->looking = named;
+		if (named && (named->local || named->own))
+			;
 		else if (named && !named->address && made->named < 80)
 			made->owned[made->named++] = named;
 	}
@@ -915,6 +1528,24 @@ static void find_heads(const assembly* made, const char* text)
 		if (*at == '>' && whole_number(at + 1) <= line)
 			made->heads[whole_number(at + 1)] = 1;
 }
+/* the step before a call that looks outside, a function whose address is taken may be called with anything */
+static void note_step(assembly* made, const uint16_t* places, int count)
+{
+	cell none = { 0 }, named = { .p = (void*)made->looking };
+	int isCalled = count > 1 && places[1] & 0x8000 && made->pool[places[1] & 0x7FFF].p == made->looking->address;
+	if (!isCalled)
+	{
+		unknown_input = made->looking->name;
+		return;
+	}
+	uint16_t empty = (uint16_t)pooled(made, none);
+	cell* start = made->code + made->used;
+	start->p = (void*)do_note;
+	((uint16_t*)(start + 1))[0] = (uint16_t)pooled(made, named);
+	((uint16_t*)(start + 1))[1] = count > 2 ? places[2] : empty;
+	((uint16_t*)(start + 1))[2] = count > 3 ? places[3] : empty;
+	made->used += WORDS(3);
+}
 static int assemble(assembly* made, const char* text)
 {
 	int64_t line = 0;
@@ -932,6 +1563,7 @@ static int assemble(assembly* made, const char* text)
 		int count = 0, jumps = 0, locals = 0;
 		int32_t targets[2];
 		made->named = 0;
+		made->looking = 0;
 		made->starts[line] = made->used;
 		if (made->heads[line])
 			made->code[made->used++].p = (void*)do_look;
@@ -958,6 +1590,8 @@ static int assemble(assembly* made, const char* text)
 		for (int index = 0; index < count; index++)
 			if (!(places[index] & 0x8000) && places[index] >= made->cells)
 				made->cells = places[index] + 1;
+		if (made->looking)
+			note_step(made, places, count);
 		if (count == 3 && !strncmp(at, "cell ", 5) && places[1] + places[2] > made->cells)
 			made->cells = places[1] + places[2];
 		if (!strncmp(at, "call_", 5) && count < 66 && is_own(made, places, count))
@@ -1104,6 +1738,8 @@ STRICT_EXPORT double StepCode_IsCompiled(double self, double name)
 	const method* found = find_method(strict_text(name), strlen(strict_text(name)));
 	return found && (found->address || found->local) ? 1 : 0;
 }
+/* false when C code asks for a variable of the environment whose name is not known, see LibraryReads */
+static int isRead = 1;
 /* Opens a compiled library, C code beside a type is built into one: its functions are looked up when a step names them */
 static int is_linked(const char* library)
 {
@@ -1118,7 +1754,11 @@ static int is_linked(const char* library)
 		if (libraries[index] == found)
 			return 1;
 	if (found && opened < LIBRARIES)
-		libraries[opened++] = found;
+	{
+		libraries[opened] = found;
+		watched[opened] = isNoting && isRead ? watch_library(opened) : 0;
+		opened++;
+	}
 	return found != 0;
 }
 static uint64_t mixed(uint64_t left, uint64_t right)
@@ -1418,6 +2058,13 @@ static const char* take(char* part)
 {
 	char* name = strchr(part, ' ');
 	char* rest = name ? strchr(name + 1, ' ') : 0;
+	if (isNoting && !strncmp(part, "variable ", 9))
+	{
+		if (part[9] == '?')
+			isRead = 0;
+		else
+			note_variable(part + 9);
+	}
 	if (!strncmp(part, "library ", 8))
 		return is_linked(part + 8) ? 0 : lose(part + 8);
 	if (!strncmp(part, "kernels ", 8))

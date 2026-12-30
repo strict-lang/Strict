@@ -52,7 +52,7 @@ Rest(answers List(Answer), pending Texts, isQuiet Boolean) Number slow
 			host = Execute(host, way = host.way.Carry(tested.emission))
 			code = isOpen then tested.code else Refuse(counts(index), pending(index))
 			failed = failed + (code is 0 then Settle(
-				value, pending(index), isQuiet, isOpen then tested.pending.Program else judged.Program(index)
+				value, pending(index), isQuiet, isOpen then tested.pending.Trace else judged.Trace(index)
 			) else code)
 	failed
 Refuse(count Number, path Text) Number slow
@@ -72,12 +72,12 @@ Sum(answers List(Answer), failed Number) Answer
 		sum = sum + value.code
 	last = answers.Length is 0 then Answer.Empty else answers.Last
 	Answer(sum, last.known, inferred = last.inferred, stamps = last.stamps)
-Settle(answer Answer, path Text, isQuiet Boolean, program = "") Number slow
+Settle(answer Answer, path Text, isQuiet Boolean, trace = TestTrace.None) Number slow
 	Sample.Settle(Answer.Empty, "Missing.strict", true) is Answer.Empty.code
 	if answer.pending.linked.entries.Length > 0
 		execute.Record(path, SlowTests.Unit(path), answer.pending.linked, answer.pending.times)
 		VerdictLog.Of(path).Note(0)
-		KeptProgram(path).Keep(program)
+		trace.Keep(path, "")
 	LogVerified(answer, path, isQuiet)
 Judge(answers List(Answer), pending Texts, isQuiet Boolean) FileCounts slow
 	Sample.Judge(List(Answer), List(Text), true).perFile.Length is 0
@@ -111,7 +111,7 @@ Joint(rounds List(LinkRound), path Text, isQuiet Boolean) FileCounts slow
 	mutable counts = List(Number)
 	for rounds
 		counts.Add(counted.At(index))
-	FileCounts(counts, Programs = counted.Told is 0 then counted.Programs else List(Text))
+	counted.Told is 0 then FileCounts(counted, perFile = counts) else FileCounts(counts)
 IsTested(type TypeEntry) Boolean
 	SharedRun.IsTested(TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three))
 	SharedRun.IsTested(TypeEntry.Kept) is false

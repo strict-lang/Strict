@@ -2,6 +2,7 @@ has perFile Numbers
 has Emission = EmissionMemory.Empty
 has Told = 0
 has Programs Texts
+has Inputs Texts
 constant None = FileCounts(List(Number))
 IsEmpty Boolean
 	None.IsEmpty and FileCounts(List(Number) + 0).IsEmpty is false and FileCounts((0, Number.NotFound)).IsEmpty
@@ -15,24 +16,35 @@ At(index Number) Number
 	FileCounts((0, 2), Told = 1).At(0) is Number.NotFound and None.At(0) is Number.NotFound
 	isOpen = perFile.Length <= index or Told > 0 and perFile(index) is 0
 	isOpen then Number.NotFound else perFile(index)
-Program(index Number) Text
-	FileCounts((0, 2), Programs = ("a", "b")).Program(0) is "a"
-	FileCounts((0, 2), Programs = ("a", "b")).Program(1) is ""
-	None.Program(0) is ""
-	Programs.Length > index and Told is 0 and At(index) is 0 then Programs(index) else ""
+Trace(index Number) TestTrace
+	FileCounts((0, 2), Programs = ("a", "b")).Trace(0) is TestTrace("a", "")
+	FileCounts((0, 2), Programs = ("a", "b"), Inputs = ("c", "d")).Trace(1) is TestTrace.None
+	FileCounts((0, 2), Inputs = ("c", "d")).Trace(0) is TestTrace("", "c") and None.Trace(0) is TestTrace.None
+	if Told > 0 or At(index) is not 0
+		return TestTrace.None
+	TestTrace(Programs.Length > index then Programs(index) else "", Inputs.Length > index then Inputs(index) else "")
 Spread(places Numbers, length Number) FileCounts
 	constant spread = FileCounts((0, 2), Programs = ("a", "b")).Spread((1, 2), 4)
 	spread.perFile is (0, 0, 2, 0) and spread.Programs is ("", "a", "", "")
+	FileCounts(List(Number) + 0, Inputs = List(Text) + "c").Spread(List(Number) + 1, 2).Inputs is ("", "c")
 	None.Spread(List(Number), 1).perFile is (0)
 	mutable counts = List(Number)
 	mutable programs = List(Text)
-	mutable at = 0
+	mutable inputs = List(Text)
 	for length
-		isPlaced = at < places.Length and places(at) is value
-		counts.Add(isPlaced then perFile(at) else 0)
-		programs.Add(isPlaced then Program(at) else "")
-		at = at + (isPlaced to Number)
-	FileCounts(counts, Programs = programs)
+		at = places.Index(value)
+		counts.Add(at < 0 then 0 else perFile(at))
+		programs.Add(at < 0 then "" else Trace(at).Program)
+		inputs.Add(at < 0 then "" else Trace(at).Inputs)
+	FileCounts(counts, Programs = programs, Inputs = inputs)
+Watch(place Text) FileCounts slow
+	None.Watch("obj/output/NoCounts.steps").Inputs.Length is 0
+	File(TestTrace.Place("obj/output/Counts.steps", "1")).Write("a") is not Error
+	FileCounts((0, 0)).Watch("obj/output/Counts.steps").Inputs is ("", "a")
+	mutable taken = List(Text)
+	for perFile
+		taken.Add(TestTrace.Take(place, index to Text))
+	FileCounts(value, Inputs = taken)
 Offer(program Text) FileCounts
 	None.Offer("a").Programs.Length is 0 and FileCounts((0, 2)).Offer("").Programs.Length is 0
 	FileCounts((0, 2)).Offer("a").Programs is ("0 2\na", "1 2\na")

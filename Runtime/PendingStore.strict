@@ -12,7 +12,7 @@ has known = Dictionary(Text, TypeEntry)
 has rounds = List(LinkRound)
 has given = noSources
 has code = NativeCode.None
-has Program = ""
+has Trace = TestTrace.None
 constant noSources = BinarySources(List(Text))
 constant Empty = PendingStore(BinaryFile.Probe, noSources, FileCompiler.Unlinked)
 constant Served = PendingStore(Empty, IsServed = true)
@@ -93,6 +93,7 @@ SaveMain slow
 	if linked.entries.Length > 0 and IsUnchanged
 		if TestReads.HasApplied(file.source) is false
 			Baseline(Mutants(file.source)).Mark(linked.entries)
+		Trace.Note(file.source)
 		Execute("Go").Store(file, stamped, linked, times)
 		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
 SaveRounds slow

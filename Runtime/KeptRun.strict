@@ -14,8 +14,10 @@ Passed Texts slow
 		return found
 	started = Process.Elapsed
 	mutable passed = List(Text)
-	for Launch(found)
+	commands = Commands(found)
+	for Launch(commands)
 		if IsGreen(value)
+			TestTrace.Of(commands(index)).Note(found(index))
 			Tell(found(index), value.Output)
 			passed.Add(found(index))
 	Phases.Report("Verify / kept programs", started)
@@ -36,13 +38,14 @@ Placed Texts
 	for files
 		if File(KeptProgram(value).Place).Exists
 			value
-Launch(found Texts) List(ProcessResult) slow
-	KeptRun(Execute, List(Text)).Launch(List(Text)).Length is 0
-	mutable commands = List(Text)
+Commands(found Texts) Texts slow
+	KeptRun(Execute, List(Text)).Commands(List(Text) + "Missing.strict") is ("")
 	for found
-		commands.Add(KeptProgram(value).Command)
+		KeptProgram(value).Command
+Launch(commands Texts) List(ProcessResult) slow
+	KeptRun(Execute, List(Text)).Launch(List(Text)).Length is 0
 	runner = CachePrune.Runner(Process.Current.executable)
-	limit = TestParts(runner).Count(found.Length, ServerFamily.Threads)
+	limit = TestParts(runner).Count(commands.Length, ServerFamily.Threads)
 	for Process.RunToolBatch(runner, commands, ToolOptions(CommandLimit.Tool, limit = limit))
 		ToolRunner(runner).Clean(value)
 IsGreen(ran ProcessResult) Boolean

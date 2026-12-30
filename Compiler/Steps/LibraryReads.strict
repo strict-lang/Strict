@@ -1,0 +1,86 @@
+has library Text
+constant Unknown = "?"
+constant askers = ("getenv", "strict_setting", "_environ")
+constant opening = "(\""
+constant ending = ".reads"
+constant longest = 200
+constant variable = "variable "
+constant native = "/native"
+constant home = "obj/output/LibraryRead"
+constant source = home + "/native/Told.c"
+constant Told = LibraryReads(home + "/native/Told.v12.dll")
+constant isMade = Directory.Create(home + native) is not Error and Directory.Create(home + "/obj") is not Error
+constant asking = "int Told(void) { return getenv(\"TOLD\") || getenv(\"SHOWN\") || getenv(\"TOLD\"); }"
+constant isAsking = isMade and File(source).Write(asking) is not Error
+constant isListed = isAsking and File(home + "/obj/Told.dll.d").Write("library: " + source) is not Error
+Notes Texts slow
+	isListed and Told.Notes is ("variable TOLD", "variable SHOWN")
+	LibraryReads("C:/a.dll").Notes is ("variable ?")
+	for Names
+		variable + value
+Names Texts slow
+	isListed and Told.Names is ("TOLD", "SHOWN") and Told.Listed is not ""
+	Told.Names is ("TOLD", "SHOWN") and File(Told.Listed + ending).ReadLines.Length is 3
+	File(Told.Listed + ending).Write(Told.Stamp + "\nKEPT") is not Error and Told.Names is ("KEPT")
+	File(Told.Listed + ending).Write("1\nKEPT") is not Error and Told.Names is ("TOLD", "SHOWN")
+	listed = Listed
+	if File(listed).Exists is false
+		return List(Text) + Unknown
+	kept = File(listed + ending)
+	lines = kept.Exists then kept.ReadLines else List(Text)
+	if lines.Length > 0 and lines.First is Stamp
+		return lines.Slice(1, lines.Length - 1)
+	names = Find(NativeInputs.Locate(Path(library).PathOnly.text, NativeInputs.Parse(listed)))
+	ignore(WholeFile(listed + ending).Write(Text.Combine((List(Text) + Stamp) + names, "\n")))
+	names
+Stamp Text
+	isListed and Told.Stamp is StepProgram.Version + " " + File(Told.Listed).Modified
+	StepProgram.Version + " " + File(Listed).Modified
+Listed Text
+	Told.Listed is home + "/obj/Told.dll.d"
+	LibraryReads("C:/P/A/native/A.dll").Listed is "C:/P/A/obj/A.dll.d"
+	file = Path(library)
+	stem = file.FileName.text.Substring(0, file.FileName.text.LastIndexOf("."))
+	at = stem.LastIndexOf(".v")
+	name = (at > 0 then stem.Substring(0, at) else stem) + library.Substring(library.LastIndexOf("."))
+	Path(file.PathOnly.text).PathOnly.text + "/obj/" + name + ".d"
+Find(files Texts) Texts slow
+	isAsking and Told.Find(List(Text) + source) is ("TOLD", "SHOWN")
+	Told.Find(List(Text) + "obj/output/MissingRead.c") is (Unknown)
+	Told.Find(List(Text) + "Compiler/strict.h").Length is 0
+	mutable names = List(Text)
+	for files
+		if value.EndsWith("Compiler/strict.h") is false
+			names = names + (File(value).Exists then Read(File(value).ReadText) else List(Text) + Unknown)
+	names.Unique
+Read(code Text) Texts
+	Told.Read("getenv(\"A\") strict_setting(\"B\", b, 2)") is ("A", "B")
+	Told.Read("getenv(name)") is (Unknown) and Told.Read("_wgetenv(L\"A\")") is (Unknown)
+	Told.Read("getenv_s(&size, room, 8, \"A\")") is (Unknown) and Told.Read("*_environ") is (Unknown)
+	Told.Read("#define APP \"AppId\"\nis = getenv(APP);") is ("AppId") and Told.Read("int a;").Length is 0
+	mutable names = List(Text)
+	for askers
+		names = names + PickNames(code.Split(value), code)
+	names
+PickNames(parts Texts, code Text) Texts
+	Told.PickNames(("a", "(\"B\")", "(c)"), "") is ("B", Unknown)
+	for parts
+		if index > 0
+			Name(value.Substring(0, value.Length.Minimum(longest)), code)
+Name(rest Text, code Text) Text
+	Told.Name("(\"A\") is", "") is "A" and Told.Name("(a)", "") is Unknown and Told.Name("(\"A", "") is Unknown
+	Told.Name("(\"A b\")", "") is Unknown and Told.Name("name", "") is Unknown
+	Told.Name("(APP) && 1", "#define APP \"AppId\"\n") is "AppId" and Told.Name("(APP)", "#define APP 5") is Unknown
+	last = rest.IndexOf(")")
+	if rest.StartsWith(opening)
+		return Quote(rest)
+	if rest.StartsWith("(") is false or last < 2
+		return Unknown
+	defined = "#define " + rest.Substring(1, last - 1) + " \""
+	at = code.IndexOf(defined)
+	at < 0 then Unknown else Quote("(" + code.Substring(at + defined.Length - 1))
+Quote(opened Text) Text
+	Told.Quote("(\"A\") is") is "A" and Told.Quote("(\"A") is Unknown and Told.Quote("(\"\")") is Unknown
+	last = opened.IndexOf("\"", opening.Length)
+	name = last > 0 then opened.Substring(opening.Length, last - opening.Length) else ""
+	name is "" or " " is in name then Unknown else name

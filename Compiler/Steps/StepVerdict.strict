@@ -15,7 +15,7 @@ Counts(memory = EmissionMemory.Empty) FileCounts native
 	ran = tests.Parts.Each(targets.Length)
 	known = Known(ran)
 	Show(known)
-	FileCounts(Calm(Judge(ran)), memory, Tell(known))
+	FileCounts(Calm(Judge(ran)), memory, Tell(known)).Watch(tests.Place)
 Show(ran List(ProcessResult))
 	Sample.Show(List(ProcessResult)) is not Error
 	for ran

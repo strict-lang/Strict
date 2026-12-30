@@ -1,0 +1,102 @@
+has text
+constant Start = "inputs"
+constant folder = "obj/output/InputMark"
+constant input = folder + "/In.txt"
+constant isOwn = File(folder + "/own.txt").Write("a") is not Error
+constant isWritten = isOwn and File(input).Write("abc") is not Error
+constant micros = 1000000
+constant present = "1"
+constant card = "STRICT_GPU"
+constant processor = "cpu"
+constant separator = "\t"
+constant slash = "/"
+constant backslash = "\\"
+constant listed = "l\t" + folder + "\t*.txt\t"
+constant plain = 3
+constant bytesPlace = 4
+IsKnown Boolean
+	InputMark("inputs\n").IsKnown and InputMark("").IsKnown is false
+	InputMark("unknown\tstrict_time_now").IsKnown is false
+	text.StartsWith(Start + "\n")
+IsLooking Boolean
+	InputMark("inputs\n").IsLooking is false and InputMark("inputs\ne\ta\t0").IsLooking
+	InputMark("").IsLooking
+	IsKnown then text.Trim.Length > Start.Length else text is not Directory.Current
+IsChanged Boolean slow
+	InputMark("inputs\ne\tobj/output/NoInput.txt\t0\n").IsChanged is false and InputMark("inputs\n").IsChanged is false
+	InputMark("inputs\ne\tobj/output/NoInput.txt\t1\n").IsChanged and InputMark("unknown\ta").IsChanged
+	if IsKnown is false
+		return true
+	for text.Split("\n")
+		if index > 0 and value is not "" and IsSame(value.Split(separator)) is false
+			return true
+	false
+IsSame(parts Texts) Boolean slow
+	isWritten and InputMark("").IsSame(("e", input, "1")) and InputMark("").IsSame(("e", input, "0")) is false
+	InputMark("").IsSame(("d", folder, "1")) and InputMark("").IsSame(("d", folder + "/No", "0"))
+	InputMark("").IsSame(("s", System.Locale)) and InputMark("").IsSame(("s", "")) is false
+	InputMark("").IsSame(("c", Directory.Current.Replace(backslash, slash))) and InputMark("").IsSame(("q", "a")) is false
+	kind = parts.First
+	if kind is "e"
+		return File(parts(1)).Exists is (parts(2) is present)
+	if kind is "d"
+		return Directory.Exists(parts(1)) is (parts(2) is present)
+	if kind is "s"
+		return System.Locale is parts(1)
+	kind is "c" then Spell(Directory.Current) is Spell(parts(1)) else IsSameContent(parts)
+IsSameContent(parts Texts) Boolean slow
+	isWritten and InputMark("").IsSameContent(("m", input, InputMark.Time(input)))
+	InputMark("").IsSameContent(("m", input, "5")) is false and InputMark("").IsSameContent(("v", "NO_INPUT", "5381"))
+	InputMark("").IsSameContent(("g", folder, "", "5381")) and InputMark("").IsSameContent(("v", "PATH", "5381")) is false
+	kind = parts.First
+	if kind is "f"
+		return IsSameFile(parts)
+	if kind is "m"
+		return Time(parts(1)) is parts(2)
+	if kind is "v"
+		return Sum(Setting(parts(1))) is parts(2)
+	if kind is not "l" and kind is not "g"
+		return false
+	found = kind is "l" then Directory.Files(parts(1), parts(2)) else Directory.Directories(parts(1))
+	Others(found, parts) is parts(plain)
+IsSameFile(parts Texts) Boolean slow
+	isWritten and InputMark("").IsSameFile(("f", input, InputMark.Time(input), "3", "-1"))
+	InputMark("").IsSameFile(("f", input, "5", "3", InputMark.Sum("abc")))
+	InputMark("").IsSameFile(("f", input, "5", "3", InputMark.Sum("abd"))) is false
+	InputMark("").IsSameFile(("f", input, "5", "3", "-1")) is false
+	InputMark("").IsSameFile(("f", folder + "/No.txt", "0", "0", "-1"))
+	file = File(parts(1))
+	if file.Exists is false
+		return parts(2) is "0"
+	if file.Length to Text is not parts(plain)
+		return false
+	isTimed = Time(parts(1)) is parts(2)
+	isTimed or parts(2) is not "0" and parts(bytesPlace) is not "-1" and Total(file.ReadBytes) is parts(bytesPlace)
+Time(path Text) Text slow
+	isWritten and InputMark.Time(input).Length > 10 and InputMark.Time(folder + "/No.txt") is "0"
+	file = File(path)
+	file.Exists then (file.Modified * micros).Floor to Text else "0"
+Setting(name Text) Text
+	InputMark("").Setting("NO_INPUT") is "" and InputMark("").Setting(card) is not ""
+	found = Process.Variable(name)
+	name is card and found is "" then processor else found
+Others(found Texts, parts Texts) Text slow
+	InputMark("").Others(("a/B.txt", "a/C.txt"), ("l", "a", "*", "", "a/b.txt")) is InputMark.Sum("a/C.txt\n")
+	InputMark("").Others(List(Text), ("l", "a", "*", "")) is InputMark.Sum("")
+	constant line = listed + InputMark.Sum(input + "\n") + separator + folder.Lower + "/own.txt"
+	isWritten and InputMark("").IsSame(line.Split(separator))
+	own = parts.Slice(bytesPlace, parts.Length - bytesPlace)
+	mutable lines = List(Mutable(Text))
+	for found
+		if own.Length is 0 or Spell(value) is not in own
+			lines.Add(value)
+	Sum(lines.Length is 0 then "" else Text.Combine(lines, "\n") + "\n")
+Spell(path Text) Text
+	InputMark("").Spell("C:\\a/b").Length is 6
+	Process.OperatingSystem is "Windows" then path.Replace(backslash, slash).Lower else path
+Sum(content Text) Text
+	InputMark.Sum("") is "5381" and InputMark.Sum("ab") is not InputMark.Sum("ba")
+	Total(content.Bytes)
+Total(bytes Bytes) Text
+	InputMark.Total("ab".Bytes) is InputMark.Sum("ab")
+	ReadDeps.Sum(bytes) to Text

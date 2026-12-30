@@ -3,6 +3,12 @@ has isAllowing = false
 constant card = "STRICT_GPU"
 constant Starting = "start"
 constant Allowing = "allow"
+constant inside = (
+	"Process.Edits", "Process.IsTesting", "Process.IsInterpreted", "Process.Wait", "Process.Collect",
+	"TestBudget.Rest", "TestBudget.Watch", "TestBudget.Repays", "TestBudget.Confine", "TestBudget.Hold",
+	"TestBudget.Variant", "TestBudget.Tells", "GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield",
+	"GpuMemory.Finish", "Logger.Capture"
+)
 constant sample = StepTests("obj/output/StepTested")
 constant gone = "module {\n  func.func @main() -> i32 {\n    cf.br ^gone\n  }\n}"
 Place Text
@@ -54,6 +60,20 @@ Launch(arguments Texts) Number native
 	given = Allow(arguments.Slice(1, arguments.Length - 1))
 	image = StepImage(File(base).ReadText)
 	isBatch = given.Length > 0 and given.Last.StartsWith(MutantBatch.Named)
-	isBatch then MutantBatch(value).Launch(image, MutantJudge.Enter(given), given.Last) else image.Start(
-		CandidateJudge.Enter(given)
-	)
+	isBatch then MutantBatch(value).Launch(image, MutantJudge.Enter(given), given.Last) else Watch(image, given)
+Watch(image StepImage, given Texts) Number native
+	constant watching = StepTests("obj/output/StepWatched.steps")
+	watching.Watch(StepImage(StepProgram.Sample.Packed), ("Sample", "3")) is 5
+	File(TestTrace.Place(watching.base, "3")).Exists is false
+	StepCode.Look("strict_time_now") is "?" and StepCode.Look("strict_file_readtext") is "f"
+	entered = CandidateJudge.Enter(given)
+	isNoting = entered.Length is given.Length and StepCode.Note > 0
+	code = image.Start(entered)
+	if isNoting and code is 0
+		ignore(File(TestTrace.Place(base, given.Length > 1 then given(1) else "0")).Write(StepCode.Noted))
+	code
+Blind Texts native
+	StepTests.Blind is inside
+	for HostedMethods.Methods - HostedMethods.Pure
+		if StepCode.Look("strict_" + value.Lower.Replace("memory", "").Replace(".", "_")) is ""
+			value

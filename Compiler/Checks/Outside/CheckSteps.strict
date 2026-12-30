@@ -47,6 +47,7 @@ Judge slow
 	Outer
 Outer slow
 	HiddenInputs.Judge
+	SeenInputs.Judge
 	KeptGroup.Judge
 	KeptGate.Judge
 	ReadingCode.Judge

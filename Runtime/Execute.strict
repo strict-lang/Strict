@@ -288,7 +288,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		isDeferring and tested.code is 0 and IsEdited(path) is false and selection is "" or deferredTests
 	) is false
 		Record(path, isTested and deferredTests is false then SlowTests.Unit(path) else "", linked, checkedTimes)
-		KeptProgram(path).Keep(tested.pending.Program)
+		tested.pending.Trace.Keep(path, selection)
 	survived = tested.code is 0 and isTested and deferredTests is false then Mutate(
 		Mutants(path, Baseline.Budget(started), part, selection is "*", way.Carry(tested.emission)),
 		linked,
@@ -307,7 +307,12 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 			tested,
 			code = tested.code + survived,
 			files = files,
-			pending = PendingStore(pending, NeedsTests = deferredTests, IsReused = isTested and shouldTest is false)
+			pending = PendingStore(
+				pending,
+				NeedsTests = deferredTests,
+				IsReused = isTested and shouldTest is false,
+				Trace = tested.pending.Trace
+			)
 		),
 		linked,
 		path,
@@ -405,7 +410,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 		constants = counted.IsEmpty then Constants(machine).Record(cached) else cached,
 		trial = warm,
 		emission = counted.Emission,
-		pending = PendingStore(PendingStore.Empty, Program = counted.Program(0))
+		pending = PendingStore(PendingStore.Empty, Trace = counted.Trace(0))
 	)
 Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) Number
 	home = Directory.Current

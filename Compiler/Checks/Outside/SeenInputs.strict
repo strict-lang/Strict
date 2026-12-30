@@ -1,0 +1,105 @@
+constant place = "Seen"
+constant seconds = CommandLimit.Scale(60)
+constant ending = ".strict"
+constant passed = "Test passed"
+constant failed = "Test failed"
+constant apart = 0.02
+constant settling = 0.3
+constant tries = 5
+constant texted = ".txt"
+constant called = "SEEN_NAME"
+constant holding = "constant Held = File(\"Seen/Kept.txt\").ReadText\nPlain Number\n\t1"
+constant entering = "Inside Text\n\tDirectory.Change(\"Seen\")\n\tread = File(\"Moved.txt\").ReadText\n\tDirectory.Change(\"..\")\n\tread"
+constant changing = (
+	"Told|File(\"Seen/Told.txt\").ReadText is \"one\"",
+	"Lined|File(\"Seen/Lined.txt\").ReadLines.First is \"one\"",
+	"Binary|File(\"Seen/Binary.txt\").ReadBytes.First is 111",
+	"Dated|File(\"Seen/Dated.txt\").Modified < File(\"Seen/Seen.later\").Modified",
+	"Sized|File(\"Seen/Sized.txt\").Length is 3",
+	"Kept|Holding.Held is \"one\"",
+	"Missed|File(\"Seen/Missed.txt\").Exists is false",
+	"Broken|File(\"Seen/Broken.txt\").ReadText is Error",
+	"Listed|Directory.Files(\"Seen\", \"Listed*.txt\").Length is 0",
+	"Foldered|Directory.Exists(\"Seen/Foldered\") is false",
+	"Parted|Directory.Directories(\"Seen/Parts\").Length is 0",
+	"Moved|Moved.Inside is \"one\"\n" + entering,
+	"Looped|Looped.Sum is 6\nSum Number\n\tfor 4\n\t\tFile(\"Seen/Looped\" + value + \".txt\").Exists then 9 else value",
+	"Wanted|Process.Variable(\"SEEN_NAME\") is \"\"",
+	"Asked|Asked.Name is 0\nName Number native"
+)
+constant always = (
+	"Timed|Time.Now > 5",
+	"Rolled|10.Random < 10",
+	"Tooled|Process.RunTool(\"git\", \"--version\").exitCode is 0",
+	"Clocked|Clocked.Clock > 5\nClock Number native"
+)
+constant beside = "Plain|Plain.Add(1) is 2\nAdd(number) Number native"
+constant never = "Named|Named.Same\nSame Boolean\n\t1 is 1"
+constant cases = changing + always + beside + never
+constant exported = "STRICT_EXPORT double "
+constant code = (
+	"#include \"strict.h\"",
+	"#include <time.h>",
+	exported + "Asked_Name(double self) { return getenv(\"SEEN_NAME\") != 0; }",
+	exported + "Clocked_Clock(double self) { return (double)time(0); }",
+	exported + "Plain_Add(double self, double number) { return number + 1; }"
+)
+Judge slow
+	Directory.Delete(place)
+	Directory.Create(place + "/native")
+	Directory.Create(place + "/Parts")
+	File(place + "/native/Seen.c").Write(code)
+	File(place + "/Holding.strict").Write(holding)
+	given = Process.Variable(called)
+	Process.ChangeVariable(called, "")
+	Write
+	Expect(cases, List(Text), "first")
+	Settle
+	Expect(always, List(Text), "without a change")
+	Change
+	Expect(changing + always + beside, changing, "with changed inputs")
+	Process.ChangeVariable(called, given)
+	Directory.Delete(place)
+Write slow
+	for cases
+		type = Name(value)
+		body = value.Substring(type.Length + 1)
+		File(place + "/" + type + ending).Write("Get Boolean\n\t" + type + ".Get\n\t" + body)
+		if type is not in ("Missed", "Broken", "Listed", "Foldered", "Parted", "Looped")
+			File(place + "/" + type + texted).Write("one")
+	Process.Wait(apart)
+	File(place + "/Seen.later").Write("later")
+Change slow
+	Process.Wait(apart)
+	for changing
+		File(place + "/" + Name(value) + texted).Write("two of them")
+	File(place + "/Looped3.txt").Write("two")
+	Directory.Create(place + "/Foldered")
+	Directory.Create(place + "/Parts/One")
+	Process.ChangeVariable(called, "x")
+Name(case Text) Text
+	SeenInputs.Name("Told|a|b") is "Told"
+	case.Substring(0, case.IndexOf("|"))
+Settle slow
+	for tries
+		if Miss(always, List(Text)) is ""
+			return
+		Process.Wait(settling)
+Expect(running Texts, red Texts, when Text) slow
+	missed = Miss(running, red)
+	if missed is not ""
+		return Error("InputNotSeen: " + when + " " + missed)
+Miss(running Texts, red Texts) Text slow
+	outputs = Outputs
+	for cases
+		isRunning = outputs(index).IndexOf(passed) >= 0 or outputs(index).IndexOf(failed) >= 0
+		isRed = outputs(index).IndexOf(failed) >= 0
+		if isRunning is not (value is in running) or isRed is not (value is in red)
+			return Name(value) + " gives " + outputs(index)
+	""
+Outputs Texts slow
+	mutable commands = List(Mutable(Text))
+	for cases
+		commands.Add("test " + place + "/" + Name(value) + ending + " unit")
+	for Process.RunTools(CheckTests.Tool, commands, seconds)
+		value.Output + value.error

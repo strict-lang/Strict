@@ -43,6 +43,7 @@ Expect(way Text, older Text) slow
 	kept = Process.Variable(mode)
 	Process.ChangeVariable(mode, older)
 	File(Mark).Delete
+	Directory.Delete(name + "/obj")
 	ran = Process.RunTool(CheckTests.Tool, testing + name + way, seconds)
 	Process.ChangeVariable(mode, kept)
 	mutable missing = ran.exitCode is 0 then "a red end" else ""

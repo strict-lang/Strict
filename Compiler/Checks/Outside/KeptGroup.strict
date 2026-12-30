@@ -20,7 +20,7 @@ Judge slow
 	for plain
 		File(name + "/Even" + value + ".strict").Write("Go Number\n\tGo is 1\n\t1")
 	File(table).Write(reading)
-	File(name + "/Reader.strict").Write("Go Boolean\n\tGo\n\tTable(1).Read.Length is 3")
+	File(name + "/Reader.strict").Write("Go Boolean\n\tGo\n\tTime.Now > 0 and Table(1).Read.Length is 3")
 	Expect(first, true)
 	Reuse
 	Expect(first + "d", false)

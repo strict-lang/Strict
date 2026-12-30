@@ -100,10 +100,14 @@ Keep(program Text) slow
 	Asking.Keep(own + offered) is not Error and File(Asking.Place).Exists is false and (
 		File(NamedFiles.Rerun(Asking.path)).Write("") is not Error)
 	lines = program.Lines
-	if IsAsked and lines.Length >= least - 1 and NamedFiles.IsRerun(path) and IsPlaced(lines)
+	if IsAsked and lines.Length >= least - 1 and IsLooking and IsPlaced(lines)
 		WholeFile(Place).Seal(Settings + "\n" + Print(Stored) + "\n" + program)
 	else if File(Place).Exists
 		File(Place).Delete
+IsLooking Boolean slow
+	KeptProgram("obj/output/Missing.strict").IsLooking is false and isMarked and Asking.IsLooking
+	mark = File(NamedFiles.Rerun(path))
+	mark.Exists and InputMark(mark.ReadText).IsLooking
 Stored Text
 	KeptProgram("A/B.strict").Stored.StartsWith("./A/obj/B.")
 	BinaryFile(FileCompiler.Normalize(path)).Path

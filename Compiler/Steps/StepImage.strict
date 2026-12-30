@@ -86,15 +86,15 @@ Refuse(path Text, notes Texts, reason Text) Text native
 	ignore(WholeFile(path).Write(Text.Combine(parts, StepProgram.Parting)))
 	path
 Note(libraries Texts, inputs Text, place = "") Texts
-	StepImage.Note("C:/a.dll", "12") is ("sources 12", "library C:/a.dll")
-	StepImage.Note("a.dll", "").First is "library " + TypeSource.Absolute("a.dll")
+	StepImage.Note("C:/a.dll", "12") is ("sources 12", "variable ?", "library C:/a.dll")
+	StepImage.Note("a.dll", "").Last is "library " + TypeSource.Absolute("a.dll")
 	StepImage.Note(List(Text), "").Length is 0
 	StepImage.Note(List(Text), "", "obj/A.steps") is ("kernels " + TypeSource.Absolute("obj/A.steps"))
 	mutable notes = inputs is "" then List(Text) else List(Text) + (Sources + inputs)
 	if place is not ""
 		notes = notes + ("kernels " + TypeSource.Absolute(place))
 	for libraries
-		notes = notes + (linked + TypeSource.Absolute(value))
+		notes = (notes + LibraryReads(value).Notes) + (linked + TypeSource.Absolute(value))
 	notes
 Start(arguments Texts) Number native
 	Sample.Start(("Sample", "one")) is 5
