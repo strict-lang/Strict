@@ -1,0 +1,15 @@
+has tool Text
+constant folder = "obj/output/ServerMark"
+constant sample = ServerMark(folder + "/strict.exe")
+Mark Text slow
+	ServerMark("obj/output/Missing/strict.exe").Mark is ""
+	Directory.Create(folder + "/obj") is not Error and File(sample.Server.Stamped).Write("5\n7") is not Error
+	sample.Mark is "5\n7" and File(sample.Server.Stamped).Delete is not Error and sample.Mark is ""
+	stamp = File(Server.Stamped)
+	stamp.Exists then stamp.ReadText else ""
+Server Resident slow
+	sample.Server.Stamped.StartsWith(folder + "/obj/strict.server")
+	own = Resident.Variables
+	kept = own.Length - ServerFamily.Owner(Process.Current.executable, Process.IsLowered).Length
+	asked = own.Substring(0, kept) + ServerFamily.Owner(tool, Process.IsLowered)
+	ServerFamily(asked).Server(Path(tool).PathOnly.text, 0)

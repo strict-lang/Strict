@@ -12,6 +12,7 @@ constant marginSeconds = 0.25
 constant validCeiling = 900
 constant noise = 0.1
 constant mostKept = 50
+constant repeats = 9
 constant drifts = TypeSource.Root + "/obj/EditSpeedDrift.txt"
 constant depFile = "/Dep.strict"
 constant extraFile = "/Extra.strict"
@@ -42,8 +43,8 @@ Run Number
 	problem is "" then 0 else Error(problem + " with " + tool)
 Check(folder Text) Text slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
-	first = CounterProblem(folder + "/cnt")
-	counters = first is not "" and ResidentBudget.IsLowMemory then CounterProblem(folder + "/again") else first
+	first = CounterProblem(folder + "/cnt", repeats)
+	counters = first is not "" and ResidentBudget.IsLowMemory then CounterProblem(folder + "/again", repeats) else first
 	Process.ChangeVariable(LaterTests.Switch, "")
 	if counters is not ""
 		return counters
@@ -93,15 +94,17 @@ Others(lines Texts, stamp Text) Texts
 	for lines
 		if value.StartsWith(stamp + " ") is false
 			value
-CounterProblem(folder Text) Text slow
+CounterProblem(folder Text, left Number) Text slow
 	Prepare(folder)
 	Process.ChangeVariable(profileVar, "1")
 	Process.ChangeVariable(slotVar, countSlot)
 	ignore(BuildMain(tool, folder))
+	server = ServerMark(tool).Mark
 	for ((depBody, "20"), (depConst, "35"), (depMember, "40"))
 		issue = StepIssue(folder, value.First, value.Last)
+		isStopped = server is "" or ServerMark(tool).Mark is not server
 		if issue is not ""
-			return issue
+			return isStopped and left > 0 then CounterProblem(folder, left - 1) else issue
 	""
 StepIssue(folder Text, code Text, expected Text) Text slow
 	Process.Wait(settleSeconds)
