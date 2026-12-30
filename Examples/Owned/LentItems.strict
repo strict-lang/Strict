@@ -24,3 +24,10 @@ Fill(count Number) Number
 		wide.Add(inside(1))
 		inside.Add(5)
 	wide.Length
+Swap(count Number) Text
+	LentItems((22, "dex"), (22, 13)).Swap(3) is "(22, fig)"
+	for count
+		inside(1) = "fig"
+		wide.Add(inside(0))
+		wide = inside
+	wide to Text
