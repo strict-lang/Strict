@@ -178,4 +178,5 @@ IsPassed(path Text, isRerun = false, isKept = false) Boolean
 	if isRerun and cache.IsCurrent(head, stamps)
 		return IsListed(cache, head) and BinaryLinks(cache).IsTested(head)
 	entries = cache.Unpack(bytes)
-	(isKept or cache.IsFresh(entries, stamps)) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)
+	isFresh = isKept or cache.IsFresh(entries, stamps) or LinkedFresh(cache).IsFresh(bytes, stamps)
+	isFresh and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

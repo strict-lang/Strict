@@ -1,0 +1,16 @@
+has file BinaryFile
+IsFresh(bytes Bytes, known = Dictionary(Text, Number)) Boolean
+	LinkedFresh(BinaryFile.Probe).IsFresh(BinaryFile.Greeting, Dictionary(Text, Number)) is false
+	entries = file.Unpack(bytes)
+	isValid = file.IsCurrent(entries, known, true) and entries.Length > 2 and entries(1).Name.EndsWith(".bytecode")
+	isValid and entries.Last.Name is "links" and LinkedHomes(file, true).AreLinked(
+		entries.Last, OwnOffers(file.Path).Decode(entries), known, File(file.Path).Modified
+	)
+IsOwnMatched(stamped BinarySources, stream Numbers, offset Number) Boolean
+	LinkedFresh(BinaryFile.Probe).IsOwnMatched(BinarySources(List(Text) + "./Any.strict"), (0, 0), 0) is false
+	if stamped.stamps.Length is not stamped.sources.Length or stamped.stamps.Length + offset > stream.Length
+		return false
+	for stamped.sources
+		if value is file.source and stamped.stamps(index) is not stream(offset + index)
+			return false
+	true

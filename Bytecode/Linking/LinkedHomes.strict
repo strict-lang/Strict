@@ -1,4 +1,5 @@
 has file BinaryFile
+has isOwnOnly = false
 constant User = LinkedHomes(BinaryFile("./Examples/Linking.strict"))
 constant Homing = BinaryLinks.Linking.Split("\t")
 constant NoStamps = Dictionary(Text, Number)
@@ -8,7 +9,6 @@ constant Tab = "\t"
 constant Kind = "linked home"
 constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
 constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
-constant missingOwn = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing"))
 constant baseText = "base"
 constant bytecodeExtension = ".bytecode"
 constant sources = "sources"
@@ -114,8 +114,9 @@ Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
 	if parts.Length is not 3 or parts(1) is "" or summary.First is not in ("1", baseText)
 		return false
 	names = Root(summary)
+	own = isOwnOnly then HomeFile(parts).source else ""
 	for names
-		if (stamps(value) to Text) is not summary(2 + names.Length + index)
+		if (isOwnOnly is false or value is own) and stamps(value) to Text is not summary(2 + names.Length + index)
 			return false
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
 	start = 2 + 2 * names.Length
