@@ -20,7 +20,7 @@ Linked Text slow
 	elsewhere or WindowsResource("obj/output/Taken", ".").Linked.StartsWith(Failed)
 	script = Script
 	if isFull or IsKept(script) is false or IsNewer(Release(base).Icon) is false
-		File(base + resExtension).Delete
+		ignore(File(base + resExtension).Delete)
 		File(base + rcExtension).Write(script)
 		tool = ToolRunner(Toolchain(Platform.Windows, root).Locate("llvm-rc"))
 		compiled = tool.Execute("/C 65001 /FO \"" + base + resExtension + "\" \"" + base + rcExtension + "\"")
