@@ -51,6 +51,7 @@ Called VmValue
 		return VmValue.OfError(built)
 	library = Library(built.Substring(6, built.Length - 6))
 	method = Method(type)
+	TestReads.MarkImpure
 	bits = library.Call(type.JustName + "_" + call.MethodName, Arguments(library, method))
 	failure = library.Failure(bits)
 	failure is "" then Convert(library, method.returnType, bits) else VmValue.OfError(failure)

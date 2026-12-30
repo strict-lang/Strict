@@ -1,0 +1,67 @@
+constant TrackVar = "STRICT_TRACK_CALLS"
+constant fileType = "File"
+constant ImpureVar = "STRICT_TEST_IMPURE"
+constant PlacedVar = "STRICT_TEST_PLACED"
+constant FilesVar = "STRICT_FILES_READ"
+constant StateVar = "STRICT_TEST_STATE"
+constant readMethods = ("ReadText", "ReadLines", "ReadBytes")
+constant statMethods = ("Exists", "Modified", "Length")
+constant pureTypes = (
+	"Json", "Regex", "Tokenizer", "Logger", "TestBudget", "Phases",
+	"ConstantCache", "Memo", "Sampler", "FrameSlots", "GpuMemory", "Strict"
+)
+Track(type Text, method Text, location Text)
+	TestReads.Track("Process", "OperatingSystem", "") is not Error
+	if Process.Variable(TrackVar) is not "1"
+		return
+	if type is fileType and method is in statMethods
+		prev = Process.Variable(FilesVar)
+		Process.ChangeVariable(FilesVar, prev is "" then location else prev + "\n" + location)
+	else if type is "Directory" and method is "Current"
+		Process.ChangeVariable(PlacedVar, "1")
+	else if IsPure(type, method) is false
+		Process.ChangeVariable(ImpureVar, "1")
+IsPure(type Text, method Text) Boolean
+	TestReads.IsPure("Process", "OperatingSystem") and TestReads.IsPure("Time", "Now") is false
+	if type is fileType and method is in readMethods
+		return true
+	type + "." + method is in HostedMethods.Pure or type is in pureTypes
+MarkImpure
+	TestReads.MarkImpure is not Error
+	if Process.Variable(TrackVar) is "1"
+		Process.ChangeVariable(ImpureVar, "1")
+Begin Number
+	TestReads.Begin >= 0 and Process.ChangeVariable(TrackVar, "") is not Error
+	Process.ChangeVariable(ImpureVar, "")
+	Process.ChangeVariable(PlacedVar, "")
+	Process.ChangeVariable(FilesVar, "")
+	Process.ChangeVariable(StateVar, "")
+	Process.ChangeVariable(TrackVar, "1")
+	Process.FilesRead.Length
+Finish(readBefore Number)
+	TestReads.Finish(0) is not Error
+	Process.ChangeVariable(TrackVar, "")
+	Process.ChangeVariable(StateVar, StateText(readBefore))
+StateText(readBefore Number) Text
+	TestReads.StateText(0).Length > 0
+	if Process.Variable(ImpureVar) is "1"
+		return "impure"
+	files = Process.FilesRead
+	extra = Process.Variable(FilesVar).Split("\n") - ""
+	read = (files.Slice(readBefore, (files.Length - readBefore).Maximum(0)) + extra).Unique
+	if read.Length > 0
+		return ReadDeps.FilesPrefix + "\n" + ReadDeps.StampFiles(read)
+	Process.Variable(PlacedVar) is "1" then "placed" else "clean"
+Run(machine Machine, tested List(TypeEntry), isQuiet Boolean) Numbers
+	readBefore = Begin
+	counts = ProgramRun(machine).Tests(tested, isQuiet)
+	Finish(readBefore)
+	counts
+HasApplied(path Text) Boolean slow
+	Process.ChangeVariable(StateVar, "") is not Error and TestReads.HasApplied("obj/output/Missing.strict") is false
+	state = Process.Variable(StateVar)
+	if state is ""
+		return false
+	Process.ChangeVariable(StateVar, "")
+	ReadDeps.WriteMark(File(NamedFiles.Rerun(path)), state)
+	true

@@ -3,6 +3,7 @@ constant Wide = TypeCodegen("Strict/Summed", ("Sum(numbers Numbers) Number", "\t
 constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (numbers)" + NarrowLoop.Advice
 constant loose = "B.strict:line 3: Hint: x"
 constant Kept = "/obj/Strict.hints"
+constant filePrefix = "file:"
 constant Hinting = "obj/output/Hinting"
 constant Here = LoopHints(".")
 constant Home = BinaryFile("./obj/output/Hinted.strict")
@@ -34,19 +35,45 @@ Recall(directory Text) Texts slow
 	stamp = Stamp(directory)
 	kept = File(directory + Kept).Exists then File(directory + Kept).ReadLines else List(Text)
 	if stamp is "0" or kept.Length > 0 and kept.First is stamp
-		return kept.Slice(1, (kept.Length - 1).Maximum(0))
-	fresh = Scan(directory)
-	File(directory + Kept).Write(List(Text) + stamp + fresh)
-	fresh
+		return Unpack(kept.Slice(1, (kept.Length - 1).Maximum(0)))
+	rows = ScanRows(directory, kept)
+	File(directory + Kept).Write(List(Text) + stamp + rows)
+	Unpack(rows)
+Unpack(rows Texts) Texts
+	LoopHints(".").Unpack(("kept hint", "file:A.strict\t5\th1\th2", "file:B.strict\t6")) is ("kept hint", "h1", "h2")
+	mutable hints = List(Mutable(Text))
+	for rows
+		if value.StartsWith(filePrefix)
+			parts = value.Split("\t")
+			if parts.Length > 2
+				hints = hints + parts.Slice(2, parts.Length - 2)
+		else if value is not ""
+			hints.Add(value)
+	hints
 Stamp(directory Text) Text slow
 	Here.Stamp("obj/output/Missing") is "0"
 	Directory.Newest(directory + "/obj", "*.strictbinary") to Text
 Scan(directory Text) Texts slow
 	LoopHints(".").Scan("obj/output/Missing").Length is 0
-	mutable hints = List(Mutable(Text))
+	Unpack(ScanRows(directory, List(Text)))
+ScanRows(directory Text, kept Texts) Texts slow
+	LoopHints(".").ScanRows("obj/output/Missing", List(Text)).Length is 0
+	prior = PriorMap(kept)
+	mutable rows = List(Mutable(Text))
 	for Directory.Files(directory, "*.strict")
-		hints = hints + Read(value)
-	hints
+		fileStamp = (File(BinaryFile(FileCompiler.Normalize(value)).Path).Modified to Text) + "\t"
+		hit = value is in prior and prior(value).StartsWith(fileStamp)
+		rows.Add(filePrefix + value + "\t" + (hit then prior(value) else fileStamp + Text.Combine(Read(value), "\t")))
+	rows
+PriorMap(kept Texts) Dictionary(Text, Text)
+	LoopHints(".").PriorMap(List(Text) + "file:A.strict\t5\th1")("A.strict") is "5\th1"
+	mutable prior = Dictionary(Text, Text)
+	for kept
+		if value.StartsWith(filePrefix)
+			parts = value.Split("\t")
+			if parts.Length >= 2
+				prior(parts(0).Substring(5)) = Text.Combine(parts.Slice(1, parts.Length - 1), "\t")
+	prior
 Read(path Text) Texts slow
 	LoopHints(".").Read("obj/output/Missing/A.strict").Length is 0
 	Home.Save(Home.Pack(BinaryLinks.Empty, List(TypeEntry) + Instanced, List(Text))) is not Error

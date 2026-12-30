@@ -339,7 +339,8 @@ Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute.Stale(List(Text) + stalePlace).Length is 0 and NamedFiles.IsRerun(stalePlace) is false
 	started = Process.Elapsed
 	if selection is ""
-		Baseline(Mutants(path)).Mark(linked.entries)
+		if TestReads.HasApplied(path) is false
+			Baseline(Mutants(path)).Mark(linked.entries)
 		Store(BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes)
 	if selection is "*"
 		SlowTests.Pass(path, unit)
@@ -382,7 +383,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false, targets = List(Type
 		warm.MachineFor(unique, path, trial.Covers(unique, path))
 	).SeedMachine(cached) else warm.machine
 	ignore(TestBudget.Threads(allow, isAllowing then Process.ToolSeconds else 0))
-	once = counted.IsEmpty then ProgramRun(machine).Tests(tested, isQuiet) else counted.perFile
+	once = counted.IsEmpty then TestReads.Run(machine, tested, isQuiet) else counted.perFile
 	counts = counted.Over(counted.IsEmpty and ProgramRun.IsSlowOnly(once) then ProgramRun(
 		Constants(warm.MachineFor(unique, path, trial.Covers(unique, path))).SeedMachine(cached)
 	).Repeat(tested, once) else once)

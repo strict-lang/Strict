@@ -62,6 +62,7 @@ Result VmValue
 	Hosted(SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	Hosted(Existing).Result.IsTrue and Hosted(Timing).Result.number > 0 and Hosted(Releasing).Result.kind is "None"
 	type = TypeEntry.ShortName(call.TypeName)
+	TestReads.Track(type, call.MethodName, type is in (file, directory) then Location else "")
 	if call.MethodName is in (input, inputLine) or type is directory and call.MethodName is current
 		return VmValue.OfText(Read(call.MethodName))
 	if type is in processKinds
