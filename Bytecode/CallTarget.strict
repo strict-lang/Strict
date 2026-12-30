@@ -46,6 +46,7 @@ constant treed = CallTarget(
 	"Strict/Tree",
 	List(Text)
 )
+constant guarded = CallTarget(BranchTypes.Traited, Greeter, "Strict/C", List(Text))
 constant Anything = CallTarget(KnownTypes(("Size", "Box", "Any"), (sizeScopes(0), sizeScopes(1), noneScope), (Sizes.methods(0), noneScope, Sizes.methods(0)), Sizes.parameters + noneScope), Boxed.shape, "Strict/Box", List(Text))
 constant Reading = CallTarget(
 	KnownTypes(
@@ -266,11 +267,15 @@ Holding(type Text, name Text) Text
 	Boxed.Holding("List(Box)", "Width") is "" and selfish.Holding("Box", "Width") is ""
 	Anything.Holding("Box", "Area") is "" and Anything.Holding("Box", "Width") is "Size"
 	treed.Holding("Dictionary(Text, Number)", "First") is "keysAndValues"
-	treed.Holding("Dictionary(Text, Number)", "get") is ""
+	treed.Holding("Dictionary(Text, Number)", "get") is "" and guarded.Holding("Guard(Desk)", "limit") is ""
 	if type.StartsWith("Dictionary(")
 		isListed = types.MethodsOf(TypeName.List).TypeOf(name) is not "" and name is not "Length"
 		isOwnKey = types.MethodsOf("Dictionary").TypeOf(name) is not ""
 		return isListed and not isOwnKey then "keysAndValues" else ""
+	base = types.BaseName(type)
+	given = base is type then "" else types.MembersOf(base).TypeOf(Holder(base, name))
+	if given is not "" and SharedKind(types).IsTrait(given)
+		return Holding(base, name)
 	isComposite = type is TypeName or types.IsKnown(type) and types.IsPlural(type) is false and type.IndexOf("(") < 0
 	isInherited = types.MethodsOf(type).TypeOf(name) is not "" or types.Inherit(type, name) is not ""
 	isOwn = IsMember(type, name) or isInherited
@@ -278,15 +283,18 @@ Holding(type Text, name Text) Text
 Holder(type Text, name Text) Text
 	Boxed.Holder("Box", "Width") is "Size" and selfish.Holder("Box", "Width") is ""
 	Reading.Holder("Disk", "ReadBytes") is ""
-	treed.Holder("Tree", "First") is "children"
+	treed.Holder("Tree", "First") is "children" and guarded.Holder("Guard", "IsChecked") is "checker"
 	CallTarget(KnownTypes.Layered, Greeter, "Strict/C", List(Text)).Holder("A", "Weight") is "h"
 	known = types.MembersOf(type)
 	own = type is TypeName then MethodHeaders(shape.lines).Members(ownMembers) else known
 	members = known.names is not own.names then own else known
+	kinds = SharedKind(types)
+	isMade = members.names.Length > 1 and kinds.IsTrait(type) is false
 	for members.names
 		fields = types.MembersOf(members.types(index))
 		provides = types.MethodsOf(members.types(index)).TypeOf(name) is not "" or fields.TypeOf(name) is not ""
-		if provides and fields.names.Length > 0 and IsMember(type, value)
+		isHolding = fields.names.Length > 0 or isMade and kinds.IsTrait(members.types(index))
+		if provides and isHolding and IsMember(type, value)
 			return value
 	constant deepest = 3
 	deep = types.IsKnown(name) then "" else types.Holder(type, name, deepest)

@@ -1,0 +1,5 @@
+has Sigil
+has Copies = 2
+Wider Number
+	Emblem(Rune(3), 4).Wider is 13
+	Sigil.Strokes + Copies

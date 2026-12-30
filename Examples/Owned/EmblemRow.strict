@@ -1,0 +1,8 @@
+has emblem Emblem
+Ink Number
+	EmblemRow(Emblem(Rune(3), 4)).Ink is 36
+	EmblemRow(Emblem(Blot(3))).Ink is 18
+	emblem.Strokes * emblem.Copies
+Mix(emblems List(Emblem)) Number
+	EmblemRow(Emblem(Blot(3))).Mix((Emblem(Rune(1)), Emblem(Blot(2)))) is 16
+	emblem.Strokes + emblems.First.Strokes + emblems.Last.Strokes
