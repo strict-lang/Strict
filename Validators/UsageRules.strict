@@ -10,6 +10,7 @@ constant tickingBody = BodyParser("Run(outer Number, spare Number)", "\tmutable 
 constant Ticking = UsageRules(HeaderTokens(Tokenizer("Run(outer Number, spare Number)").Tokens), tickingBody.Method(1).Statements, List(Text), ("Ticker", "Increase"))
 constant From = UsageRules(HeaderTokens(Tokenizer("from(spare Number)").Tokens), BodyParser("from(spare Number)", "\t5").Block(1, 1).Statements, List(Text), List(Text))
 constant Assigning = UsageRules(HeaderTokens(Tokenizer("Run").Tokens), BodyParser("Run", "\tfor 3", "\t\tvalue = value + 1", "\t\tvalue").Method(1).Statements, List(Text), List(Text))
+constant Filling = UsageRules(HeaderTokens(Tokenizer("Run(outer Number, size = Size(outer), width = Size(spare = 2), spare Number)").Tokens), BodyParser("Run", "\tsize + width").Block(1, 1).Statements, List(Text), List(Text))
 constant LoopValues = ("value", "index", "outer")
 constant Counted = BodyParser("Run", "\tmutable index = 0", "\tindex = index + 1", "\tindex").Method(1)
 constant Branching = BodyParser("Run", "\tif 1 > 2", "\t\tvalue = 1").Block(1, 1).children(0)
@@ -101,11 +102,12 @@ ParameterIssues ValidationIssues
 	Sample.ParameterIssues.Length is 1 and Ticking.ParameterIssues(0).ruleName is "UnusedMethodParameterMustBeRemoved"
 	shadowing.ParameterIssues.Length is 0 and From.Issues.Length is 1
 	Ticking.Issues.Length is 1
+	Filling.ParameterIssues.Length is 1 and Filling.ParameterIssues(0).target is "spare"
 	mutable issues = List(Mutable(ValidationIssue))
 	if statements.Length is 0
 		return issues
 	for header.ParameterNames
-		if not IsUsed(value)
+		if not (IsUsed(value) or IsFilling(value))
 			issues.Add(ValidationIssue("UnusedMethodParameterMustBeRemoved", value, line))
 	issues + MutableParameterIssues
 MutableParameterIssues ValidationIssues
@@ -114,6 +116,13 @@ MutableParameterIssues ValidationIssues
 	Sample.MutableParameterIssues.First.ruleName is "ParameterMustNotBeMutableReturnTheChangedValue"
 	for header.MutableParameters
 		ValidationIssue("ParameterMustNotBeMutableReturnTheChangedValue", value, line)
+IsFilling(name Text) Boolean
+	Filling.IsFilling("outer") and Filling.IsFilling("spare") is false and Filling.IsFilling("size") is false
+	for header.ParameterNames
+		given = HeaderEntries(header).Default(header.ParameterPosition(value))
+		if given.Length > 0 and name is in Parser(given).Parse.HeadNames
+			return true
+	false
 IsUsed(name Text) Boolean
 	Sample.IsUsed("count")
 	Sample.IsUsed("aa") is false
