@@ -17,20 +17,20 @@ constant gitHead = "/.git/HEAD"
 constant gitObjects = "/.git/objects"
 constant trackedKind = "gitTracked"
 constant emptyTracked = "-"
-constant statusWaitSeconds = 10
-constant statusPollSeconds = 0.002
-constant statusTxt = ".txt"
-constant statusTrk = ".trk"
-constant statusDone = ".done"
-constant redirect = " > \""
-constant quote = "\""
-constant andThen = " && "
+constant stuckDir = "obj/output/StuckGit"
+constant stuckReady = Process.RunTool(gitTool, "init -q " + stuckDir).exitCode is 0 and GitFolder(stuckDir).IsStuck
 constant pushedReady = Pushed.IsMarkedPushed
 constant cleanReady = GitFolder(cleanDir).IsCleanRepoReady
 Uncommitted Texts slow
 	Edited and "Asking/Edited.strict" is in GitFolder(gitDir).Uncommitted
 	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
 	GitFolder.Names(status.exitCode is 0 then status.Output.Lines else List(Text))
+Look List(Texts) slow
+	stuckReady and GitFolder(stuckDir).Tracked.Length is 1 and GitFolder(stuckDir).Look.Last.Length is 0
+	cleanReady and GitFolder(cleanDir).Look.Last is ("App.strict")
+	tracked = Tracked
+	status = tracked.Length > 0 then Process.RunTool(gitTool, gitAt + folder + porcelain) else ProcessResult(1, "", "")
+	status.exitCode is 0 then (GitFolder.Names(status.Output.Lines), tracked) else (List(Text), List(Text))
 Names(lines Texts) Texts
 	GitFolder.Names((" M A.strict", "?? \"a b.md\"", "")) is ("A.strict", "a b.md")
 	GitFolder.Names(List(Text) + "R  Old.strict -> New.strict") is ("Old.strict", "New.strict")
@@ -63,48 +63,11 @@ HasRepo Boolean slow
 	cleanReady and GitFolder(cleanDir).HasRepo
 	GitFolder("obj/output/Missing").HasRepo is false
 	File(folder + gitHead).Exists and Directory.Exists(folder + gitObjects)
-StartStatus(stem Text) Number slow
-	GitFolder("obj/output/Missing").StartStatus("") is 0
-	if stem is "" or HasRepo is false or Process.Find(gitTool).IsAvailable is false
-		return 0
-	ignore(Directory.Create("obj"))
-	isWindows = Process.OperatingSystem is "Windows"
-	status = gitTool + " " + gitAt + folder + porcelain + redirect + stem + statusTxt + quote
-	tracked = gitTool + " " + gitAt + folder + lsFiles + redirect + stem + statusTrk + quote
-	mark = "echo 0" + redirect + stem + statusDone + "\" || echo 1" + redirect + stem + statusDone + quote
-	done = "(" + status + andThen + tracked + andThen + mark.Replace(" || ", ") || ")
-	Process(isWindows then "cmd" else "sh").Launch(isWindows then "/c " + done else "-c '" + done + "'")
-IsStatusReady(stem Text, id Number) Boolean slow
-	GitFolder("obj/output/Missing").IsStatusReady("", 0) is false
-	if stem is "" or id <= 0
-		return false
-	done = File(stem + statusDone)
-	deadline = Process.Elapsed + statusWaitSeconds
-	for as long as done.Exists is false and Process.Elapsed < deadline
-		Process.Wait(statusPollSeconds)
-	done.Exists and done.ReadText.Trim is "0"
-ReadStatus(stem Text, id Number) Texts slow
-	GitFolder("obj/output/Missing").ReadStatus("", 0).Length is 0
-	ReadBoth(stem, id).First
-ReadBoth(stem Text, id Number) List(Texts) slow
-	GitFolder("obj/output/Missing").ReadBoth("", 0) is (List(Text), List(Text))
-	isOk = IsStatusReady(stem, id)
-	txt = File(stem + statusTxt)
-	trk = File(stem + statusTrk)
-	found = isOk and txt.Exists and trk.Exists
-	changes = found then Names(txt.ReadLines) else Uncommitted
-	files = found then KeepTracked(folder + gitIndex, trk.ReadLines) else Tracked
-	CancelStatus(stem, id)
-	(changes, files)
-CancelStatus(stem Text, id Number) slow
-	GitFolder("obj/output/Missing").CancelStatus("", 0) is not Error
-	if stem is ""
-		return
-	if File(stem + statusDone).Exists is false and id > 0
-		ignore(Process.Stop(id))
-	ignore(File(stem + statusTxt).Delete)
-	ignore(File(stem + statusTrk).Delete)
-	ignore(File(stem + statusDone).Delete)
+IsStuck Boolean slow
+	stuckReady is true
+	File(folder + "/A.strict").Write(runZero)
+	isAdded = Process.RunTool(gitTool, gitAt + folder + Own + "add A.strict").exitCode is 0
+	isAdded and Process.RunTool(gitTool, gitAt + folder + "\" config status.short broken").exitCode is 0
 HasChanges Boolean slow
 	Edited and GitFolder(gitDir).HasChanges
 	GitFolder("obj/output/Missing").HasChanges
@@ -149,9 +112,10 @@ IsPushed(sources Texts) Boolean slow
 	pushedReady and Pushed.IsPushed(List(Text) + Pushed.file)
 	File(Pushed.file).Write("Run\n\t1") is not Error and Pushed.IsPushed(List(Text))
 	Pushed.IsPushed(List(Text) + Pushed.file) is false and GitFolder(cleanDir).IsPushed(List(Text)) is false
-	if Directory.Exists(folder + gitData) is false and File(folder + gitData).Exists is false
+	looked = Look
+	if looked.Last.Length is 0
 		return false
-	for Uncommitted
+	for looked.First
 		if folder + "/" + value is in sources
 			return false
 	holding = Process.RunTool(gitTool, gitAt + folder + "\" branch -r --contains HEAD")

@@ -1,0 +1,61 @@
+has stem = ""
+has id = 0
+constant objFolder = "obj"
+constant git = "git"
+constant waitSeconds = 10
+constant pollSeconds = 0.002
+constant leftSeconds = 600
+constant begin = "/due.git."
+constant leftDir = "obj/output/LeftGit"
+constant left = leftDir + begin + "7.1"
+constant changedEnd = ".txt"
+constant trackedEnd = ".trk"
+constant doneEnd = ".done"
+constant into = " > \""
+constant looking = "(git status --porcelain -uall" + into
+constant listing = "\" && git ls-files -- \"*.strict\"" + into
+constant good = "\" && echo 0" + into
+constant failed = "\") || echo 1" + into
+Start GitLook slow
+	GitLook.Start.Read is GitFolder(".").Look
+	if GitFolder(".").HasRepo is false or Process.Find(git).IsAvailable is false
+		return value
+	Sweep(objFolder)
+	place = objFolder + begin + Process.Id + "." + 1000000000.Random.Floor
+	asked = looking + place + changedEnd + listing + place + trackedEnd
+	line = asked + good + place + doneEnd + failed + place + doneEnd + "\""
+	isWindows = Process.OperatingSystem is "Windows"
+	GitLook(place, Process(isWindows then "cmd" else "sh").Launch(isWindows then "/c " + line else "-c '" + line + "'"))
+Sweep(folder Text, now = Time.Now) slow
+	Directory.Create(leftDir) is not Error and File(left + trackedEnd).Write("a") is not Error
+	GitLook.Sweep(leftDir) is not Error and File(left + trackedEnd).Exists
+	GitLook.Sweep(leftDir, Time.Now + 2 * leftSeconds) is not Error and File(left + trackedEnd).Exists is false
+	for Directory.Files(folder, begin.Substring(1) + "*")
+		if now - File(value).Modified > leftSeconds
+			ignore(File(value).Delete)
+Read List(Texts) slow
+	GitLook.Read is GitFolder(".").Look
+	File(left + doneEnd).Write("1") is not Error and GitLook(left, 1).Read is GitFolder(".").Look
+	File(left + doneEnd).Exists is false
+	looked = IsReady then (
+		GitFolder.Names(File(stem + changedEnd).ReadLines), File(stem + trackedEnd).ReadLines - ""
+	) else GitFolder(".").Look
+	End
+	looked
+IsReady Boolean slow
+	GitLook.IsReady is false
+	if id <= 0
+		return false
+	done = File(stem + doneEnd)
+	deadline = Process.Elapsed + waitSeconds
+	for as long as done.Exists is false and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+	done.Exists and done.ReadText.Trim is "0"
+End slow
+	GitLook.End is not Error
+	if id <= 0
+		return
+	if File(stem + doneEnd).Exists is false
+		ignore(Process.Stop(id))
+	for (changedEnd, trackedEnd, doneEnd)
+		ignore(File(stem + value).Delete)

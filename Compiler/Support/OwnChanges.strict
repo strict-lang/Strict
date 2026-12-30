@@ -23,8 +23,8 @@ Current OwnChanges slow
 	OwnChanges(List(Text)).Current.files.Length is 0
 	if Directory.Exists(".git") is false
 		return value
-	folder = GitFolder(".")
-	OwnChanges(value, changed = folder.Uncommitted, tracked = folder.Tracked)
+	looked = GitFolder(".").Look
+	OwnChanges(value, changed = looked.First, tracked = looked.Last)
 Due Texts
 	Sample.Due.Length is 0 and readme.Due.Length is 0
 	OwnChanges(Sample, tracked = List(Text) + half).Due is ("./App/Main.strict", menu)

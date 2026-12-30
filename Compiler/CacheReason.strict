@@ -192,7 +192,8 @@ FindUncommitted(files Texts, isRepo Boolean = Directory.Exists(".git") and Proce
 	constant Outside = NativeCache("build", (samplePath, "./Examples"))
 	CacheReason(Outside).FindUncommitted((samplePath, committed), false) is (samplePath)
 	owner = EditedUsers(files, files, cache.rest.Length > 1 then cache.rest(1) else ".")
-	trusted = isRepo then GitFolder(".").Tracked - GitFolder(".").DirtySources else List(Text)
+	looked = isRepo then GitFolder(".").Look else List(Texts)
+	trusted = isRepo then looked.Last - looked.First else List(Text)
 	for files
 		isTrusted = isRepo and (value.StartsWith(parentFolder) or value.Replace("./", "") is in trusted)
 		if isTrusted is false and owner.IsOwn(value)

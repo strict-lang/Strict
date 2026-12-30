@@ -3,8 +3,7 @@ has path = ""
 has root = "."
 has gate = Answer.Empty
 has recorded = List(Text)
-has gitStem = ""
-has gitId = 0
+has look = GitLook
 has knownOpen = List(Text)
 constant laterFolder = "obj/output/DueTests"
 constant laterMain = laterFolder + "/DueMain.strict"
@@ -17,29 +16,30 @@ constant probe = DueTests(
 	Directory.Current,
 	Answer(Answer.Empty, stamps = Dictionary((laterMain, 2)), files = List(Text) + laterMain)
 )
-Add(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) slow
-	isPassed and probe.Add(List(Text), List(TypeEntry), Dictionary((laterMain, 2))) is not Error
-	OpenTest.Of(laterMain).path is ""
-	Prepare(changed, oldTypes, stamps).FinishUnproven
 Prepare(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) DueTests slow
 	isPassed and probe.Prepare(List(Text), List(TypeEntry), Dictionary((laterMain, 2))).knownOpen.Length is 0
 	started = Process.Elapsed
 	tests = OpenTest.All
 	stale = ComputeStale(changed, oldTypes, stamps, tests)
-	MarkOpen(stale, changed, tests)
+	MarkOpen(stale)
 	AddMain(oldTypes)
 	Phases.Report("Frontend / tests for later", started)
 	DueTests(value, knownOpen = (stale + Open(tests)).Unique)
+Finish(builtCode Number) Answer slow
+	probe.Finish(1).code is 1 and OpenTest.Of(laterMain).path is ""
+	isPassed and probe.Finish(0).code is 0 and OpenTest.Of(laterMain).path is ""
+	if builtCode is 0
+		FinishUnproven
+		return Answer(gate.code, gate.known, constants = gate.constants, trial = gate.trial)
+	look.End
+	Answer(builtCode, gate.known)
 FinishUnproven slow
 	isPassed and probe.FinishUnproven is not Error
 	started = Process.Elapsed
-	folder = GitFolder(".")
-	checked = ReleaseFolder(logger, path, isPlain = true).Checked
-	gitInfo = folder.HasRepo then folder.ReadBoth(gitStem, gitId) else List(Texts)
-	changes = gitInfo.Length is 2 then OwnChanges(
-		gate.files, root, checked, gitInfo.First, gitInfo.Last
-	) else OwnChanges(gate.files, root, checked)
-	for ReleaseFolder(logger, path, isPlain = true).Unproven(root, knownOpen, gate.files, changes, gate.stamps)
+	looked = look.Read
+	folder = ReleaseFolder(logger, path, isPlain = true)
+	changes = OwnChanges(gate.files, root, folder.Checked, looked.First, looked.Last)
+	for folder.Unproven(root, knownOpen, gate.files, changes, gate.stamps)
 		OpenTest(value).Add(List(Text))
 	Phases.Report("Frontend / tests for later (unproven)", started)
 ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number), tests OpenTests) Texts slow
@@ -54,27 +54,16 @@ ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Nu
 	nearStale = near.Length is 0 then List(Text) else Execute.Stale(near, false, named)
 	rest = candidates - nearStale
 	(nearStale + (rest.Length is 0 then List(Text) else Execute.Stale(rest, true, named))).Unique
-MarkOpen(stale Texts, changed Texts, tests OpenTests) slow
-	probe.MarkOpen(List(Text), List(Text), List(OpenTest)) is not Error
+MarkOpen(stale Texts) slow
+	constant older = OpenTest("./" + laterMain, OpenTest.Waiting, Time.Now + 9)
+	older.Save is not Error and probe.MarkOpen(List(Text) + laterMain) is not Error
+	OpenTest.Of(laterMain).time < older.time and older.Drop is not Error
 	for stale
-		if value is in changed or IsWaiting(value, tests) is false
-			OpenTest(value).Add(List(Text))
-IsWaiting(file Text, tests OpenTests) Boolean slow
-	probe.IsWaiting(laterMain, List(OpenTest)) is false
-	normalized = FileCompiler.Normalize(file)
-	for tests
-		if value.path is normalized and value.kind is OpenTest.Waiting and value.reached is ""
-			return File(normalized).Modified < value.time and File(value.Place).Exists
-	false
+		OpenTest(value).Add(List(Text))
 AddMain(oldTypes List(TypeEntry)) slow
 	probe.AddMain(List(TypeEntry)) is not Error
 	if gate.pending.NeedsTests
 		OpenTest(path).Add(Names(TestReach(oldTypes, gate.Types).Affected))
-Files(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) Texts slow
-	isPassed and probe.Files(List(Text), List(TypeEntry), Dictionary((laterMain, 2))).Length is 0
-	tests = OpenTest.All
-	stale = ComputeStale(changed, oldTypes, stamps, tests)
-	(stale + ReleaseFolder(logger, path, isPlain = true).Unproven(root, stale + Open(tests), gate.files)).Unique
 Open(tests OpenTests) Texts
 	probe.Open((OpenTest("A.strict", OpenTest.Waiting), OpenTest("B.strict", OpenTest.Red))) is ("./A.strict")
 	Keys(OpenTest.Paths(OpenTest.Select(tests, OpenTest.Waiting)))
