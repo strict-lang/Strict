@@ -12,11 +12,12 @@ constant stopped = ProcessResult(Process.TimedOutExitCode, "c", TimedOut)
 Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	Named.Execute(1, 1).HasSucceeded and Named.Execute(2, 4).Output is not ""
 	types is 1 then Repeat(Alone(""), "") else Join(Parts(Count(types, cores), types))
-Under(strict Text, types Number) ProcessResult slow
+Under(strict Text, types Number, picked = List(Text)) ProcessResult slow
 	Named.Under("a", 1).HasSucceeded and Process.Variable("STRICT_CHECKED") is not "a"
+	TestParts(Echo, lead = ToolRunner.Echoed + "a ").Under("a", 9, ("2", "5")).Output is "a 2 9\na 5 9"
 	given = Process.Variable(checked)
 	Process.ChangeVariable(checked, given is "" then strict else given)
-	ran = Execute(types)
+	ran = picked.Length is 0 or types is 1 then Execute(types) else Join(Choose(types, picked))
 	Process.ChangeVariable(checked, given)
 	ran
 Each(types Number, cores Number = ServerFamily.Threads) List(ProcessResult) slow
@@ -43,9 +44,18 @@ Arguments(count Number) Texts
 	Echo.Arguments(2) is ("0 2", "1 2") and TestParts(Echo, lead = "a ").Arguments(2) is ("a 0 2", "a 1 2")
 	for count
 		lead + value + " " + count
+Choose(types Number, picked Texts) List(ProcessResult) slow
+	Named.Choose(3, ("0", "2")).Length is 2
+	RunAll(Count(picked.Length, ServerFamily.Threads), Ask(types, picked))
+Ask(types Number, picked Texts) Texts
+	Echo.Ask(9, ("2", "5")) is ("2 9", "5 9")
+	for picked
+		lead + value + " " + types
 Parts(count Number, pieces Number) List(ProcessResult) slow
 	Named.Parts(2, 3).Length is 3
-	arguments = Arguments(pieces)
+	RunAll(count, Arguments(pieces))
+RunAll(count Number, arguments Texts) List(ProcessResult) slow
+	Named.RunAll(2, (ToolRunner.Echoed + "b", ToolRunner.Echoed + "c")).Length is 2
 	for Process.RunToolBatch(executable, arguments, ToolOptions(limit, limit = count))
 		Repeat(ToolRunner(executable).Clean(value), arguments(index))
 Alone(arguments Text) ProcessResult slow

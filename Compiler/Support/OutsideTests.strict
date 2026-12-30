@@ -1,0 +1,102 @@
+has types List(TypeEntry)
+has path Text
+constant Reading = OutsideTests(Reachable.Used, "")
+constant steady = TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Machine.TwiceMethod)
+constant ending = ".outside"
+constant base = "obj/output/OutsideTests"
+constant echo = TestParts(ToolRunner.Echo.name, lead = ToolRunner.Echoed + "a ")
+constant making = "from"
+constant maker = "." + making
+constant again = " that look at files, the time or else outside passed again: "
+constant separator = "\n"
+Keep(output Text, count Number) slow
+	Reading.Keep(base, 2) is not Error and File(base + ending).ReadText is "2\n0\n1"
+	OutsideTests(List(TypeEntry) + steady, "").Keep(base, 1) is not Error and File(base + ending).ReadText is "1"
+	File(output + ending).Write(Text.Combine(List(Text) + ("" + count) + Entries(count), separator))
+Tool(output Text, executable Text, isStepped Boolean) TestParts slow
+	OutsideTests.Tool(base, "a.exe", false).executable is "a.exe" and OutsideTests.Tool(base, "a.exe", true).lead is not ""
+	isStepped then StepTests(output).Parts else TestParts(executable, CommandLimit.Tool)
+Rerun(cache NativeCache, reason Text) Number slow
+	OutsideTests.Rerun(NativeCache(NativeCache.Test, ("obj/output/NoOutside.strict", ".", "native")), "") is 0
+	OutsideTests.Rerun(NativeCache.Adding, "") is 0
+	output = NativeBuild.Output(cache.rest(0), false)
+	isKept = reason is "" and cache.command is NativeCache.Test
+	isKept then Again(output, Tool(output, cache.Output, Scripted.Linking is in cache.rest), cache.rest(0)) else 0
+Again(output Text, parts TestParts, source Text) Number slow
+	OutsideTests.Again("obj/output/NoOutside", echo, "A") is 0
+	Reading.Keep(base, 2) is not Error and OutsideTests.Again(base, echo, "A") is 0
+	Reading.Keep(base, 1) is not Error and OutsideTests.Again(base, TestParts("noSuchStrictTool"), "A") is not 0
+	kept = File(output + ending)
+	lines = kept.Exists then kept.ReadText.Split(separator) else List(Text)
+	lines.Length > 1 then Start(lines, parts, source) else 0
+Start(lines Texts, parts TestParts, source Text) Number slow
+	OutsideTests.Start(("2", "1"), echo, "A") is 0
+	result = parts.Under(Process.Current.executable, lines.First to Number, lines.Slice(1, lines.Length - 1))
+	logger.Log(result.Output.Trim)
+	logger.Log(Summary(result, lines, source))
+	ToldSlow.Add(result.exitCode, result.Output)
+Summary(result ProcessResult, lines Texts, source Text) Text
+	OutsideTests.Summary(ProcessResult, ("9", "1", "4"), "A") is "Tests in A" + again + "2 of 9 files"
+	OutsideTests.Summary(ProcessResult(2, "", ""), ("9", "1"), "A") is "2 tests failed in A"
+	failed = TestCounts(result.Output, result.exitCode, List(TypeEntry)).Judge(result.error, CommandLimit.Tool, source)
+	passed = "Tests in " + source + again + (lines.Length - 1) + " of " + lines.First + " files"
+	result.exitCode is 0 then passed else failed
+Entries(count Number) Texts
+	Reading.Entries(2) is ("0", "1") and OutsideTests(List(TypeEntry) + steady, "").Entries(1).Length is 0
+	reaching = OutsideTests(Written, path).Reaching
+	for types.Slice(0, count)
+		if Name(value, Mutants.Runner(value)) is in reaching
+			index to Text
+Reaching Dictionary(Text, Boolean)
+	"U.Call" is in Reading.Reaching and "T.Read" is in Reading.Reaching and "T.Call" is in Reading.Reaching
+	named = Reachable(types).Named
+	callers = Callers(named)
+	mutable queue = List(Mutable(Text)) + Looking(named)
+	mutable seen = Dictionary(Text, Boolean)
+	mutable position = 0
+	for as long as position < queue.Length
+		name = queue(position)
+		if name is not in seen
+			seen(name) = true
+			queue = queue + Among(callers, name) + Among(callers, Reachable.JustName(name))
+		position = position + 1
+	seen
+Among(callers Dictionary(Text, Texts), name Text) Texts
+	OutsideTests.Among(Dictionary(("a", List(Text) + "b")), "a") is ("b")
+	OutsideTests.Among(Dictionary(("a", List(Text) + "b")), "b").Length is 0
+	name is in callers then callers(name) else List(Text)
+Name(type TypeEntry, method MethodEntry) Text
+	Reading.Name(Reachable.Used.First, Reachable.Calling) is "U.Call"
+	TypeEntry.ShortName(type.Name) + "." + method.Name
+Written List(TypeEntry)
+	OutsideTests(Reachable.Holding, "").Written.First.methods.First.Name is making
+	for types
+		TypeEntry(value, methods = value.methods + Makers(value))
+Makers(type TypeEntry) List(MethodEntry)
+	Reading.Makers(Reachable.Used.First).Length is 0 and Reading.Makers(Reachable.Holding.First).Length is 1
+	for Reachable(List(TypeEntry) + type).Defaults
+		MethodEntry(value, Name = making)
+Callers(named Dictionary(Text, List(MethodEntry))) Dictionary(Text, Texts)
+	Reading.Callers(Reachable(Reachable.Used).Named)("T.Read") is ("U.Call", "T.Call")
+	mutable callers = Dictionary(Text, Texts)
+	for type, method in types, type.methods
+		name = Name(type, method)
+		for Reachable(types).Calls(method).Unique
+			key = value is in named or value.EndsWith(maker) then value else Reachable.JustName(value)
+			callers(key) = Among(callers, key) + name
+	callers
+Looking(named Dictionary(Text, List(MethodEntry))) Texts
+	Reading.Looking(Reachable(Reachable.Used).Named) is ("T.Read")
+	unknown = UnknownCalls(types, named, path)
+	mutable judged = Dictionary(Text, Boolean)
+	for type, method, call in types, type.methods, method.instructions
+		if call.kind is InstructionType.Invoke and call.texts.Length > 1
+			name = call.texts(0) + "." + call.texts(1)
+			judged(name) = name is in judged then judged(name) else IsLooking(unknown, call)
+			if judged(name)
+				Name(type, method)
+IsLooking(unknown UnknownCalls, call InstructionEntry) Boolean
+	Reading.IsLooking(UnknownCalls.Adding, Reachable.Reader.instructions.First)
+	Reading.IsLooking(UnknownCalls.Adding, Baseline.Asked) is false
+	isSteady = TypeEntry.ShortName(call.texts(0)) is in TestReads.PureTypes
+	isSteady is false and unknown.IsUnknown(call.texts(0), call.texts(1))

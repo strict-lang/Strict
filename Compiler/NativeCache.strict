@@ -8,28 +8,28 @@ constant build = "build"
 constant webText = "web"
 constant htmlExtension = ".html"
 constant content = "/Content/**"
-constant test = "test"
+constant Test = "test"
 constant strictStage = "STRICT_STAGE"
 constant fastText = "fast"
 constant editText = "edit"
 constant windowsText = "windows"
 IsEnabled Boolean
-	NativeCache(test, ("Math", ".", "native")).IsEnabled
-	NativeCache(test, ("Math/Vector2.strict", ".", "native")).IsEnabled
-	NativeCache(test, ("Math", ".", Scripted.Linking)).IsEnabled
-	NativeCache(test, ("Math/Vector2.strict", ".", "Length")).IsEnabled is false
+	NativeCache(Test, ("Math", ".", "native")).IsEnabled
+	NativeCache(Test, ("Math/Vector2.strict", ".", "native")).IsEnabled
+	NativeCache(Test, ("Math", ".", Scripted.Linking)).IsEnabled
+	NativeCache(Test, ("Math/Vector2.strict", ".", "Length")).IsEnabled is false
 	NativeCache(build, ("Examples/Sum.strict", ".", "fast")).IsEnabled
 	NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit")).IsEnabled
 	if rest.Length < 2
 		return false
 	isSource = Directory.Exists(rest(0)) or File(rest(0)).Exists and File(rest(0)).Modified is not 0
-	if isSource is false or command is test and TestRequest(rest).Selection is not in ("", "*")
+	if isSource is false or command is Test and TestRequest(rest).Selection is not in ("", "*")
 		return false
 	cleaned = NativeCompiler.Options(rest) - "native" - Scripted.Linking - "unit" - fastText - editText - windowsText
 	(cleaned - "linux" - "macos" - webText).Length is 0
 CacheFile Text
-	NativeCache(test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
-	NativeCache(test, ("Math", ".", Scripted.Linking)).CacheFile is "./Math/obj/Tests.test.steps.nativecache"
+	NativeCache(Test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
+	NativeCache(Test, ("Math", ".", Scripted.Linking)).CacheFile is "./Math/obj/Tests.test.steps.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".", windowsText)).CacheFile is "./Examples/obj/Sum.windows.nativecache"
 	constant WebEdit = NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit"))
@@ -49,7 +49,7 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	joined = Process.Variable(ToolRunner.OnePiece) is "1" then "\tone piece" else ""
 	prefix + joined + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
-	NativeCache(test, ("Math", ".", Scripted.Linking)).Output is "./Math/obj/Tests.test.steps"
+	NativeCache(Test, ("Math", ".", Scripted.Linking)).Output is "./Math/obj/Tests.test.steps"
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
 	NativeCache(build, ("Examples/Sum.strict", ".", webText, editText)).Output is "./Examples/Release/Trial/Web/Sum.html"
 	Platform.Current is not Platform.Windows or NativeCache(
@@ -74,7 +74,7 @@ Message Text
 	executable = Intermediates.IsWaiting(Output) then Intermediates.FindBuilt(Output) else Output
 	changed = " (last changed " + Stamp(source) + ")"
 	built = " (last build " + Stamp(executable) + ")"
-	prefix = command is test then "Tests up to date: " else "Up to date: "
+	prefix = command is Test then "Tests up to date: " else "Up to date: "
 	prefix + source + changed + " < " + Path(executable).FileName.text + built
 IsCurrent Boolean
 	if Intermediates.Stage(Process.Variable(strictStage)) is not "" or IsEnabled is false
@@ -97,7 +97,7 @@ Save(inputs Texts)
 		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
 		Phases.Report("Build stamp write", before)
 Inputs(sources Texts) Texts
-	"./Content/**" is not in NativeCache(test, ("Math", ".", "native")).Inputs(List(Text))
+	"./Content/**" is not in NativeCache(Test, ("Math", ".", "native")).Inputs(List(Text))
 	"./Examples/Content/**" is in NativeCache(build, ("Examples/Sum.strict", ".")).Inputs(List(Text))
 	ContentBuilder.HasPacked and "./obj/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
 	source = FileCompiler.Normalize(rest(0))
@@ -112,7 +112,7 @@ Inputs(sources Texts) Texts
 			command is build then ProjectRules(rest(1)).RuleFiles else List(Text)
 		)
 	)
-	isPlain = command is test or source.EndsWith(ContentBuilder.Ending)
+	isPlain = command is Test or source.EndsWith(ContentBuilder.Ending)
 	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)
 Files(known = Dictionary(Text, Number), answer = Answer.Empty, reason = "") Texts slow
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
