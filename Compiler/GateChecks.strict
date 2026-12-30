@@ -28,7 +28,7 @@ constant Programs = (
 	"Compiler/Checks/Outside/CheckStridedProducts", "Compiler/Checks/Outside/CheckValues",
 	"Compiler/Checks/CheckProfile",
 	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckSameProgram",
-	"Compiler/Checks/Incremental/CheckEdited",
+	"Compiler/Checks/Incremental/CheckEdited", "Compiler/Checks/Incremental/CheckRelease",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
 	"Compiler/Checks/Incremental/CheckOptimizations", "Compiler/Checks/Incremental/CheckIncremental"
 )

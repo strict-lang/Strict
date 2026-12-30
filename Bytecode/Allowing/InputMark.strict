@@ -31,6 +31,10 @@ IsChanged Boolean slow
 		if index > 0 and value is not "" and IsSame(value.Split(separator)) is false
 			return true
 	false
+IsOutdated Boolean slow
+	InputMark("inputs\ne\tobj/output/NoInput.txt\t1\n").IsOutdated and InputMark("unknown\ta").IsOutdated is false
+	InputMark("inputs\ne\tobj/output/NoInput.txt\t0\n").IsOutdated is false
+	IsKnown and IsChanged
 IsSame(parts Texts) Boolean slow
 	isWritten and InputMark("").IsSame(("e", input, "1")) and InputMark("").IsSame(("e", input, "0")) is false
 	InputMark("").IsSame(("d", folder, "1")) and InputMark("").IsSame(("d", folder + "/No", "0"))
