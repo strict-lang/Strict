@@ -35,16 +35,16 @@ Holed Texts
 	Doubling.Holed.Length is 0
 	if KernelChoice(function, position).IsFiltering is false
 		return List(Text)
-	list = ParallelEmit(function, position).Temp("ph")
-	count = TwoListEmit(function, position).CountVar
-	holes = "    func.call @strict_list_holes(" + list + ", " + count + ") : (f64, f64) -> ()"
+	parallel = ParallelEmit(function, position)
+	list = parallel.Temp("ph")
+	holes = "    func.call @strict_list_holes(" + list + ", " + parallel.Temp("n") + ") : (f64, f64) -> ()"
 	given = GivenSlot(function, position)
-	filled = given.Member is "" then List(Text) + holes else given.Prefill(list, count)
+	filled = given.Member is "" then List(Text) + holes else given.Prefill(list, parallel.Temp("n"))
 	(List(Text) + function.Load(list, "%v_forResult")) + filled
 Fill(filler Text) Texts
 	Doubling.Fill("strict_list_filled_numbers").Last.EndsWith("_numbers(%t2pl, %t2n) : (f64, f64) -> f64")
 	Keeping.Fill("strict_list_filled").Last.EndsWith("@strict_list_filtered(%t2pl, %t2n) : (f64, f64) -> f64")
 	parallel = ParallelEmit(function, position)
 	finisher = KernelChoice(function, position).IsFiltering then "strict_list_filtered" else filler
-	arguments = (parallel.Temp("pl"), TwoListEmit(function, position).CountVar)
+	arguments = (parallel.Temp("pl"), parallel.Temp("n"))
 	List(Text) + MemoryEmission(function, position).Call(parallel.Temp("pz"), finisher, arguments)

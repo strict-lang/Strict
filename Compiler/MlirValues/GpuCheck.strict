@@ -25,10 +25,7 @@ constant Compiled = GpuCheck(EmitFunction(StepFacts.Doubling, safeCalls = Dictio
 IsGpu Boolean
 	GpuCheck(StepFacts.Ranging, 3).IsGpu and Short.IsGpu is false
 	GpuCheck(StepFacts.Doubling, 2).IsGpu and Compiled.IsGpu is false
-	GpuCheck(TwoListLoop.OuterSample, 2).IsGpu is false
-	if KernelChoice(function, position).IsCompiler or TwoListLoop(function, position).InnerLoop >= 0
-		return false
-	IsShort is false and IsKernelLoop
+	KernelChoice(function, position).IsCompiler then false else IsShort is false and IsKernelLoop
 IsShort Boolean
 	Short.IsShort and Doubling.IsShort is false and GpuCheck(StepFacts.Ranging, 3).IsShort is false
 	opened = function.method.instructions(position)

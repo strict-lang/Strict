@@ -196,11 +196,9 @@ Emit(at Number) Texts
 		return Widths.Read("%t" + at + "x", at) + function.Store("%t" + at + "x", "%r" + entry.payload(0))
 	element = "%t" + at + "e"
 	bytes = ByteSpans(function, position)
-	two = TwoListEmit(function, position)
-	slot = Temp("ri") + "[" + (two.IsActive then "%t" + at + "idx" else Temp("ki")) + "]"
+	slot = Temp("ri") + "[" + Temp("ki") + "]"
 	address = IrText.Indent + pointer + " = llvm.getelementptr " + slot + Pointer + bytes.Items.Width
-	indexed = two.IsActive then two.FlatIndex(at) else List(Text)
-	indexed + (function.Load(element, "%r" + entry.payload(0)), address) + bytes.Store(element, pointer)
+	(function.Load(element, "%r" + entry.payload(0)), address) + bytes.Store(element, pointer)
 Widths LaneWidths
 	Doubling.Widths.position is 2
 	Doubling.Started(1) is "    %t2h = func.call @strict_list_items(%t2v) : (f64) -> !llvm.ptr"

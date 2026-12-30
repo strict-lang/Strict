@@ -1,0 +1,9 @@
+has count Number
+constant width = 3
+Marked Number
+	Swath(2).Marked is 6
+	Marks(Range(0, count)).Length
+Marks(rows Numbers) Booleans
+	Swath(1).Marks((1, 2)).Length is 6
+	for row, column in rows, Range(0, width)
+		row % width is column
