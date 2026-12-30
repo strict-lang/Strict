@@ -6,7 +6,7 @@ constant Fixed = RepeatedCalls(("Fixed Number", "	Fixed is 1", "	mutable text = 
 constant Rounded = RepeatedCalls(("Sum(a Number) Number", "	Sum(1) is 2", "	a.Round(1) + a.Round(1)"))
 constant recreated = RepeatedCalls(("Make Boolean", "	Make is true", "	if Directory.Exists(folder)", "		return true", "	Directory.Create(folder) is Error then false else Directory.Exists(folder)"))
 constant rechecked = RepeatedCalls(("Check Number", "\tCheck is 1", "\tsize = File(\"a\").ReadLines.Length", "\tChange", "\tsize + File(\"a\").ReadLines.Length", "Change slow", "\tFile(\"a\").Write(\"b\")"))
-constant Reads = ("Exists", "ReadLines", "ReadText", "ReadBytes", "Length", "Modified", "IsLocked", "Files", "Directories", "Find", "Variable")
+constant Reads = ("Exists", "ReadLines", "ReadText", "ReadBytes", "Length", "Modified", "IsLocked", "HasTakenLock", "Files", "Directories", "Find", "Variable")
 Issues List(ValidationIssue)
 	Filed.Issues.First to Text is "SameCallTwiceMustBeLet: File(path).Exists, keep it in a let"
 	Filed.Issues.First.Line is 3 and Typed.Issues.Length is 0

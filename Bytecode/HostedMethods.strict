@@ -1,5 +1,5 @@
 constant TextMethods = ("File.ReadText", "File.WriteText", "File.Append")
-constant fileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.InMemory")
+constant fileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.HasTakenLock", "File.InMemory")
 constant directoryMethods = ("Directory.Files", "Directory.Directories", "Directory.ReadModified", "Directory.Newest", "Directory.Spell", "Directory.Exists", "Directory.Create", "Directory.Change", "Directory.Delete", "Directory.Current")
 constant system = "Process.OperatingSystem"
 constant random = "Number.Random"

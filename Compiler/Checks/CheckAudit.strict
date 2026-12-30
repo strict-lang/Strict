@@ -87,7 +87,7 @@ CheckLocks(folder Text) slow
 	BuiltLocks(folder)
 LockedMlir(name Text) Texts slow
 	src = Text.Combine(File("Compiler/NativeRuntime" + name + ".mlir").ReadLines, "\n")
-	chunk = src.Split("  func.func private @strict_file_islocked(")(1).Split(closeBrace)(0)
+	chunk = src.Split("  func.func private @strict_file_hastakenlock(")(1).Split(closeBrace)(0)
 	renamed = "  func.func @lock_" + name + "(" + chunk.Replace("@open(", "@test_open(")
 	(renamed.Replace("@flock(", "@test_flock(").Replace("@close(", "@test_close(") + closeBrace).Split("\n")
 BuiltLocks(folder Text) slow
@@ -125,7 +125,7 @@ VerifyReplace(folder Text) slow
 		return Error("CleanReplaceFailed: " + open.Output + open.error)
 	logger.Log("Failed replacement restores original; successful replacement removes backup")
 ReplaceBody(original Text) Texts
-	replaced = "Intermediates(Logger).Replace(\"" + original + "\", \"" + original.Replace(".exe", ".new.exe") + "\")"
+	replaced = "Intermediates.Replace(\"" + original + "\", \"" + original.Replace(".exe", ".new.exe") + "\")"
 	("has build Compiler/NativeBuild", hasLogger, run, "\tlogger.Log(" + replaced + ")")
 CheckDiscovery(folder Text) slow
 	for chainLength

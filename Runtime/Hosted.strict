@@ -146,12 +146,12 @@ AnswerPath(path Text) VmValue
 	Hosted(dating).AnswerPath("Any.strict").number > 1.7e9
 	Hosted(Spelling).AnswerPath("./Math").text is "Math"
 	File("Any.strict").Length is File("Any.strict").ReadBytes.Length
-	File("Runtime/Answered.lock").IsLocked and File("Runtime/Answered.lock").IsLocked is false
-	File("Runtime/Held.lock").IsLocked and File("Runtime/Held.lock").Exists
+	File("Runtime/Answered.lock").HasTakenLock and File("Runtime/Answered.lock").HasTakenLock is false
+	File("Runtime/Held.lock").IsLocked and File("Runtime/Held.lock").HasTakenLock is false
 	MutationCache.Release(("Runtime/Answered.lock", "Runtime/Held.lock")) is not Error
 	if call.MethodName is "Spell"
 		return VmValue.OfText(Directory.Spell(path))
-	if call.MethodName is "IsLocked"
+	if call.MethodName is in ("IsLocked", "HasTakenLock")
 		return VmValue.OfBoolean(File(path).IsLocked)
 	if call.MethodName is in ("Modified", "ReadModified", newest, length)
 		return VmValue.OfNumber(call.MethodName is length then File(path).Length else Date(path))

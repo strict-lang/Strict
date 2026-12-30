@@ -696,6 +696,10 @@
     return
   }
   func.func private @strict_file_islocked(%path: f64) -> f64 {
+    %held = func.call @strict_file_hastakenlock(%path) : (f64) -> f64
+    return %held : f64
+  }
+  func.func private @strict_file_hastakenlock(%path: f64) -> f64 {
     %held = arith.constant 1.0 : f64
     return %held : f64
   }

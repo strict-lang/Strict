@@ -8,6 +8,7 @@ from(path)
 Exists Boolean slow
 Modified Number slow
 IsLocked Boolean slow
+HasTakenLock Boolean slow
 Delete slow
 Rename(newPath Text) slow
 Append(text Text) slow
