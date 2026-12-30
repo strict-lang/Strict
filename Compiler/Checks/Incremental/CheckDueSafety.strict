@@ -139,10 +139,10 @@ LaunchMarked(stem Text) slow
 WaitMarked(stem Text) slow
 	done = File(stem + doneExt)
 	deadline = Process.Elapsed + seconds
-	for as long as done.Exists is false and Process.Elapsed < deadline
+	for as long as done.Length is 0 and Process.Elapsed < deadline
 		Process.Wait(pollDelay)
 	logFile = File(stem + logExt)
-	if done.Exists is false or done.ReadText.Trim is not "0"
+	if done.Length is 0 or done.ReadText.Trim is not "0"
 		return Error("MarkedBuildFailed: " + stem + "\n" + (logFile.Exists then logFile.ReadText else ""))
 	ignore(done.Delete)
 	ignore(logFile.Delete)

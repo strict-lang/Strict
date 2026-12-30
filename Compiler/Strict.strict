@@ -28,7 +28,7 @@ Run(arguments Texts) Number
 	stepping = StepRequest(Scripted.Pack(MainFile(".").Name(arguments)))
 	asked = stepping.Ask
 	command = asked.Length > 0 then asked(0) else ""
-	later = LaterTests(logger, resident.root, asked).Prepared
+	later = LaterTests(logger, resident.root, asked, way = stepping.Way).Prepared
 	CommandLimit(Scripted.Pack(asked)).Begin(command)
 	if command is in (coordinatorText, serve, "linked", status, StepFollow.Command, SweepBuilds.Command)
 		Host(command, arguments, resident)

@@ -1,5 +1,6 @@
 has logger
 has root = ""
+has way = TestWay.Older
 constant pollSeconds = 0.05
 constant lookSeconds = 1
 constant Asking = "test --last"
@@ -17,7 +18,7 @@ IsGreen Boolean slow
 	HasPassed(OpenTest.Current(OpenTest.Waiting) + OpenTest.Current(OpenTest.Red) + OpenTest.Current(OpenTest.Slow))
 IsGoing Boolean slow
 	OpenTest.All.Length > 0 or probe.IsGoing is false
-	lanes = TestLanes(logger, root)
+	lanes = TestLanes(logger, root, way = way)
 	deadline = Process.Elapsed + lookSeconds
 	mutable isRunning = lanes.IsRunning(Directory.Current)
 	for as long as isRunning and Process.Elapsed < deadline

@@ -4,6 +4,7 @@ has waiting List(OpenTest)
 has running List(TestChild)
 has repeated Texts
 has begun = Time.Now
+has way = TestWay.Older
 constant lost = "Missing.strict"
 constant pollSeconds = 0.02
 constant storeSeconds = 3
@@ -71,7 +72,8 @@ Work(lock Text) slow
 	given = Process.Variable(slowTests)
 	Process.ChangeVariable(slowTests, ToldSlow.Tell)
 	found = OpenTest.Newest(OpenTest.Current(OpenTest.Waiting))
-	left = DueBatch(logger, File(root + "/Any.strict").Exists then root else TypeSource.Root, lock, begun).Run(found)
+	place = File(root + "/Any.strict").Exists then root else TypeSource.Root
+	left = DueBatch(logger, place, lock, begun, way).Run(found)
 	mutable lanes = TestLanes(value, waiting = left)
 	for as long as lanes.waiting.Length + lanes.running.Length > 0 and IsStopped(lock) is false
 		lanes = lanes.Started.Settled

@@ -2,6 +2,7 @@ has logger
 has root = ""
 has lock = ""
 has begun = 0
+has way = TestWay.Older
 constant deadlineVar = "STRICT_DEADLINE"
 constant tooSlowLine = "Test too slow: "
 constant stillRunning = "Test slow: "
@@ -103,7 +104,7 @@ SettleNoTests(round LinkRound, checked BinarySources) slow
 	ignore(test.Drop)
 RunGroups(rounds List(LinkRound), checked BinarySources) Texts slow
 	DueBatch(Logger, ".").RunGroups(List(LinkRound), BinarySources(List(Text))).Length is 0
-	if StepRequest(("run", "a.strict")).IsStepped is false
+	if way.runners.Length is 0
 		return List(Text)
 	kept = Process.Variable(deadlineVar)
 	Process.ChangeVariable(deadlineVar, "5")
@@ -116,7 +117,7 @@ RunGroup(group List(LinkRound), checked BinarySources) Texts slow
 	DueBatch(Logger, ".").RunGroup(List(LinkRound), BinarySources(List(Text))).Length is 0
 	if group.Length is 0 or TestLanes(logger, root, begun = begun).IsStopped(lock)
 		return List(Text)
-	tester = Execute(isAllowing = false, way = StepRequest(List(Text) + root).Way)
+	tester = Execute(isAllowing = false, way = way)
 	ignore(logger.Capture(true))
 	counts = SharedRun(SharedRun.Sample, execute = tester).Joint(group, NearRounds.Locate(group.First), true)
 	ignore(logger.Capture(false))

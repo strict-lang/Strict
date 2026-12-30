@@ -2,6 +2,7 @@ has logger
 has root = ""
 has arguments Texts
 has folder = ""
+has way = TestWay.Older
 constant Switch = "STRICT_LATER"
 constant Decided = "STRICT_TESTS_LATER"
 constant On = "1"
@@ -131,10 +132,10 @@ HasAnswered Boolean slow
 	LaterTests(Logger, "obj/output/TestLanes", (test, "Other")).HasAnswered
 	if arguments(1) is Open
 		asked = arguments.Length > 2 then arguments(2) to Number else Time.Now
-		return TestLanes(logger, root, begun = asked).HasRun(Directory.Current)
+		return TestLanes(logger, root, begun = asked, way = way).HasRun(Directory.Current)
 	if arguments(1) is Told
 		LastTests(logger, root).Follow(arguments.Length > 2 then arguments(2) else "")
-	arguments(1) is not Last or LastTests(logger, root).IsGreen
+	arguments(1) is not Last or LastTests(logger, root, way).IsGreen
 Prebuilt Number slow
 	LaterTests(Logger, "", (build, "Missing.strict")).Prebuilt is not 0
 	ignore(CommandLimit.Lifted)
