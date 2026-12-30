@@ -13,6 +13,18 @@ constant newColorValue = Node(NodeKind.Call, "ColorValue", ValueCodegen.One)
 constant NewColor = Node(NodeKind.Call, "Color", ValueCodegen.One)
 constant Pixels = Node(NodeKind.Identifier, "pixels")
 constant repainted = Node(NodeKind.Call, "Greeter", (Pixels, Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "c"), newColorValue))))
+constant failing = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				TypeName.Error, Scope("name", TypeName.Text), Scope("to", TypeName.Text), KnownTypes.NoMembers
+			),
+			KnownTypes.NoMembers
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant kinded = ConversionCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -354,7 +366,8 @@ ConvertReturn(node Node, block CodeBlock) Node
 	constant swapped = Node(NodeKind.Reassignment, "", (Letter.children.First, ValueCodegen.One))
 	Plain.Assign(swapped, Lettered) is not Error
 	constant failed = Node(NodeKind.Reassignment, "", (ErrorCodegen.Own, ErrorCodegen.Failing))
-	Plain.Assign(failed, CodeBlock.Empty.Declare("a", TypeName.Text)) is ErrorCodegen.Failing
+	failing.Convert(ErrorCodegen.Failing, TypeName.Text, CodeBlock.Empty).text is "to"
+	failing.Assign(failed, CodeBlock.Empty.Declare("a", TypeName.Text)) is ErrorCodegen.Failing
 	Plain.Assign(swapped, Lettered.Declare(InstanceCheck.Marker, "Swap(Text)")) is Error
 	if node.Kind is not NodeKind.Return or node.HasValue is false
 		return node
