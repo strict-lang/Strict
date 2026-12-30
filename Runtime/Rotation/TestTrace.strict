@@ -5,6 +5,7 @@ constant sample = "obj/output/TestTrace"
 constant known = InputMark.Start + "\n"
 constant full = "*"
 constant stepped = sample + "/Any.steps"
+constant unread = stepped + ".6.inputs"
 constant source = sample + "/Any.strict"
 constant isWritten = File(source).Write("Go Number\n\t1") is not Error
 constant mark = File(NamedFiles.Rerun(source))
@@ -15,12 +16,11 @@ Take(image Text, part Text) Text slow
 	TestTrace.Take(stepped, "7") is ""
 	File(TestTrace.Place(stepped, "0")).Write(known) is not Error and TestTrace.Take(stepped, "0") is known
 	TestTrace.Take(stepped, "0") is ""
+	Process.OperatingSystem is not "Windows" or File(unread).IsLocked and TestTrace.Take(stepped, "6") is ""
 	file = File(Place(image, part))
-	if file.Exists is false
-		return ""
-	content = file.ReadText
+	content = file.Exists then file.ReadText else ""
 	ignore(file.Delete)
-	content
+	content is Error then None.Inputs else content
 Of(command Text) TestTrace slow
 	File(TestTrace.Place(stepped, "1")).Write(known) is not Error
 	TestTrace.Of("start \"" + stepped + "\" 1 3").Inputs is known and TestTrace.Of("").Inputs is ""
