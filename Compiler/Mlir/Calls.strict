@@ -204,7 +204,9 @@ Native(entry InstructionEntry, type TypeEntry, helper Text, source Number) Texts
 	flat.Length > 0 then flat else NativeCalls(function, position).Emit(entry, type, helper)
 IsPackedByteWrite(entry InstructionEntry, helper Text) Boolean
 	Calls(Shapes, 2).IsPackedByteWrite(Area, anded) is false
-	if helper is not anded or DeviceNatives.LowSize(function, position) is not 256
+	if Process.Variable(ByteSpans.PlainCut) is not "1" or helper is not anded or (
+		DeviceNatives.LowSize(function, position) is not 256
+	)
 		return false
 	instructions = function.method.instructions
 	step = position + 1 < instructions.Length and instructions(
