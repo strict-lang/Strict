@@ -2,13 +2,34 @@ has lines Texts
 constant Rule = "GenericNeedsOneMember: "
 constant Advice = " Generic members, name the type, read the member or write the result without brackets"
 constant Fixed = "EqualityCannotBeReplaced: is always compares all members, write a method with its own name like IsSame"
+constant Untyped = "ResultCannotBeAny: "
+constant Ways = " gives Any and nobody can use it without its type, take a Generic and give it back (Keep(kept Generic) Generic) or name its types (Number or Text)"
+constant untold = HeaderRules(("has item Any", "Pick Any", "\titem", "Tell(other Any) Text", "\tother to Text", "List(count Any) List(Any) slow", "Mix Any or Text", "Any Text"))
 constant pairing = HeaderRules(("has first Generic", "mutable second Generic", "With(other Generic) Duo", "\tDuo(first, other)", "Swapped Duo", "\tDuo(second, first)"))
 constant wrapping = HeaderRules(("has item Generic", "constant Two = (", "\t1,", "\t2", ")", "Get Generic", "\titem"))
 constant comparing = HeaderRules(("has Size Number", "is(other) Boolean", "\tSize is other.Size"))
 Locate(path Text) Texts
 	pairing.Locate("A.strict") is List(Text) + ("A.strict:line 3: " + Rule + "With can not tell which of the 2" + Advice)
 	comparing.Locate("A.strict") is List(Text) + ("A.strict:line 2: " + Fixed)
-	FindOpen(path) + FindOwn(path) + FindUnnamed(path)
+	untold.Locate("A.strict").Length is 3
+	FindOpen(path) + FindOwn(path) + FindUnnamed(path) + FindAny(path)
+FindAny(path Text) Texts
+	untold.FindAny("A.strict").First is "A.strict:line 2: " + Untyped + "Pick" + Ways
+	untold.FindAny("A.strict").Length is 3 and untold.FindAny("./Parsable.strict").Length is 0
+	pairing.FindAny("A.strict").Length is 0
+	if ("/" + path).EndsWith("/Parsable.strict")
+		return List(Text)
+	for lines
+		tokens = value.IndexOf(TypeName.Any) < 0 then List(Text) else Header(value)
+		start = HeaderTokens(tokens).ParametersEnd + 1
+		if start < tokens.Length and TypeName.Any is in tokens.Slice(start, tokens.Length - start)
+			Spell(path, index) + Untyped + tokens(0) + Ways
+Header(line Text) Texts
+	HeaderRules.Header("Go Text") is ("Go", "Text") and HeaderRules.Header("\tGo Text").Length is 0
+	HeaderRules.Header("has item").Length is 0 and HeaderRules.Header("").Length is 0
+	tokens = Tokenizer(line.StartsWith("\t") then "" else line).Tokens
+	isHeader = tokens.Length > 0 and tokens(0) is not in (Keyword.Has, Keyword.Mutable, Keyword.Constant)
+	isHeader then tokens else List(Text)
 FindUnnamed(path Text) Texts
 	HeaderRules(("has a", "has ")).FindUnnamed("A") is List(Text) + "A:line 2: ParsingFailed: has needs a name behind it"
 	pairing.FindUnnamed("A.strict").Length is 0 and HeaderRules(List(Text) + "\thas ").FindUnnamed("A").Length is 0
@@ -21,9 +42,8 @@ FindOpen(path Text) Texts
 	if OpenMembers < 2
 		return List(Text)
 	for lines
-		tokens = Tokenizer(value.StartsWith("\t") then "" else value).Tokens
-		isHeader = tokens.Length > 0 and tokens(0) is not in (Keyword.Has, Keyword.Mutable, Keyword.Constant)
-		if isHeader and TypeName.Generic is in tokens
+		tokens = Header(value)
+		if TypeName.Generic is in tokens
 			Spell(path, index) + Rule + tokens(0) + " can not tell which of the " + OpenMembers + Advice
 FindOwn(path Text) Texts
 	comparing.FindOwn("Any.strict").Length is 0 and comparing.FindOwn("./Text.strict").Length is 0
