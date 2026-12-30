@@ -47,8 +47,9 @@ EmitText(register Number, suffix Text, kind Text) Texts
 Either(kind Text) Text
 	Plain.Either("Character, Text") is "Character or Text" and Plain.Either("Number") is "Number"
 	Plain.Either("Pair(Text, Number)") is "Pair(Text, Number)"
-	parts = kind.Split(", ")
-	parts.Length is not 2 or "(" is in kind then kind else Spell(parts.First) + OrText + Spell(parts.Last)
+	Plain.Either("Number, Dictionary(Number, Number)") is "Number or Dictionary(Number, Number)"
+	parts = TypeParts(kind).Split(", ")
+	parts.Length is 2 then Spell(parts.First) + OrText + Spell(parts.Last) else kind
 Spell(kind Text) Text
 	Plain.Spell(TypeName.Text) is TypeName.Text and Plain.Spell("Shape") is "Shape"
 	isText = Layout(function).Represent(kind) is TypeName.Text

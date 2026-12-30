@@ -30,3 +30,10 @@ Mix Text
 	GivenKinds("").Mix is "((1, 2), 4, (3, 4)) 3"
 	parts = ((1, 2), Byte(4), (3, 4))
 	parts to Text + " " + parts.Length
+Tell(items List(Any)) Text
+	GivenKinds("").Tell((1, Dictionary((1, 2)))) is "((1, 2))"
+	GivenKinds("").Tell((Dictionary((1, 2)), 7)) is "7"
+	items(1) to Text
+Hand Text
+	GivenKinds("").Hand is "((1, 2))"
+	Tell((1, Dictionary((1, 2))))
