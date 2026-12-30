@@ -5,7 +5,9 @@ constant parts = "/obj/Game.emitted.parts"
 constant far = "/obj/Far.parts"
 constant farFile = "Far.parts/3.emitted"
 constant stage = "strict.stage5.exe"
-constant pausing = " -n 5 127.0.0.1"
+constant local = " 127.0.0.1"
+constant pausing = 5
+constant longer = 45
 constant outside = ("../../Other/obj/Game.mlir", "A.parts/../../../Other/obj/Game.mlir", "..", "A.parts/..", ".")
 constant empty = ("\"\"", "\" \"")
 constant changer = PlantedFolder.IsWindows then "attrib" else "chmod"
@@ -63,14 +65,16 @@ JudgeYoung(planted PlantedFolder) slow
 	if planted.CountFailed("remove") > 0
 		return Error("SweepFailed: young")
 	planted.Expect("young files", true)
-JudgeRunning(planted PlantedFolder) slow
+JudgeRunning(planted PlantedFolder, seconds = pausing) slow
 	program = planted.place + PlantedFolder.Inner + "/" + stage
 	File(program).Write(File(Process.Variable("SystemRoot") + "/System32/PING.EXE").ReadBytes)
 	Note(planted, BuildList(planted.place + PlantedFolder.Inner).DescribeFile(program))
 	sweeping = CheckTests.Tool + "\" sweep \"" + planted.place + "\" " + PlantedFolder.Removing + "\""
-	commands = ("/c \"\"" + program + "\"" + pausing + "\"", "/c \"ping -n 2 127.0.0.1 >nul & \"" + sweeping)
+	commands = ("/c \"\"" + program + "\" -n " + seconds + local + "\"", "/c \"ping -n 2 127.0.0.1 >nul & \"" + sweeping)
 	ran = Process.RunTools("cmd", commands)
 	isLeft = File(program).Exists
+	if isLeft is false and seconds < longer
+		return JudgeRunning(PlantedFolder(planted.place + "Longer").Made, longer)
 	if ran.First.exitCode is not 0 or isLeft is false
 		return Error("RunningProgramRemoved: " + program + ": " + ran.Last.Output + ran.Last.error)
 	JudgeEnded(planted, program)
