@@ -46,7 +46,7 @@ Receive(address Text, size Number) Text slow
 		return Error("DownloadFailed: curl exit code " + exitCode + " for " + address)
 	received = File(part).Length
 	if received is not size
-		File(part).Delete
+		ignore(File(part).Delete)
 		return Error("DownloadIncomplete: " + received + " of " + size + " bytes from " + address)
 	File(part).Rename(path)
 	path

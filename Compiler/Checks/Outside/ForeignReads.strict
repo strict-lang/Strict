@@ -3,7 +3,7 @@ constant Ready = "obj/ForeignReads/Ready.txt"
 constant Written = Ready + ".new"
 constant LongestWait = 20
 constant Pause = 0.02
-HasRefused(text Text) Boolean slow
+HasRefused(text Text) Boolean native
 	Intermediates.IsWindows is false or ForeignReads.HasRefused("held")
 	File(Held).Write(text)
 	File(Ready).Delete
@@ -11,8 +11,9 @@ HasRefused(text Text) Boolean slow
 	Await(holder > 0 then Process.Elapsed + LongestWait else 0)
 	unreadable = Error("FileNotReadable: " + Held)
 	refused = File(Held).ReadText is unreadable and File(Held).ReadBytes is unreadable
+	isKept = File(Held).Delete is Error("FileNotDeleted: " + Held) and File(Held).Exists
 	File(Ready).Delete
-	refused
+	refused and isKept
 Locking Text
 	ForeignReads.Locking.IndexOf("Lock(0") > 0
 	opened = "$f=[IO.File]::Open('" + Held + "','Open','ReadWrite','ReadWrite');$f.Lock(0,100);"

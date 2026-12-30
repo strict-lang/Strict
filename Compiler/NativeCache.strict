@@ -205,4 +205,4 @@ Write(text Text)
 	File(temporary).Write(text)
 	if Text.Combine(File(temporary).ReadLines, "\n") is text
 		StoredFile(CacheFile).NoteWritten(File(temporary).Rename(CacheFile) is not Error)
-	File(temporary).Delete
+	ignore(File(temporary).Delete)

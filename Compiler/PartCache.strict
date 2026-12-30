@@ -217,8 +217,8 @@ Trim(limit Number, maxBytes = 2e9) slow
 	if files.Length <= limit and bytes <= maxBytes
 		return
 	for files.SortedBy(CollectTimes(files)).Slice(0, (files.Length / 2).Floor)
-		File(value).Delete
-		File(Path(value).RemoveExtension.text + keyExtension).Delete
+		ignore(File(value).Delete)
+		ignore(File(Path(value).RemoveExtension.text + keyExtension).Delete)
 CollectTimes(files Texts) Numbers slow
 	PartCache.CollectTimes(List(Text) + "Any.strict").First > 0 and PartCache.CollectTimes(List(Text)).Length is 0
 	for files

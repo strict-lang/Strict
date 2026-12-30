@@ -116,7 +116,7 @@ TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = Emi
 	healthy.Compile(path, root, true, isCounting, sources, emission)
 	code = 1 + healthy.RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
 	logger.Log("Only the methods without an error were tested in " + path)
-	File(Output(path, false) + mlirExtension).Delete
+	ignore(File(Output(path, false) + mlirExtension).Delete)
 	code
 Device(program Text, base Text, root Text) Text
 	NativeBuild.Device("module {\n}", "A", ".") is "module {\n" + PtxCache.Empty
@@ -248,8 +248,8 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	if ToolRunner.IsCrash(result.exitCode) is false
 		logger.Log(TestCounts(result.Output, result.exitCode, module.types).Judge(result.error, CommandLimit.Tool, path))
 	if isCounting
-		File(executable).Delete
-		File(base + mlirExtension).Delete
+		ignore(File(executable).Delete)
+		ignore(File(base + mlirExtension).Delete)
 	ToldSlow.Add(result.exitCode, result.Output)
 Link(base Text, tools Toolchain, reused = "") Text slow
 	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")

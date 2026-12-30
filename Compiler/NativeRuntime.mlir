@@ -753,13 +753,30 @@
     func.call @strict_objectindex_release() : () -> ()
     return %answer : f64
   }
-  // removes before unlocking: a held file is removed when the handle closes on Windows, and no other process
-  // can lock the path between the close and the remove
+  llvm.mlir.global internal constant @strict_file_not_deleted("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00FileNotDeleted: \00") : !llvm.array<33 x i8>
+  // removes before unlocking: a file this process holds is removed when the handle closes on Windows, and no other
+  // process can lock the path between the close and the remove. The Error of a file that is still there is for files
+  // this process does not hold, the next owner of a lock can have made it again
   func.func private @strict_file_delete(%path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
+    %free = arith.constant 0 : i64
+    %taken = arith.constant 1 : i64
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %slot = func.call @strict_file_lock_slot(%path, %taken) : (f64, i64) -> i64
+    %isHeld = arith.cmpi sge, %slot, %free : i64
+    cf.cond_br %isHeld, ^held, ^remove
+  ^held:
     %removed = llvm.call @remove(%name) : (!llvm.ptr) -> i32
     func.call @strict_file_unlocked(%path) : (f64) -> ()
+    return %zero : f64
+  ^remove:
+    %isRemoved = func.call @strict_file_removed(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isRemoved, ^done, ^failed
+  ^failed:
+    %lengths = llvm.mlir.addressof @strict_file_not_deleted : !llvm.ptr
+    %error = func.call @strict_file_error(%lengths, %path) : (!llvm.ptr, f64) -> f64
+    return %error : f64
+  ^done:
     return %zero : f64
   }
   // path hash and handle of up to 64 files this process holds with File.Locked

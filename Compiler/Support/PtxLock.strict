@@ -28,5 +28,5 @@ Path Text
 	Path(base).PathOnly.text + extension
 IsFreed Boolean slow
 	Sample.IsTaken and Sample.IsFreed
-	File(Path).Delete
+	ignore(File(Path).Delete)
 	File(Path).Exists is false

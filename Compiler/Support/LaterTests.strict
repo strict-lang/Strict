@@ -88,7 +88,7 @@ HaltAll(own Text) slow
 		last = lock.Substring(lock.LastIndexOf(".") + 1)
 		isOwn = own is "" then last.StartsWith("tester") else last is own
 		if isOwn and File(lock).Exists is false and Time.Now - File(value).Modified > keptSeconds
-			File(value).Delete
+			ignore(File(value).Delete)
 		else if isOwn
 			TestLanes(logger, root).Halt(lock)
 Tell slow

@@ -10,7 +10,7 @@ Sweep(current Text) slow
 	for copies
 		isOld = value is not current and IsLeftover(value.Substring(base.Length + 1))
 		if isOld and IsUnneeded(dates(index), dates, Time.Now)
-			File(value).Delete
+			ignore(File(value).Delete)
 Dates(copies Texts) Numbers slow
 	swept.Dates("obj/output/Missing.v1.dll") is (0)
 	for copies

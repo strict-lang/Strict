@@ -125,7 +125,7 @@ Clear(count Number) slow
 	if files.Length <= 1
 		return
 	for Range(0, count)
-		File(Locate(value)).Delete
+		ignore(File(Locate(value)).Delete)
 Groups(folders Texts) List(TestChunks) slow
 	Spread.Groups(List(Text) + ".").First.files.Length is 4
 	for folders

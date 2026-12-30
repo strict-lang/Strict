@@ -79,7 +79,7 @@ Probe(folder Text) Text native
 	judged = Judge(ran.HasSucceeded, ran.Output + ran.error)
 	for (base + ".c", base + ".exe")
 		if File(value).Exists
-			File(value).Delete
+			ignore(File(value).Delete)
 	if judged is not ""
 		File(folder + Name).Write(judged)
 	judged

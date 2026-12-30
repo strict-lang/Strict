@@ -126,7 +126,7 @@ AmdTarget(base Text, target Text) Text
 		return "llc failed: " + compiled.error
 	linking = "-shared " + tools.Quote(object) + oText + tools.Quote(base + "." + target)
 	linked = ToolRunner(tools.Locate("ld.lld")).Execute(linking)
-	File(object).Delete
+	ignore(File(object).Delete)
 	linked.HasFailed then "ld.lld failed: " + linked.error else ""
 Bundle(base Text, targets Texts) Text
 	Missing.Bundle("obj/output/missing", "gfx803").StartsWith("clang-offload-bundler failed")
@@ -137,8 +137,8 @@ Bundle(base Text, targets Texts) Text
 	output = " -output=" + tools.Quote(base + hsacoExtension)
 	bundled = ToolRunner(tools.Locate("clang-offload-bundler")).Execute(triples + inputs + output)
 	for targets
-		File(base + "." + value).Delete
-	File(base + hostExtension).Delete
+		ignore(File(base + "." + value).Delete)
+	ignore(File(base + hostExtension).Delete)
 	bundled.HasFailed then "clang-offload-bundler failed: " + bundled.error else ""
 BundleTargets(targets Texts, prefix Text, suffix Text) Texts
 	Local.BundleTargets(("gfx803", "gfx1100"), "-", "").Last is "-gfx1100"

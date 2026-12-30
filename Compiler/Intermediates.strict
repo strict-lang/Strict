@@ -65,7 +65,7 @@ Delet(path Text)
 	Intermediates.Delet("obj/output/missing") is not Error
 	started = Process.Elapsed
 	for as long as File(path).Exists and Process.Elapsed - started < 5
-		File(path).Delete
+		ignore(File(path).Delete)
 		if File(path).Exists
 			Process.Wait(0.1)
 	if File(path).Exists
@@ -92,7 +92,7 @@ Replace(executable Text, target Text, isFull = false) Text
 	ignore(File(target).Rename(executable))
 	constant pdb = ".pdb"
 	if File(target).Exists is false and File(Path(target).RemoveExtension.text + pdb).Exists
-		File(Path(executable).RemoveExtension.text + pdb).Delete
+		ignore(File(Path(executable).RemoveExtension.text + pdb).Delete)
 		ignore(File(Path(target).RemoveExtension.text + pdb).Rename(Path(executable).RemoveExtension.text + pdb))
 	CodegenStamp.Output.FinishSwap(executable, target, old)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
@@ -165,7 +165,7 @@ Free(executable Text) Text
 	file = Path(executable).FileName.text
 	pattern = file.Substring(0, file.Length - extension.Length) + oldSuffix + "*" + extension
 	for Directory.Files(Path(executable).PathOnly.text, pattern)
-		File(value).Delete
+		ignore(File(value).Delete)
 	mutable number = 1
 	for as long as File(Old(executable, number)).Exists
 		number = number + 1

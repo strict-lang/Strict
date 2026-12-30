@@ -21,4 +21,4 @@ Tidy native
 	if files.Length > most
 		for files
 			if File(value).Modified < oldest
-				File(value).Delete
+				ignore(File(value).Delete)

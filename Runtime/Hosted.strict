@@ -126,6 +126,7 @@ Moved VmValue
 	File("obj/output/Cleared.strict").InMemory("") is not Error
 	File("obj/output/Cleared.strict").Exists is false
 	File("obj/output/Absent.txt").Rename("obj/output/Moved.txt") is Error("FileNotRenamed: obj/output/Absent.txt")
+	File("obj/output/Absent.txt").Delete is not Error and File("Runtime").Delete is Error("FileNotDeleted: Runtime")
 	if call.TypeName is strictDirectory
 		return ChangeFolder
 	if call.MethodName is delete

@@ -159,7 +159,7 @@ Place(building Text, library Text) Text
 	unique = Path(building).RemoveExtension.text
 	for (".lib", ".exp")
 		if File(unique + value).Exists
-			File(unique + value).Delete
+			ignore(File(unique + value).Delete)
 	File(building).Exists then building else library
 IsCurrent(target Text, inputs Texts) Boolean
 	Adding.IsCurrent("Examples/NativeAdd/native/Missing.dll", List(Text)) is false

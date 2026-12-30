@@ -722,6 +722,20 @@
     %state = arith.select %isFine, %done, %short : i32
     return %state : i32
   }
+  // true when no file is left at name, a missing one too
+  func.func private @strict_file_removed(%name: !llvm.ptr) -> i1 {
+    %true = arith.constant true
+    %success = arith.constant 0 : i32
+    %removed = llvm.call @remove(%name) : (!llvm.ptr) -> i32
+    %isRemoved = arith.cmpi eq, %removed, %success : i32
+    cf.cond_br %isRemoved, ^done(%true : i1), ^look
+  ^look:
+    %found = llvm.call @access(%name, %success) : (!llvm.ptr, i32) -> i32
+    %isMissing = arith.cmpi ne, %found, %success : i32
+    cf.br ^done(%isMissing : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   func.func private @strict_file_rename(%path: f64, %newPath: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %name = func.call @strict_name_whole(%path) : (f64) -> !llvm.ptr

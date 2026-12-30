@@ -202,7 +202,7 @@ CleanSeed(stage = unset, current = unset)
 	running = current is unset then Process.Current.executable else current
 	if active is "" and Path(base).FileName.text is strictName and ServerFamily.Owner(running) is seedOwner
 		for Directory.Files(Path(base).PathOnly.text, "Strict.stageseed*")
-			File(value).Delete
+			ignore(File(value).Delete)
 		if Directory.Exists(base + stageseed + ltoExtension)
 			Directory.Delete(base + stageseed + ltoExtension)
 IsSame(rest Texts, path Text, stored Text, current Text) Boolean

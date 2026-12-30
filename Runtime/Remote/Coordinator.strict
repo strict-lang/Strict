@@ -58,7 +58,7 @@ Serve
 		if socket > 0
 			idle = HasReplied(socket) then Process.Elapsed else idle
 			Socket.Close(socket)
-	File(Place).Delete
+	ignore(File(Place).Delete)
 	Socket.Close(server)
 Take(server Number) Number
 	Sample.Take(0) is 0
@@ -174,11 +174,11 @@ Connected Number
 		return noSocket
 	port = File(Place).ReadLines.First to Number
 	if port is Error or port is 0
-		File(Place).Delete
+		ignore(File(Place).Delete)
 		return noSocket
 	socket = Socket.Try("127.0.0.1", port, 0.1)
 	if socket is Error
-		File(Place).Delete
+		ignore(File(Place).Delete)
 		return noSocket
 	socket
 Link(seconds Number) Number

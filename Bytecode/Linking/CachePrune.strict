@@ -99,7 +99,7 @@ Unlist(issue Text) Text slow
 	at = issue.IndexOf(lineMark)
 	path = at > 0 and issue.IndexOf("NotFound: ") > at then issue.Substring(0, at) else ""
 	for path is "" then List(Text) else (path, Path(path).PathOnly.text + "/.strict")
-		File(SourceDisk(TypeSource.Root).CachePath(value)).Delete
+		ignore(File(SourceDisk(TypeSource.Root).CachePath(value)).Delete)
 	issue
 Rerun(arguments Texts, code Number, isScript = false) Number slow
 	CachePrune.Doubt("UnresolvedLink: A.B") is not Error and CachePrune(Swept).Rerun(versionOnly, 7, true) is 7
