@@ -182,16 +182,18 @@ CheckReleaseAndFiles(folder Text, helper Text) slow
 	CheckNativeTestCache(folder, helper)
 CheckNativeTestCache(folder Text, helper Text) slow
 	src = folder + "/CachedTests.strict"
-	mrk = folder + "/Ran.exe"
-	lines = (runNumber, "\tTouched is true", number0, "Touched Boolean", "\tFile(\"" + mrk + "\").Write(\"t\")", "\ttrue")
-	File(src).Write(lines)
-	if Process.RunTool(Tool, test + src + nativeUnit, ToolSeconds).exitCode is not 0 or not File(mrk).Exists
-		return Error("InitialNativeTestFailed")
-	File(mrk).Delete
+	program = folder + "/obj/CachedTests.test.exe"
+	File(src).Write((runNumber, "\tTouched is true", number0, "Touched Boolean", "\ttrue"))
+	ran = Process.RunTool(Tool, test + src + nativeUnit, ToolSeconds)
+	if ran.exitCode is not 0 or "All tests passed in " is not in ran.Output
+		return Error("InitialNativeTestFailed: " + ran.Output)
+	built = File(program).Modified
 	File(folder + objCachedTestsTest).Delete
-	t2 = Process.RunTool(Tool, test + src + nativeUnit, shortSeconds)
-	if t2.exitCode is not 0 or File(mrk).Exists or File(folder + objCachedTestsTest).Exists
-		return Error("NativeTestCacheMiss")
+	kept = Process.RunTool(Tool, test + src + nativeUnit, shortSeconds)
+	isKept = "Tests up to date: " is in kept.Output and " passed again: " is not in kept.Output
+	isSame = File(program).Modified is built and not File(folder + objCachedTestsTest).Exists
+	if kept.exitCode is not 0 or isKept is false or isSame is false
+		return Error("NativeTestCacheMiss: " + kept.Output)
 	CheckGpuCacheEntry(folder, helper)
 CheckGpuCacheEntry(folder Text, helper Text) slow
 	File(folder + "/OldGpu.ptx").Write("// cached")
@@ -250,6 +252,7 @@ CheckNativeFolder(folder Text, helper Text) slow
 		return Error("MovingCheckFailed: " + mv.Output)
 	CheckEnvAndConcurrency(folder, helper)
 CheckEnvAndConcurrency(folder Text, helper Text) slow
+	ignore(Directory.Delete("Math/Examples"))
 	src = folder + "/ConcurrentCheck.strict"
 	File(src).Write((runNumber, number1Is1, "\t3"))
 	aC = "conc \"" + Tool + quoteQuote + src + quoteQuote + folder + "/obj/ConcurrentCheck.strict.lock" + quoteQuote
