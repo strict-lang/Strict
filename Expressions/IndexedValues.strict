@@ -189,10 +189,12 @@ Mix(node Node, indexed Text, scope Scope, current Scope) Text
 	Typed.Issue(Parse(26), Named, NumberMethods).EndsWith(": pairs(0)(0) reads a List(Text, Number), use .Key and .Value")
 	Typed.Mix(Parse(18), "", Scope("pair", "List(Numbers, Texts)"), NumberMethods) is ""
 	Typed.Mix(Read("pair(other)"), "List(Numbers, Texts)", Named, NumberMethods).EndsWith("write the place as a number")
-	Typed.Mix(Read("pair(1)"), "List(Numbers, Texts)", Named, NumberMethods) is ""
+	Typed.Mix(Read("pair(1)"), "List(Numbers, Texts)", Named, NumberMethods) is "" and Typed.Mix(
+		Read("First(pair)"), "", Named, NumberMethods
+	) is ""
 	Typed.Mix(Parse(22), "", Named, NumberMethods).EndsWith("to Text reads a List(Number or Text)" + naming)
 	Typed.Mix(Node(NodeKind.Identifier, "to"), "Numbers", Named, NumberMethods) is ""
-	isEnd = node.text is in Indexing.Ends and node.children.Length > 0
+	isEnd = node.Kind is not NodeKind.Call and node.text is in Indexing.Ends and node.children.Length > 0
 	listed = node.text is "to" and node.children.Length > 0 then node.children(0) else Node(NodeKind.Missing, "")
 	isWide = listed.Kind is NodeKind.List and listed.children.Length > 2
 	isRead = isEnd or isWide or indexed is "" and Indexing(inference.types).IsStored(node)
