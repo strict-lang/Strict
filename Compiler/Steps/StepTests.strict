@@ -68,8 +68,9 @@ Watch(image StepImage, given Texts) Number native
 	StepCode.Look("strict_time_now") is "?" and StepCode.Look("strict_file_readtext") is "f"
 	entered = CandidateJudge.Enter(given)
 	isNoting = entered.Length is given.Length and StepCode.Note > 0
+	folder = Directory.Current
 	code = image.Start(entered)
-	if isNoting and code is 0
+	if isNoting and code is 0 and Directory.Current is folder
 		ignore(File(TestTrace.Place(base, given.Length > 1 then given(1) else "0")).Write(StepCode.Noted))
 	code
 Blind Texts native

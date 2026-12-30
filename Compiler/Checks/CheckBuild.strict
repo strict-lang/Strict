@@ -248,11 +248,11 @@ CheckNativeFolder(folder Text, helper Text) slow
 		return Error("LayerRelativePathFailed: " + r2.Output)
 	File(folder + movingCheckStrict).Write(("Moved Number", "\tDirectory.Change(\"Math\") is not Error", number1))
 	mv = Process.RunTool(Tool, build + folder + movingCheckStrict, ToolSeconds)
-	if Process.RunTool(Tool, stop, shortSeconds).exitCode < 0 or mv.exitCode is not 0
-		return Error("MovingCheckFailed: " + mv.Output)
+	isLeft = Directory.Exists("Math/Examples")
+	if Process.RunTool(Tool, stop, shortSeconds).exitCode < 0 or mv.exitCode is not 0 or isLeft
+		return Error("MovingCheckFailed: left files in its new folder " + isLeft + ", " + mv.Output)
 	CheckEnvAndConcurrency(folder, helper)
 CheckEnvAndConcurrency(folder Text, helper Text) slow
-	ignore(Directory.Delete("Math/Examples"))
 	src = folder + "/ConcurrentCheck.strict"
 	File(src).Write((runNumber, number1Is1, "\t3"))
 	aC = "conc \"" + Tool + quoteQuote + src + quoteQuote + folder + "/obj/ConcurrentCheck.strict.lock" + quoteQuote
