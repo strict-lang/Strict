@@ -72,13 +72,15 @@ Own(used Texts, root Text) Texts
 	for used
 		if value.EndsWith(".strict") and project.IsOwn(value)
 			value
-IsRefused(root Text) Boolean slow
+IsRefused(root Text, isCached = false) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
 	if IsStopped(root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(FindUsed(root)))
 		return true
 	checked = TreeFiles
-	folderDue = IsFolderValid(root, checked) is false
-	used = GroupCheck(root).Stale(UsedOwn(root) - checked)
+	folderDue = IsFolderValid(root, checked, isCached) is false
+	used = isCached and folderDue is false then Execute.Stale(UsedOwn(root) - checked) else GroupCheck(root).Stale(
+		UsedOwn(root) - checked
+	)
 	if folderDue and used.Length > 0
 		SetDue(true)
 	if folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
@@ -125,12 +127,14 @@ SetDue(mark Boolean) slow
 			File(path).Write("1")
 	else if File(path).Exists
 		ignore(File(path).Delete)
-IsFolderValid(root Text, files Texts) Boolean slow
+IsFolderValid(root Text, files Texts, isCached = false) Boolean slow
 	ReleaseFolder(Logger, "Missing/App.strict").IsFolderValid(".", List(Text))
 	if Directory.Exists(Checked) is false
 		return true
 	if File(Checked + objFolder + dueMark).Exists
 		return false
+	if isCached
+		return Execute.Stale(files).Length is 0
 	isSingle = files.Length <= 1 and ResolveCheck.Tree(Checked).Length <= 1
 	isClean = GroupCheck(root).Stale(files).Length is 0 and FolderRules(Checked).ReadmeIssues.Length is 0
 	isClean and (isSingle or File(RuleQuarter.Stamp(Checked)).Exists)
