@@ -212,4 +212,9 @@ TextsOf(content VmValue) Texts
 Location Text
 	Hosted(Existing).Location is "."
 	Hosted(dating).Location is "Any.strict"
-	TypeEntry.ShortName(call.TypeName) is file then call.Instance.Member(0).text else call.Arguments.First.text
+	constant located = InstructionEntry.Invoke(0, ("Strict/Directory", "Current", "Strict/Text"), List(Number), -1)
+	constant placing = Invocation(located, List(VmValue), VmValue.None)
+	Hosted(placing).Location is "" and Hosted(placing).Result.text is Directory.Current
+	if TypeEntry.ShortName(call.TypeName) is file
+		return call.Instance.Member(0).text
+	call.Arguments.Length is 0 then "" else call.Arguments.First.text
