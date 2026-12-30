@@ -69,6 +69,7 @@ CallKinds Texts
 Initial Text
 	WholeTypes(Reused.function).Reaching(2, 3, Reused.Part(0), Reused.Part(2)) is "i"
 	Halving.Initial.StartsWith("-----|")
+	WholeTypes(WholeFunction.Nested.function).Initial is "-|-i-|"
 	mutable registers = ""
 	for LoadReuse(function.method.instructions).RegisterCount
 		registers = registers + "-"
@@ -76,8 +77,8 @@ Initial Text
 	mutable variables = ""
 	for function.VariableNames
 		parameter = function.method.ParameterNames.Index(value)
-		other = value is in function.Parameters then "i" else WholeInstance(function).OwnKind(value)
-		variables = variables + (parameter >= 0 then kinds(parameter) else other)
+		own = value is in function.Parameters then "i" else WholeInstance(function).OwnKind(value)
+		variables = variables + (parameter >= 0 then kinds(parameter) else (own is "" then "-" else own))
 	registers + "|" + variables + "|"
 Step(combined Text) Text
 	WholeTypes(Reused.function).Reaching(2, 5, Reused.Part(0), Reused.Part(2)) is "f"

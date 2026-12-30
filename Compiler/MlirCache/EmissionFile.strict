@@ -1,8 +1,9 @@
 has path Text
 constant emissionCheck = "STRICT_EMISSION_CHECK"
 constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
-constant Pair = EmissionCache.Separator + EmissionFile.Mark("a", "x") + "\nx" + EmissionCache.Separator + EmissionFile.Mark("b", "y") + "\ny" + EmissionCache.Separator
-constant added = EmissionCache.Separator + EmissionFile.Mark("c", "z") + "\nz" + EmissionCache.Separator
+constant Separator = "\n// strict emission "
+constant Pair = Separator + EmissionFile.Mark("a", "x") + "\nx" + Separator + EmissionFile.Mark("b", "y") + "\ny" + Separator
+constant added = Separator + EmissionFile.Mark("c", "z") + "\nz" + Separator
 constant trailingLf = "a\nb\n"
 constant crlfSample = "a\r\nb"
 constant partsSuffix = EmissionSlot.PartsSuffix
@@ -44,9 +45,9 @@ Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text
 	mutable updated = stored
 	for keys
 		if value is not in updated
-			records.Add(EmissionCache.Separator + Mark(value, emitted(index)) + "\n" + emitted(index))
+			records.Add(Separator + Mark(value, emitted(index)) + "\n" + emitted(index))
 			updated(value) = emitted(index)
-	sealed = Text.Combine(records, "") + EmissionCache.Separator
+	sealed = Text.Combine(records, "") + Separator
 	isFailed = records.Length > 0 and File(path).Append(sealed) is Error
 	if isFailed and (StoredFile(path).HasFolded is false or File(path).Append(sealed) is Error)
 		return Failed
@@ -63,7 +64,7 @@ Failed Error slow
 Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 	Written.Whole(("a", "a"), ("x", "y"))("a") is "x"
 	Written.Whole(List(Text), List(Text)).Length is 0
-	header = EmissionCache.Separator.Substring(1)
+	header = Separator.Substring(1)
 	mutable lines = List(Mutable(Text)) + ""
 	mutable current = Dictionary(Text, Text)
 	for keys
@@ -119,10 +120,10 @@ ParsePart(part Text, wanted = Dictionary(Text, Boolean)) Dictionary(Text, Text) 
 IsBrokenPartRejected Boolean slow
 	part = brokenDir + partsSuffix + "/" + Bucket(sampleKey) + emittedExt
 	ignore(Directory.Create(brokenDir + partsSuffix))
-	half = EmissionCache.Separator + Mark(sampleKey, goodBody) + "\n" + goodBody + EmissionCache.Separator + "half_written"
+	half = Separator + Mark(sampleKey, goodBody) + "\n" + goodBody + Separator + "half_written"
 	ignore(File(part).Write(half))
 	loaded = EmissionFile(brokenDir).LoadParts(List(Text) + sampleKey)
-	corrupt = EmissionCache.Separator + Mark(sampleKey, goodBody) + "\nbad" + EmissionCache.Separator
+	corrupt = Separator + Mark(sampleKey, goodBody) + "\nbad" + Separator
 	ignore(File(part).Write(corrupt))
 	loaded(sampleKey) is goodBody and EmissionFile(brokenDir).LoadParts(List(Text) + sampleKey).Length is 0
 SaveParts(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow

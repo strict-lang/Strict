@@ -1,7 +1,6 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues", "Compiler/Shipped", "Compiler/Translation", "Compiler/Web")
 constant Dot = CodegenStamp(".")
-constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
+constant Folders = ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
 constant CoreParents = ("Compiler", "Bytecode", "Expressions", "Runtime", "Validators")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
 constant Range = 1000000007
@@ -22,6 +21,7 @@ constant stampFiles = (
 constant pendingExtension = ".pending"
 constant stampsExtension = ".stamps"
 constant strictFiles = "*.strict"
+constant compilerPlace = "/Compiler"
 constant compiler = "/Compiler/"
 constant compilerMlir = "/Compiler/Mlir"
 constant nonVmChecks = "/Compiler/Checks/"
@@ -86,7 +86,7 @@ Runtimes Texts slow
 	"./Compiler/WebShell.test.cjs" is not in CodegenStamp(".").Runtimes
 	mutable files = List(Text)
 	for ("NativeRuntime*.mlir", "strict.h", "*.js", "*.html", "*.metal")
-		files = files + Directory.Files(root + "/Compiler", value)
+		files = files + Directory.Files(root + compilerPlace, value)
 	files
 FrontendSources(isVmOnly = false) Texts slow
 	"./Compiler/NativeChunks.strict" is in Dot.FrontendSources
@@ -109,7 +109,7 @@ FrontendSources(isVmOnly = false) Texts slow
 			value
 Hashed Text slow
 	Output.Hashed is Output.Hashed
-	Directory.Create(Waiting.root + "/Compiler") is not Error
+	Directory.Create(Waiting.root + compilerPlace) is not Error
 	File(Waiting.root + "/Compiler/NativeRuntimeA.mlir").Write("a") is not Error and Waiting.Runtimes.Length is 1
 	Waiting.Hashed is Waiting.Sum(Waiting.Runtimes, 0) and Waiting.Hashed is not "0"
 	Output.Hashed is not Waiting.Hashed
@@ -121,7 +121,13 @@ Sources Texts slow
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
 	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
 	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
+	"./Compiler/MlirWhole/WholeCall.strict" is in Dot.Sources
+	"./Compiler/MlirMatrix/MatrixExpr.strict" is in Dot.Sources
+	"./Compiler/MlirKernels/KernelChoice.strict" is in Dot.Sources
+	"./Compiler/Steps/StepCall.strict" is not in Dot.Sources
 	mutable files = Directory.Files(root, strictFiles)
+	for TypeFolders.None.Folders(root + compilerPlace)
+		files = files + Directory.Files(value, strictFiles)
 	for Folders
 		files = Directory.Exists(root + "/" + value) then files + Directory.Files(root + "/" + value, strictFiles) else files
 	for files

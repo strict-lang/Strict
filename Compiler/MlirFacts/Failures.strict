@@ -2,34 +2,6 @@ has function EmitFunction
 has position Number
 constant Given = "error "
 constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/Text"), List(Number), 1)
-constant Chained = TypeEntry("Strict/Chain", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)), List(MethodEntry))
-constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Return(0))
-constant Unsettable = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
-constant Following = InstructionEntry(InstructionType.FieldLoad, "next", (1, 0, -1))
-constant Chains = EmitFunction(Unsettable, method = MethodEntry(Unsettable.method, instructions = (Chaining.First, Following, InstructionEntry.Return(1))))
-constant Fixed = EmitFunction(Unsettable, types = List(TypeEntry) + TypeEntry("Strict/Chain", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry)))
-constant valueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
-constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
-constant Listed = EmitFunction(
-	List(TypeEntry) + Chained,
-	Chained,
-	MethodEntry(
-		"Listed",
-		List(MemberEntry),
-		"Strict/Chain",
-		(Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
-	)
-)
-constant Reading = EmitFunction(
-	List(TypeEntry) + Chained,
-	Chained,
-	MethodEntry(
-		"Reading",
-		List(MemberEntry),
-		"Strict/Chain",
-		(Passing.First, InstructionEntry(InstructionType.FieldLoad, "next", (0, 0, -1)), Passing(1), Passing.Last)
-	)
-)
 constant Refused = EmitFunction(
 	List(TypeEntry) + EmitFunction.Shape,
 	EmitFunction.Shape,
@@ -63,7 +35,6 @@ constant Dividing = EmitFunction(
 	)
 )
 constant Writers = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.Invoke)
-constant Passed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
 constant Showing = EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", KindFacts.LetterText + Shown))
 IsSafeRead Boolean
 	Failures(Checks.FlatRead.function, Checks.FlatRead.position).IsSafeRead
@@ -114,7 +85,7 @@ IsCalleeInfallible(callee EmitFunction, depth Number) Boolean
 IsFailing(callee EmitFunction, at Number, depth Number) Boolean
 	Failures(Checks.Doubling.function, Checks.Doubling.position).IsFailing(Checks.Guarding.function, 2, 0)
 	Failures(Showing, 3).IsFailing(Showing, 2, 0) is false
-	Failures(Showing, 3).IsFailing(Unsettable, 0, 0)
+	Failures(Showing, 3).IsFailing(HeldMember.Unsettable, 0, 0)
 	entry = callee.method.instructions(at)
 	if entry.kind is InstructionType.CheckError
 		isChecked = StepEntry(callee, at).IsCallCheck or Failures(callee, at).IsSafeRead
@@ -122,7 +93,7 @@ IsFailing(callee EmitFunction, at Number, depth Number) Boolean
 	if entry.kind is InstructionType.IndexCall
 		return Failures(callee, at + 1).IsSafeRead is false
 	if entry.kind is not InstructionType.Invoke or IsNativeText(callee, at)
-		return Failures(callee, at).IsUnsettable(entry) or Failures(callee, at).IsOpenRemainder(entry)
+		return HeldMember(callee, at).IsUnset(entry) or Failures(callee, at).IsOpenRemainder(entry)
 	nested =CalleeGraph(callee.types).Call(callee, at)
 	if nested.Length is 0
 		return IsNativeFailing(callee, at)
@@ -138,54 +109,6 @@ IsOpenRemainder(entry InstructionEntry) Boolean
 	loaded = function.method.instructions(writer.Maximum(0))
 	isConstant = writer >= 0 and loaded.kind is InstructionType.LoadConstantToRegister
 	isRemainder and (isConstant then PayloadDecoder(loaded).Value(1).number else 0) is 0
-IsUnsettable(entry InstructionEntry) Boolean
-	Failures(Unsettable, 0).IsUnsettable(Chaining.First)
-	Failures(Unsettable, 0).IsUnsettable(Chaining.Last) is false
-	Failures(Showing, 3).IsUnsettable(valueLoad) is false
-	Failures(Passed, 0).IsUnsettable(Passing.First) is false
-	Failures(Fixed, 0).IsUnsettable(Chaining.First) is false
-	Failures(Chains, 1).IsUnsettable(Following)
-	Unset(entry) is not ""
-Unset(entry InstructionEntry) Text
-	Failures(Unsettable, 0).Unset(Chaining.First) is "@dChain_next"
-	Failures(Unsettable, 0).Unset(Chaining.Last) is ""
-	Failures(Chains, 1).Unset(Following) is "@dChain_next"
-	isField = entry.kind is InstructionType.FieldLoad and Layout(function).IsAliased(entry, position) is false
-	if isField is false and entry.kind is not InstructionType.LoadVariableToRegister
-		return ""
-	owner = isField then function.TypeOf(KindFacts(function).KindOf(position, entry.payload(1))) else function.type
-	for owner.members
-		if value.Name is entry.texts(0)
-			isLeft = IsLeft(owner, value) and Embedded(function).IsInline(owner, value) is false
-			return isLeft and IsCreating(entry.payload(0)) is false then FieldDefault(function).Name(owner, value) else ""
-	""
-IsLeft(owner TypeEntry, member MemberEntry) Boolean
-	Failures(Unsettable, 0).IsLeft(Chained, Chained.members.Last)
-	Failures(Unsettable, 0).IsLeft(Chained, Chained.members.First) is false
-	Failures(Fixed, 0).IsLeft(Chained, Chained.members.Last) is false
-	Failures(Embedded.Boxer, 0).IsLeft(Embedded.Boxed, Embedded.Boxed.members.First)
-	if member.initial.Length > 0 or Layout(function).IsStruct(member.typeName) is false
-		return false
-	Embedded(function).IsInline(owner, member) or IsFillable(function.TypeOf(member.typeName))
-IsFillable(type TypeEntry) Boolean
-	Failures(Unsettable, 0).IsFillable(Chained) and Failures(Unsettable, 0).IsFillable(Traits.Checker) is false
-	constant Recorder = TypeEntry(Chained, members = List(MemberEntry) + Traits.Held.First)
-	Failures(EmitFunction(Unsettable, types = (Traits.Checker, Recorder)), 0).IsFillable(Recorder) is false
-	Failures(EmitFunction(Unsettable, types = (Traits.Checker, Traits.Mock)), 0).IsFillable(Recorder)
-	traits = Traits(function.types)
-	for type.Unconstant
-		held = function.TypeOf(value.typeName)
-		isListed = value.typeName.StartsWith("Strict/List(") or value.typeName.StartsWith("Strict/Dictionary(")
-		isPlain = isListed or TypeEntry.ShortName(held.Name) is in (TypeName.Any, TypeName.Boolean, TypeName.Text)
-		if isPlain or held.members.Length > 0 or traits.Candidates(held).Length > 0
-			return true
-	false
-IsCreating(register Number) Boolean
-	Failures(Passed, 0).IsCreating(0)
-	Failures(Unsettable, 0).IsCreating(0) is false
-	Failures(Listed, 0).IsCreating(0) is false
-	Failures(Reading, 0).IsCreating(0) is false and Failures(Reading, 1).IsCreating(0)
-	LoadReuse(function.method.instructions).IsBuilding(register, position)
 IsRefusing(register Number) Boolean
 	Failures(Refused, 2).IsRefusing(1)
 	Failures(Refused, 2).IsRefusing(0) is false

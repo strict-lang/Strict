@@ -161,8 +161,8 @@ Refuse(leaving InstructionEntry) Texts
 	made = bbText + position + "made"
 	Check(leaving, register, made) + ("  " + made + ":")
 Unset(loaded Text, name Text) Texts
-	Checks(Failures.Unsettable, 0).Unset("%t0", "@dChain_next").Last is "  ^bb0set:"
-	Checks(Failures.Unsettable, 0).Unset("%t0", "@dChain_next")(3).EndsWith("addressof @dChain_next : !llvm.ptr")
+	Checks(HeldMember.Unsettable, 0).Unset("%t0", "@dChain_next").Last is "  ^bb0set:"
+	Checks(HeldMember.Unsettable, 0).Unset("%t0", "@dChain_next")(3).EndsWith("addressof @dChain_next : !llvm.ptr")
 	temp = "%t" + position
 	missing = "^bb" + position + "unset"
 	compared = IrText.Indent + temp + "n = arith.cmpf oeq, " + loaded + ", %zero : f64"

@@ -136,7 +136,7 @@ IsNeeded(entry InstructionEntry, owner TypeEntry, name Text) Boolean
 	for Traits(function.types).Order(owner)
 		chosen = Ownership(function).Argument(entry, value, index, owner)
 		register = chosen >= 0 then arguments(chosen) else Number.NotFound
-		isMoved = Embedded(function).IsInline(owner, value) and IsKept(register, value.Name, name) is false
+		isMoved = HeldMember(function).IsInline(owner, value) and IsKept(register, value.Name, name) is false
 		if chosen >= 0 and isMoved then IsPart(position, register, name, 0) else false
 			return true
 	IsHeld(name)
@@ -254,7 +254,7 @@ Put(owner TypeEntry, member MemberEntry, register Number) Texts
 	loaded = reuse.Place(List(Text) + Putting.First, offset, register) + rounded
 	if Layout(function).IsNumbers(owner.Name) is false
 		return loaded + reuse.Place(List(Text) + Putting.Last, offset, register)
-	if Embedded(function).IsInline(owner, member) is false
+	if HeldMember(function).IsInline(owner, member) is false
 		return loaded + reuse.Place(List(Text) + "    llvm.store %t#ra$, %t#r$ : f64, !llvm.ptr", offset, register)
 	loaded + Embedded(function).Copy(source, "%t" + position + "r" + offset, member.typeName)
 IsKept(register Number, member Text, name Text) Boolean

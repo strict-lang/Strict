@@ -42,7 +42,10 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	reason = BuildProfile.Reason(cache)
 	mutable profile = BuildProfile(answer = answer)
 	isStopped = reason is "" and arguments(0) is building and IsRefused(rest)
-	mutable result = isStopped then Error(releaseRefused) else OutsideTests.Rerun(cache, reason)
+	source = reason is "" and cache.command is NativeCache.Test then rest(0) else ""
+	mutable result = isStopped then Error(releaseRefused) else OutsideTests.Rerun(
+		NativeBuild.Output(rest(0), false), cache.Output, source
+	)
 	if reason is not ""
 		result = profile.Compile(cache, emission, reason)
 		cached = profile.cached

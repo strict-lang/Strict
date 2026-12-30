@@ -63,13 +63,7 @@ Offset(owner TypeEntry, name Text) Number
 Width(owner TypeEntry, member MemberEntry) Number
 	Sample.Width(Boxed, Boxed.members.First) is 2
 	Sample.Width(Instances.Outer, Instances.Outer.members.Last) is 1
-	IsInline(owner, member) then Slots(member.typeName) else 1
-IsInline(owner TypeEntry, member MemberEntry) Boolean
-	Sample.IsInline(Boxed, Boxed.members.First)
-	Sample.IsInline(Boxed, Boxed.members.Last) is false
-	Text.Combine(PlaceSpans(Initializing.function).EmitReturn(2)).IndexOf("@memcpy(") > 0
-	layout = Layout(function)
-	layout.IsNumbers(owner.Name) and layout.IsNumbers(member.typeName)
+	HeldMember(function).IsInline(owner, member) then Slots(member.typeName) else 1
 EmitList(element Text, result Text, capacity Text) Texts
 	Sample.EmitList("Strict/Boxed", "%r", "%a").Last.StartsWith("    %r = func.call @strict_record_list_new(%a, %rc)")
 	Text.Combine(ListDestined(Structs.Collector.function, 2).Creat("%r", "%a")).IndexOf("_record_list_new(") > 0
@@ -98,7 +92,8 @@ IsCopied(at Number, register Number) Boolean
 	slot = membered.Slot(built, register)
 	if slot < 0
 		return false
-	IsInline(owner, Traits(function.types, function.typeIndex).Order(owner)(slot)) and membered.Reader(built, register) < 0
+	member = Traits(function.types, function.typeIndex).Order(owner)(slot)
+	HeldMember(function).IsInline(owner, member) and membered.Reader(built, register) < 0
 Stacks Texts
 	Wrapper.Stacks.Last is "    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr"
 	Embedded(Structs.Forwarder.function).Stacks.Length is 0
@@ -126,7 +121,9 @@ Read(owner TypeEntry, member MemberEntry, base Text, suffix Text) Texts
 	Text.Combine(AutoMethods(Boxer).Function(Boxed)).IndexOf("%p[2]") > 0
 	offset = Offset(owner, member.Name)
 	memory = MemoryEmission(function, position)
-	IsInline(owner, member) then memory.Address(base, offset, suffix) else memory.Load(base, offset, suffix)
+	if HeldMember(function).IsInline(owner, member)
+		return memory.Address(base, offset, suffix)
+	memory.Load(base, offset, suffix)
 Copy(source Text, destination Text, typeName Text) Texts
 	Sample.Copy("%a", "%s", "Strict/Outer")(1) is "    %an = arith.constant 16 : i64"
 	Sample.Copy("%a", "%s", "Strict/Outer").Last.StartsWith("    %am = llvm.call @memcpy(%s, %ap, %an) : (!llvm.ptr")
@@ -147,7 +144,7 @@ Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 	Sample.Place(Boxed, Boxed.members.Last, "%a", "%s").Last is Instances.Counting.Replace("%s", "%s")
 	Text.Combine(OwnedSlot(Boxer, 7).Put(Boxed, Boxed.members.First, 2)).IndexOf("@memcpy(%t7r0") > 0
 	counted = (function.Store(source, slot), Barrier(member, source, slot))
-	IsInline(owner, member) then Copy(source, slot, member.typeName) else counted
+	HeldMember(function).IsInline(owner, member) then Copy(source, slot, member.typeName) else counted
 Barrier(member MemberEntry, source Text, slot Text) Text
 	Sample.Barrier(Weight, "%a", "%t1s1") is Instances.Counting.Replace("%s", "%t1s1")
 	Sample.Barrier(turned, "%a", "%s") is singleWrite

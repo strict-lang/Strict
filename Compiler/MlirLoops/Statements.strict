@@ -9,7 +9,7 @@ constant Singled = Statements(EmitFunction(Copy.function, Float = "f32"), 0)
 constant loadingBranch = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1))
 constant loadingEnds = (InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.JumpEnd, 1), InstructionEntry.Return(1))
 constant Loading = Statements(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", loadingBranch + loadingEnds)), 0)
-constant unsetting = Statements(Failures.Unsettable, 0)
+constant unsetting = Statements(HeldMember.Unsettable, 0)
 constant Branched = ("    %t1 = llvm.load %flag : !llvm.ptr -> i1", "    cf.cond_br %t1, ^bb3, ^bb2")
 constant Returning = ("    %t0 = llvm.load %r1 : !llvm.ptr -> f64", "    return %t0 : f64")
 constant Operands = ("    %t0a = llvm.load %r0 : !llvm.ptr -> f64", "    %t0b = llvm.load %r1 : !llvm.ptr -> f64")
@@ -37,10 +37,10 @@ Emitted Texts
 		return flat.Length > 0 then flat else OwnedSlot(function, position).Store(entry)
 	kind is InstructionType.Return then Leave(entry) else Jump(entry)
 Load(entry InstructionEntry) Texts
-	unsetting.Load(Failures.Chaining.First).Last is "  ^bb0set:"
+	unsetting.Load(HeldMember.Chaining.First).Last is "  ^bb0set:"
 	Loading.Load(loadingBranch.First).Length is 2
 	copied = function.Copy(IrText.ValuePrefix + entry.texts(0), "%r" + entry.payload(0), Temp(""))
-	unset = Failures(function, position).Unset(entry)
+	unset = HeldMember(function, position).Unset(entry)
 	unset is "" then copied else copied + Checks(function, position).Unset(Temp(""), unset)
 Binary(entry InstructionEntry) Texts
 	singledExact.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged

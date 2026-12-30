@@ -162,7 +162,7 @@ HasProblem(shown Text, paths Texts, deferred = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasProblem("nothing", List(Text)) is false
 	if paths.Length is 0
 		return false
-	level = isFull then "1" else BuildOutput.MissingTests
+	level = isFull then "1" else TestCodegen.MissingTests
 	args = FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\"", level)
 	HasFailed(shown, RunAsked(ToolRunner.Shell, args, deferred))
 RunAsked(tool Text, arguments Text, deferred = "", joined = "") ProcessResult slow

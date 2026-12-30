@@ -42,7 +42,7 @@ Copy(member MemberEntry, temp Text, slot Text) Texts
 	Wrapped.Copy(Layout.Byting.members.First, "%v", "%n").Length is 2
 	Wrapped.Copy(Layout.Red, "%v", "%n")(1) is "    %vb = func.call @strict_byte(%v) : (f64) -> f64"
 	loaded = function.Load(temp, "%v_" + member.Name)
-	if Embedded(function).IsInline(function.type, member)
+	if HeldMember(function).IsInline(function.type, member)
 		return List(Text) + loaded + Embedded(function).Copy(temp, slot, member.typeName)
 	if Layout(function).IsByte(member.typeName) is false
 		return (loaded, function.Store(temp, slot))

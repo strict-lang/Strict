@@ -3,7 +3,6 @@ has functions List(EmitFunction)
 has recursive Texts
 mutable Kept Texts
 has edges = List(Numbers)
-constant Separator = "\n// strict emission "
 constant Counting = EmissionCache(EmitModule.Counters, EmitModule.Counters.Functions, List(Text))
 constant SafeCounter = EmitFunction(EmitModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
 constant Safe = EmissionCache(EmitModule.Counters, List(EmitFunction) + SafeCounter, List(Text))
@@ -17,7 +16,7 @@ constant gpuExtension = ".gpu"
 constant freshReason = "no emission cache"
 constant emissionCheckName = "STRICT_EMISSION_CHECK"
 constant mismatchPrefix = "EmissionCacheMismatch: "
-constant damaged = Separator + EmissionFile.Mark(Sent.Keys(Counting.functions).First, "bad") + "\nbad" + Separator
+constant damaged = EmissionFile.Separator + EmissionFile.Mark(Sent.Keys(Counting.functions).First, "bad") + "\nbad" + EmissionFile.Separator
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Counting.Hold(Counting.functions).Kept is Counting.Fresh(Counting.functions)
 	lines = Emit(texts)
@@ -121,11 +120,11 @@ Parse(text Text, wanted = Dictionary(Text, Boolean)) Dictionary(Text, Text)
 	Counting.Parse(EmissionFile.Pair).Length is 2 and Counting.Parse(EmissionFile.Pair)("b") is "y"
 	Counting.Parse(EmissionFile.Pair, Dictionary(("a", true))).Length is 1
 	Counting.Parse(EmissionFile.Pair + EmissionFile.Pair.Replace("x", "z"))("a") is "x"
-	Counting.Parse(EmissionFile.Pair.Substring(0, EmissionFile.Pair.Length - Separator.Length)).Length is 1
+	Counting.Parse(EmissionFile.Pair.Substring(0, EmissionFile.Pair.Length - EmissionFile.Separator.Length)).Length is 1
 	Counting.Parse(EmissionFile.Pair.Replace("\nx", "\nz")).Length is 1
-	pieces = text.Split(Separator)
+	pieces = text.Split(EmissionFile.Separator)
 	mutable stored = Dictionary(Text, Text)
-	for text.EndsWith(Separator) or pieces.Length < 2 then pieces else pieces.Slice(0, pieces.Length - 1)
+	for text.EndsWith(EmissionFile.Separator) or pieces.Length < 2 then pieces else pieces.Slice(0, pieces.Length - 1)
 		end = value.IndexOf("\n")
 		marked = end > 0 then value.Substring(0, end) else ""
 		key = marked.Substring(0, marked.LastIndexOf(" ").Maximum(0))

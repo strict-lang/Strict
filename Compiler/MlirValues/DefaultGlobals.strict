@@ -7,7 +7,7 @@ constant greets = DefaultGlobals(FieldDefault.Greets.function)
 constant Joins = DefaultGlobals(FieldDefault.Joins.function)
 constant labeling = DefaultGlobals(FieldDefault.Labeling.function)
 constant boxes = DefaultGlobals(Embedded.Boxer)
-constant chains = DefaultGlobals(Failures.Unsettable)
+constant chains = DefaultGlobals(HeldMember.Unsettable)
 constant Mixing = DefaultGlobals(FieldDefault.Mixing.function)
 Globals Texts
 	labeling.Globals.First is FieldDefault.LabelGlobal
@@ -29,8 +29,8 @@ Declare(owner TypeEntry, member MemberEntry) Texts
 	labeling.Declare(FieldDefault.Labeled, FieldDefault.Labeled.members.Last).First.IndexOf(" @dsLabeled_names(") > 0
 	Mixing.Declare(FieldDefault.Mixed, FieldDefault.Mixed.members.First).Length is 0
 	Mixing.Declare(FieldDefault.Mixed, FieldDefault.Mixed.members.Last).Length is 0
-	constants = ConstantPool(function, 0, FieldDefault(function).Name(owner, member))
-	if Failures(function, 0).IsLeft(owner, member)
+	constants = ConstantPool(function, 0, HeldMember(function).Default(owner, member))
+	if HeldMember(function).IsLeft(owner, member)
 		return Left(owner, member, constants)
 	literal = Natives(function.types).Initial(member)
 	if literal.kind is "Text"
@@ -38,12 +38,12 @@ Declare(owner TypeEntry, member MemberEntry) Texts
 	shared = CacheClaim(function, 0).Name(owner, member)
 	(shared is "" then List(Text) else List(Text) + (global + shared + emptySlot)) + Elements(literal, constants)
 Left(owner TypeEntry, member MemberEntry, constants ConstantPool) Texts
-	chains.Declare(Failures.Chained, Failures.Chained.members.Last).Length is 1
-	chains.Declare(Failures.Chained, Failures.Chained.members.Last).First.IndexOf("MemberNeedsInstance: next") > 0
+	chains.Declare(HeldMember.Chained, HeldMember.Chained.members.Last).Length is 1
+	chains.Declare(HeldMember.Chained, HeldMember.Chained.members.Last).First.IndexOf("MemberNeedsInstance: next") > 0
 	boxes.Declare(Embedded.Boxed, Embedded.Boxed.members.First).Last.IndexOf("@dBoxed_outer$kept(0.0 : f64)") > 0
 	named = List(Text) + constants.TextGlobal(needsInstance + member.Name, "")
 	kept = global + constants.Base + Embedded.Kept + emptySlot
-	Embedded(function).IsInline(owner, member) then named + kept else named
+	HeldMember(function).IsInline(owner, member) then named + kept else named
 Elements(literal VmValue, constants ConstantPool) Texts
 	labeling.Elements(FieldDefault.Pair, ConstantPool(labeling.function, 0, "@dA_b")).Last.IndexOf("@dA_b_1(") > 0
 	labeling.Elements(VmValue.OfNumber(1), ConstantPool(labeling.function, 0, "@dA_b")).Length is 0
