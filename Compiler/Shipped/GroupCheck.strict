@@ -1,6 +1,7 @@
 has root Text
 has cached = Dictionary(Text, Number)
 has way = TestWay
+has isRulesOnly = false
 constant BatchMode = "batch"
 constant RulesMode = "validate-batch"
 constant wholeVar = "STRICT_WHOLE_CHECK"
@@ -34,7 +35,7 @@ IsGreen(path Text) Boolean native
 IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number), duplicates = DuplicateKey) Boolean slow
 	GroupCheck(".").IsFileGreen("./Missing.strict", SourceFiles("."), cached) is false
 	verdict = VerdictLog.Of(path)
-	if verdict.IsPassed(NamedFiles.None) is false and verdict.IsKept is false
+	if isRulesOnly is false and verdict.IsPassed(NamedFiles.None) is false and verdict.IsKept is false
 		return false
 	stamp = File(RuleQuarter.Stamp(path))
 	if stamp.Exists is false or stamp.ReadText.StartsWith(RuleQuarter.CompilerPrefix) is false
@@ -75,8 +76,9 @@ Run(targets Texts) Number slow
 			logger.Log(refusal is "" then "Validation issues: 0" else refusal)
 		return issues is 0 then (refusal is "" then 0 else 2) else issues
 	started = Process.Elapsed
-	issues = ValidateAll(files) + ProjectIssues(files)
-	Phases.Ask("Ran the rules of " + files.Length + filesText, started)
+	ruleFiles = GroupCheck(root, cached, way, true).Stale(files)
+	issues = ValidateAll(ruleFiles) + ProjectIssues(ruleFiles)
+	Phases.Ask("Ran the rules of " + ruleFiles.Length + filesText, started)
 	untested = Execute.Stale(files)
 	before = Process.Elapsed
 	total = issues + (untested.Length > 0 then Folders.Verify(untested, root, true, way) else 0)
