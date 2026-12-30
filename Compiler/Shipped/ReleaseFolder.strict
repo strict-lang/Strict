@@ -85,17 +85,14 @@ IsRefused(root Text) Boolean slow
 	used = needFolder then stale - checked else stale
 	if folderDue and used.Length > 0
 		SetDue(true)
-	stampFile = folderDue or used.Length > 0 then SharedStamps.Begin(
-		(usedPaths + checked).Unique, Checked + objFolder
-	) else ""
-	hasProblem = folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
-	failed = hasProblem or used.Length > 0 and HasBatchProblem(
+	if folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
+		return true
+	failed = used.Length > 0 and HasBatchProblem(
 		root,
 		folderDue then Checked + " and used files" else "used files of other folders",
 		used,
 		folderDue then Checked else ""
 	)
-	SharedStamps.End(stampFile)
 	if failed is false and folderDue
 		SetDue(false)
 	failed
@@ -117,8 +114,8 @@ UsedOwn(root Text) Texts slow
 	Own(FindUsed(root), root)
 FindUsed(root Text) Texts slow
 	"./Any.strict" is in ReleaseFolder(Logger, user).FindUsed(".")
-	log = File(VerdictLog.Of(target).Path)
-	noted = log.Exists then log.ReadLines else List(Text)
+	verdict = VerdictLog.Of(target)
+	noted = verdict.IsKept then File(verdict.Path).ReadLines else List(Text)
 	noted.Length > UsedLine then noted(UsedLine).Split("\t").First.Split("|") else SourceFiles(root).Of(
 		FileCompiler.Normalize(target)
 	)
