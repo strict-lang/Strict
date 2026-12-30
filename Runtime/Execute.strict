@@ -141,7 +141,7 @@ Source(stale Texts, root Text, sources Texts) Texts
 	if stale.Length is 0 or sources.Length > 0
 		return stale.Length is 0 then List(Text) else sources
 	SourceFiles(root).Of(FileCompiler.Normalize(stale.First), stale, sourceStamps)
-Stale(paths Texts, isDependency = false) Texts native
+Stale(paths Texts, isDependency = false, given = NamedFiles.None) Texts native
 	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t1") is not Error
 	File(staleMain).Write("Run Number\n\tDep.Go + 1") is not Error
 	Execute.Test(staleMain, ".") is 0 and Execute.Stale(List(Text) + staleMain).Length is 0
@@ -158,9 +158,9 @@ Stale(paths Texts, isDependency = false) Texts native
 	File(nativeSource).Write("int two;") is not Error and Execute.Stale(List(Text) + nativeMain).Length is 1
 	if selection is not "" and selection is not "*"
 		return paths
-	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths).Stamped(paths)
+	resolved = given.stamps.Length > 0 or paths.Length <= 1 then given else NamedFiles.Project(paths).Stamped(paths)
 	for paths
-		isCurrent = IsEdited(value) is false and VerdictLog.Of(value).IsPassed(named, isDependency)
+		isCurrent = IsEdited(value) is false and VerdictLog.Of(value).IsPassed(resolved, isDependency)
 		isPassed = selection is not "*" or SlowTests.IsPassed(value)
 		isReplayed = isMutating is false or MutationCache(value, selection is "*").IsCurrent
 		if isCurrent is false or isPassed is false or isReplayed is false

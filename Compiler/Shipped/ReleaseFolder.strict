@@ -24,16 +24,24 @@ Checked Text
 	ReleaseFolder(Logger, "Compiler").Checked is "Compiler"
 	folder = Directory.Exists(target) then target else Path(target).PathOnly.text
 	folder is "" then "." else folder
-Unproven(root Text, later = List(Text), known = List(Text)) Texts slow
+Unproven(root Text, later = List(Text), known = List(Text), changes = OwnChanges(List(Text), "", ""), stamps = Dictionary(Text, Number)) Texts slow
 	Directory.Create("obj/output/Releasing") is not Error
 	File(shared).Write("Go Number\n\tReleaseShared.Go is 2\n\t1") is not Error
 	File(user).Write("Run Number\n\tReleaseShared.Go") is not Error
 	shared is in ReleaseFolder(Logger, user).Unproven(".")
 	shared is not in ReleaseFolder(Logger, user).Unproven(".", List(Text) + shared)
 	ReleaseFolder(Logger, user).Unproven(".", List(Text), List(Text) + shared) is (shared)
+	ReleaseFolder(Logger, user, isPlain = true).Unproven(
+		".",
+		List(Text),
+		List(Text) + shared,
+		OwnChanges(List(Text), ".", ".", List(Text), List(Text) + shared.Substring(2))
+	).Length is 0
 	started = Process.Elapsed
 	used = (known.Length > 0 then Own(known, root) else UsedOwn(root)) - later
-	found = Execute.Stale(isPlain then OwnChanges(used, root, Checked).Of(used) else used, true)
+	chosen = isPlain then (changes.target is not "" then changes else OwnChanges(used, root, Checked)).Of(used) else used
+	named = chosen.Length <= 1 then NamedFiles.None else NamedFiles.Project(chosen).Stamped(chosen, stamps)
+	found = chosen.Length is 0 then List(Text) else Execute.Stale(chosen, true, named)
 	Phases.Report("Frontend / used files (" + found.Length + " without a passed test)", started)
 	found
 Judge(gate Answer, root Text, isAllowing Boolean, later Texts) Number slow

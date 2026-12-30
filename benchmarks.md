@@ -27,6 +27,33 @@ From nothing kept and without the server 1.7 s in the older VM and 3.2 s in the 
 
 A change in a program that runs (`STRICT_RUN=steps`, from the save to the first line with the change, 260 changes): median 0.20 to 0.25 s for a method, a constant and a new method. One in eight took 0.6 to 3.3 s: replacing four small files alone stalls up to 1.1 s on this disk.
 
+## DueTests.Add and used files in plain builds
+
+Measured on AiServer (while other agents ran concurrent builds/tests), 2026-12-30. Baseline `obj/strict.stage76.exe` vs optimized `obj/strict.stage8.exe` (`NamedFiles` single stamp pass + head short-circuit without `Unpack`, `VerdictLog.IsProven` negative+positive `Memo`, `FileUse.Digest` known-stamp check skip, `OwnChanges.Due` `O(1)` `Mentions.MarkNames` lookup, `GitFolder` async `git status` + `git ls-files` overlapped with `clang` and `Tracked` `Memo`, `DueTests` single `Execute.Stale` pass and `IsWaiting` skip, and post-build `FinishUnproven`).
+
+20 quiet alternating ABBA runs on a 61-file git trial project (`Core/Base0.strict` edits, `strict test --last` awaited after each build):
+
+| Edit kind | stage76 median | stage8 median | Delta | B faster |
+| --- | --- | --- | --- | --- |
+| Body (`Value`) | 621.7 ms (459.8..5080.0) | 538.5 ms (366.4..2264.7) | -13.4% | 12/20 |
+| Constant (`Factor`/`Bias`) | 530.7 ms (430.1..784.8) | 434.2 ms (357.9..806.2) | -18.2% | 15/20 |
+| Member (`has extra`) | 648.0 ms (476.2..1005.0) | 556.4 ms (392.3..1303.3) | -14.1% | 16/20 |
+
+Profiled step breakdown (`STRICT_BUILD_PROFILE=1`, `Core/Base0.strict` body edit):
+
+| Step | stage76 | stage8 | Notes |
+| --- | --- | --- | --- |
+| Frontend / tests for later | 0.2630 s | 0.0312 s | Single `ComputeStale` + `IsWaiting` skip |
+| Frontend / used files | 0.1953 s | 0.0013 s | Moves after `clang` with `O(1)` `Tracked` filter |
+| Frontend / tests for later (unproven) | n/a | 0.0017 s | Reads async `git status` + `git ls-files` finished beside `clang` |
+| Total wall | 1.097 s | 0.569 s | Whole build wall time |
+
+Baseline split sub-parts before optimization (`stage77` instrumentation, reverted):
+- 61-file trial project (`Core/Base0` edit / restore, `0.689 s` wall): `tests for later` `0.2517 s` / `0.2677 s` = `OpenTest.All` `0.0001 s` + `EditedUsers` `0.0003 s` + `users.All(15)` `0.0018 s` + `UserTests.Due(10)` `0.0149 s` + `Execute.Stale(17)` `0.0256 s` / `0.0387 s` + `used files(44)` `0.1491 s` / `0.1393 s` (`git status` `0.0358 s`, `git ls-files` `0.0335 s`, `Users+Projects+Filter` `0.0014 s`, `Execute.Stale(44)` `0.0782 s`) + `OpenTest.Add(61)` `0.0597 s` / `0.0738 s`.
+- `DeltaEngine` `Games/TorinsDefense/TorinsDefense.strict` (read-only edit and restore): `Meter.strict` edit `0.2397 s` / restore `0.8281 s` (`wall 6.279 s`, `UserTests.Due(5)` `0.2672 s`, `Execute.Stale(5)` `0.3734 s`, `used files` `0.1654 s` = `git status` `0.0872 s` + `git ls-files` `0.0484 s` + filter `0.0198 s` + `Execute.Stale(0)` `0.0095 s`, `OpenTest.Add(5)` `0.0098 s`); `TorinsDefense.strict` restore `0.8336 s` (`wall 3.988 s`, `UserTests.Due(2)` `0.3516 s`, `Execute.Stale(2)` `0.3711 s`, `used files` `0.1000 s` = `git status` `0.0584 s` + `git ls-files` `0.0303 s` + filter `0.0086 s` + `Execute.Stale(0)` `0.0024 s`).
+
+All 6 due-test safety cases (changed file, changed test, red run before, killed build, file changed during build, two builds at once) are covered in `Compiler/Checks/Incremental/CheckDueSafety.strict` via `Compiler/Checks/Outside/CheckLaterTests.strict`.
+
 ## Inference and record copies
 
 ### 2026-12-23

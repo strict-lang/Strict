@@ -123,15 +123,15 @@ Unlist(source Text, paths Texts) Texts
 	for SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
 		if Mentions.IsKnown(value, listed.known) is false
 			value
-Stamped(paths Texts) NamedFiles slow
+Stamped(paths Texts, knownStamps = Dictionary(Text, Number)) NamedFiles slow
 	NamedFiles.None.Stamped(List(Text) + "Any.strict").stamps("./Any.strict") is BinarySources.Stamp("./Any.strict")
-	StampedHeads(paths, Heads(paths))
-StampedHeads(paths Texts, heads List(List(ZipEntry))) NamedFiles slow
+	StampedHeads(paths, Heads(paths), knownStamps)
+StampedHeads(paths Texts, heads List(List(ZipEntry)), knownStamps = Dictionary(Text, Number)) NamedFiles slow
 	NamedFiles.None.StampedHeads(anyFile, Heads(anyFile)).stamps("./Any.strict") > 0
 	mutable listed = Dictionary(Text, Boolean)
 	for lists, name in Lists(paths, heads), lists
 		listed(name) = true
-	NamedFiles(value, stamps = BinarySources(Keys(listed)).Stamped.Indexed)
+	NamedFiles(value, stamps = BinarySources(Keys(listed)).Stamped(knownStamps, false).Indexed)
 Heads(paths Texts) List(List(ZipEntry)) slow
 	NamedFiles.None.Heads(List(Text) + "Any.strict").Length is 1
 	for paths
@@ -174,8 +174,10 @@ IsPassed(path Text, isRerun = false, isKept = false) Boolean
 		return false
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	bytes = WholeFile(cache.Path).SealedBytes
-	head = isRerun then cache.Head(bytes) else List(ZipEntry)
-	if isRerun and cache.IsCurrent(head, stamps)
+	head = isKept then List(ZipEntry) else cache.Head(bytes)
+	if isKept is false and cache.IsCurrent(head, stamps) is false
+		return false
+	if isRerun and isKept is false
 		return IsListed(cache, head) and BinaryLinks(cache).IsTested(head)
 	entries = cache.Unpack(bytes)
 	(isKept or cache.IsFresh(entries, stamps)) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

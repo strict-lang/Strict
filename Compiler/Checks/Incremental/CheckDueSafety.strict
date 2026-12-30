@@ -1,0 +1,133 @@
+has logger
+constant seconds = CommandLimit.Scale(120)
+constant build = "build Main.strict"
+constant last = LastTests.Asking
+constant stop = "stop"
+constant gitTool = "git"
+constant helperFile = "Sub/Helper.strict"
+constant leafFile = "Sub/Leaf.strict"
+constant wrong = "Test failed: Helper.Points is 9 in Points at Sub/Helper.strict:line 2"
+constant wrongDep = "Test failed: Helper.Points is 2 in Points at Sub/Helper.strict:line 2"
+constant mainCode = "has logger\nRun\n\tlogger.Log(Helper.Points + Leaf.Value)"
+constant greenHelper = "Points Number\n\tHelper.Points is 2\n\tLeaf.Value"
+constant badTestHelper = "Points Number\n\tHelper.Points is 9\n\tLeaf.Value"
+constant serverVar = "STRICT_SERVER"
+constant duringStem = "obj/during"
+constant doneExt = ".done"
+constant logExt = ".log"
+constant quote = "\""
+constant killDelay = 0.12
+constant editDelay = 0.15
+constant pollDelay = 0.02
+Run(folder Text) slow
+	home = Directory.Current
+	Setup(folder)
+	CheckChangedFile
+	CheckChangedTest
+	CheckRedBefore
+	CheckKilledBuild
+	CheckEditedDuringBuild
+	CheckTwoBuildsAtOnce
+	Expect(stop, true, "")
+	Directory.Change(home)
+	Directory.Delete(folder)
+Setup(folder Text) slow
+	Directory.Create(folder + "/Sub")
+	Directory.Change(folder)
+	File("Main.strict").Write(mainCode)
+	File(helperFile).Write(greenHelper)
+	File(leafFile).Write(Leaf(2, 2))
+	CommitAll
+	Expect(build, true, "")
+	Expect(last, true, LastTests.Passed)
+	Expect(build, true, "Up to date")
+CommitAll slow
+	MustGit("init -q")
+	MustGit("config user.name Strict")
+	MustGit("config user.email strict@example.com")
+	MustGit("add .")
+	MustGit("commit -q -m init")
+MustGit(arguments Text) slow
+	ran = Process.RunTool(gitTool, arguments, seconds)
+	if ran.exitCode is 0
+		return
+	Error("GitSetupFailed: " + arguments + "\n" + ran.Output + "\n" + ran.error)
+CheckChangedFile slow
+	File(leafFile).Write(Leaf(3, 3))
+	Expect(build, true, "")
+	Expect(last, false, wrongDep)
+	RestoreGreen
+CheckChangedTest slow
+	File(helperFile).Write(badTestHelper)
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	RestoreGreen
+CheckRedBefore slow
+	File(helperFile).Write(badTestHelper)
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	Expect(build, true, wrong)
+	Expect(last, false, wrong)
+	RestoreGreen
+CheckKilledBuild slow
+	Expect(stop, true, "")
+	File(helperFile).Write(badTestHelper)
+	kept = Process.Variable(serverVar)
+	Process.ChangeVariable(serverVar, "0")
+	id = Process(CheckTests.Tool).Launch(build)
+	Process.Wait(killDelay)
+	ignore(Process.Stop(id))
+	Process.ChangeVariable(serverVar, kept)
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	RestoreGreen
+CheckEditedDuringBuild slow
+	File("Main.strict").Write(mainCode.Replace("Leaf.Value)", "Leaf.Value + 0)"))
+	LaunchMarked(duringStem)
+	Process.Wait(editDelay)
+	File(helperFile).Write(badTestHelper)
+	WaitMarked(duringStem)
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	RestoreGreen
+CheckTwoBuildsAtOnce slow
+	File(helperFile).Write(badTestHelper)
+	for Process.RunTools(CheckTests.Tool, (build, build), seconds)
+		if value.exitCode is not 0
+			return Error("ConcurrentBuildFailed: exit " + value.exitCode + "\n" + value.Output + "\n" + value.error)
+	Expect(last, false, wrong)
+	Expect(build, true, "")
+	Expect(last, false, wrong)
+	RestoreGreen
+LaunchMarked(stem Text) slow
+	ignore(Directory.Create("obj"))
+	ignore(File(stem + doneExt).Delete)
+	isWindows = Process.OperatingSystem is "Windows"
+	runTool = quote + CheckTests.Tool + quote + " " + build + " > " + quote + stem + logExt + quote + " 2>&1"
+	mark = "echo 0 > " + quote + stem + doneExt + quote + " || echo 1 > " + quote + stem + doneExt + quote
+	line = "(" + runTool + " && " + mark.Replace(" || ", ") || ")
+	ignore(Process(isWindows then "cmd" else "sh").Launch(isWindows then "/c " + line else "-c '" + line + "'"))
+WaitMarked(stem Text) slow
+	done = File(stem + doneExt)
+	deadline = Process.Elapsed + seconds
+	for as long as done.Exists is false and Process.Elapsed < deadline
+		Process.Wait(pollDelay)
+	logFile = File(stem + logExt)
+	if done.Exists is false or done.ReadText.Trim is not "0"
+		return Error("MarkedBuildFailed: " + stem + "\n" + (logFile.Exists then logFile.ReadText else ""))
+	ignore(done.Delete)
+	ignore(logFile.Delete)
+RestoreGreen slow
+	File("Main.strict").Write(mainCode)
+	File(helperFile).Write(greenHelper)
+	File(leafFile).Write(Leaf(2, 2))
+	Expect(build, true, "")
+	Expect(last, true, LastTests.Passed)
+Leaf(wanted Number, given Number) Text
+	CheckDueSafety.Leaf(2, 2) is "Value Number\n\tLeaf.Value is 2\n\t2"
+	"Value Number\n\tLeaf.Value is " + wanted + "\n\t" + given
+Expect(command Text, isGood Boolean, wanted Text) slow
+	result = command is last then KeptTests.Last(CheckTests.Tool) else Process.RunTool(CheckTests.Tool, command, seconds)
+	told = (result.Output + result.error).Replace("\r", "")
+	if (result.exitCode is 0) is not isGood or told.IndexOf(wanted) < 0
+		return Error("DueSafetyFailed: " + command + ": exit " + result.exitCode + ", wanted " + wanted + "\n" + told)

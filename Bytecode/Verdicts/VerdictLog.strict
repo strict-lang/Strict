@@ -56,9 +56,19 @@ IsKept(known = Dictionary(Text, Number)) Boolean
 	isSame = stored.Length >= headLength and stored(1) is BinarySources.Digest(cache.source)
 	if isSame is false or stored(2) is unknownHash or stored.First is not FrontendStamp.VmCurrent to Text
 		return false
-	stamps = Stamps(stored(3), known)
-	isKept = Memo.Texts(Path, provenKind) is stamps or FileUse(cache).Digest(stored(3)) is stored(2)
-	isKept and Memo.Keep(Path, provenKind, stamps).Length > 0
+	IsProven(stored(2), stored(3), known)
+IsProven(expected Text, uses Text, known = Dictionary(Text, Number)) Boolean
+	isLogged and Logging.cache.Save(packed) is not Error and Logging.Renew is not Error
+	Deciding.IsProven(
+		FileUse.Single.Digest(FileUse.Single.Uses(FileUse.Single.Entries)),
+		FileUse.Single.Uses(FileUse.Single.Entries),
+		Dictionary(Text, Number)
+	)
+	stamp = Stamps(uses, known).First
+	kept = Memo.Texts(Path, provenKind)
+	if kept.Length is 2 and kept.First is stamp
+		return kept.Last is "1"
+	Memo.Keep(Path, provenKind, (stamp, FileUse(cache).Digest(uses, known) is expected then "1" else "0")).Last is "1"
 Stamps(uses Text, known = Dictionary(Text, Number)) Texts
 	constant one = Dictionary(("./Any.strict", 5))
 	Logging.Stamps("./Any.strict|./Any.strict\tAny|Go", one) is Logging.Stamps("./Any.strict|./Any.strict", one)

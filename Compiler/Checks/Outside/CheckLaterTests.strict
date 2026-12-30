@@ -45,6 +45,7 @@ JudgeAll(folder Text) slow
 	JudgeAgain
 	JudgeStopped
 	JudgeRefused
+	CheckDueSafety(logger).Run(folder + "_Safety")
 	Directory.Change(home)
 	Directory.Delete(folder)
 Prepare(folder Text) slow

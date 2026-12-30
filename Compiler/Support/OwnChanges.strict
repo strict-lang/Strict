@@ -17,7 +17,7 @@ constant native = "/native/"
 constant source = ".strict"
 Of(stale Texts) Texts slow
 	OwnChanges(List(Text)).Of(List(Text)).Length is 0
-	current = stale.Length is 0 then value else Current
+	current = stale.Length is 0 or tracked.Length > 0 then value else Current
 	current.tracked.Length is 0 then stale else OwnChanges(current, files = stale).Due
 Current OwnChanges slow
 	OwnChanges(List(Text)).Current.files.Length is 0
@@ -34,8 +34,9 @@ Due Texts
 	edited = Sources
 	users = EditedUsers((files + edited).Unique, edited, root).All
 	folders = Projects
+	trackedSet = Mentions.MarkNames(tracked)
 	for files
-		isCommitted = value.Replace("./", "") is in tracked and VerdictLog.Of(value).IsFailed is false
+		isCommitted = value.Replace("./", "") is in trackedSet and VerdictLog.Of(value).IsFailed is false
 		if isCommitted is false or value is in edited or value is in users or IsInside(value, folders)
 			value
 Sources Texts

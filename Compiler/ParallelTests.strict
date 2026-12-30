@@ -10,6 +10,7 @@ has users = EditedUsers.None
 has isAllowing = false
 has isServed = false
 has userTests = UserTests.None
+has due = DueTests
 constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant htmlExtension = ".html"
@@ -37,10 +38,7 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 		CacheReason(NativeCache("build", rest)).FindChanged(gate.files)
 	) else List(Text)
 	if isLater
-		DueTests(logger, path, root, gate, recorded).Add(
-			ChangedFiles(gate, oldStamps, root, recorded), oldTypes, oldStamps
-		)
-		return value
+		return StartLater(DueTests(logger, path, root, gate, recorded), oldTypes, oldStamps)
 	child = gate.pending.NeedsTests and NativeCompiler.Configure(
 		NativeCompiler.Options(rest)
 	).isFull and TestChild(logger).IsApart(gate.Types.First, GpuMemory.HostTotal) then TestChild(
@@ -111,9 +109,13 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 		way = StepRequest(List(Text) + path, isAllowing = isAllowing).Way
 	)
 	if builtCode is not 0
+		GitFolder(".").CancelStatus(due.gitStem, due.gitId)
 		ignore(userTests.Wait)
 		ignore(ChildCode(base, gate))
 		return Answer(Discard + builtCode, gate.known)
+	if due.path is not ""
+		due.FinishUnproven
+		return Answer(gate.code, gate.known, constants = gate.constants, trial = gate.trial)
 	first = targets.Length > 0 then base.TestTypes(gate.Types, path, true, targets) else Answer(
 		0, gate.known, constants = gate.constants, trial = gate.trial
 	)
@@ -122,6 +124,12 @@ FinishChanged(builtCode Number, gate Answer, isFull = false) Answer slow
 	if total % TestCodegen.SlowStep > 0
 		return FailChanged(gate, Answer(tested, code = total % TestCodegen.SlowStep))
 	Finish(TestUsers(Answer(tested, code = total), gate), isFull)
+StartLater(template DueTests, oldTypes List(TypeEntry), oldStamps Dictionary(Text, Number)) ParallelTests slow
+	ParallelTests(Logger).StartLater(DueTests, List(TypeEntry), Dictionary(Text, Number)).due.path is ""
+	changed = ChangedFiles(template.gate, oldStamps, template.root, template.recorded)
+	stem = "obj/due.git." + Process.Id + "." + 1000000000.Random.Floor
+	gitId = GitFolder(".").StartStatus(stem)
+	ParallelTests(value, due = DueTests(template, gitStem = stem, gitId = gitId).Prepare(changed, oldTypes, oldStamps))
 Finish(passed Answer, isFull Boolean) Answer slow
 	ParallelTests(Logger).Finish(Answer.Empty, false).code is 0
 	ParallelTests(Logger).Finish(Answer(Answer.Empty, code = 2), false).code is 2
