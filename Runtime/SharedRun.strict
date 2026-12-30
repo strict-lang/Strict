@@ -6,6 +6,7 @@ constant Sample = SharedRun(Execute, BinarySources(List(Text)), InferenceCache.N
 constant both = ("Examples/Sum.strict", "Examples/Greeter.strict")
 constant near = TypeEntry("Strict/Near/Same", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant far = TypeEntry(near, methods = List(MethodEntry) + MethodEntry.Branching)
+constant over = TypeEntry(near, methods = near.methods + MethodEntry(MethodEntry.Branching, Name = near.methods.First.Name))
 Run(pending Texts, isQuiet Boolean) Answer slow
 	Sample.Run(List(Text), true).code is 0
 	IsShared(pending) then Together(pending, isQuiet) else Each(pending, isQuiet)
@@ -139,13 +140,22 @@ HasClash(entries List(TypeEntry)) Boolean
 HasOther(entries List(TypeEntry)) Boolean
 	SharedRun.HasOther((near, near)) is false and SharedRun.HasOther((near, far))
 	SharedRun.HasOther((near, TypeEntry(near, members = MemberEntry.LoggerMember)))
+	SharedRun.HasOther((over, over)) is false
+	SharedRun.HasOther((over, TypeEntry(over, methods = near.methods + MethodEntry.CountingLoop)))
 	mutable known = Dictionary(Text, MethodEntry)
-	for type, method in entries, type.methods + MethodEntry("", type.members, "", List(InstructionEntry))
+	for type, method in entries, Overloads(type)
 		key = type.Name + "\n" + method.Name
 		if key is in known and known(key) is not method
 			return true
 		known(key) = method
 	false
+Overloads(type TypeEntry) List(MethodEntry)
+	SharedRun.Overloads(near).First.Name is near.methods.First.Name + " 1" and SharedRun.Overloads(near).Length is 2
+	SharedRun.Overloads(over)(1).Name is over.methods.First.Name + " 2" and SharedRun.Overloads(over).Last.Name is " 1"
+	mutable counts = Dictionary(Text, Number)
+	for type.methods + MethodEntry("", type.members, "", List(InstructionEntry))
+		counts(value.Name) = (value.Name is in counts then counts(value.Name) else 0) + 1
+		MethodEntry(value, Name = value.Name + " " + counts(value.Name))
 LogVerified(got Answer, path Text, isQuiet Boolean) Number
 	Sample.LogVerified(Answer(0, Dictionary(Text, TypeEntry)), "Examples/Sum.strict", true) is 0
 	if got.code is 0 and isQuiet is false and execute.isDeferringTests is false
