@@ -2,20 +2,32 @@ has marker = ""
 constant FilesPrefix = "files"
 constant dataDep = "obj/output/DataDep.csv"
 constant dataStamped = File(dataDep).Write("abc") is not Error then FilesPrefix + "\n" + StampFiles(List(Text) + dataDep) else ""
+constant fnvOffset = 5381
+constant fnvPrime = 65599
 StampFiles(paths Texts) Text slow
 	ReadDeps.StampFiles(List(Text) + "Missing.strict") is "./Missing.strict\t0:0:0"
 	mutable lines = List(Mutable(Text))
 	for paths
-		norm = FileCompiler.Normalize(value)
+		norm = Normalize(value)
 		lines.Add(norm + "\t" + FileStamp(norm))
 	Text.Combine(lines, "\n")
+Normalize(path Text) Text
+	ReadDeps.Normalize("Missing.strict") is "./Missing.strict"
+	clean = path.Replace("\\", "/")
+	clean.StartsWith("./") or clean.StartsWith("/") or clean.IndexOf(":") > 0 then clean else "./" + clean
 FileStamp(path Text) Text slow
 	ReadDeps.FileStamp("Missing.strict") is "0:0:0"
 	file = File(path)
 	if file.Exists is false
 		return "0:0:0"
 	bytes = file.ReadBytes
-	file.Modified + ":" + bytes.Length + ":" + WholeFile("").Sum(bytes)
+	file.Modified + ":" + bytes.Length + ":" + Sum(bytes)
+Sum(bytes Bytes) Number
+	ReadDeps.Sum("ab".Bytes) is not ReadDeps.Sum("ba".Bytes)
+	mutable hash = fnvOffset
+	for bytes
+		hash = (hash * fnvPrime + value.number) % 4294967296
+	hash
 WriteMark(rerun File, state Text) slow
 	ReadDeps.WriteMark(File("obj/output/ReadDepsClean.rerun"), "clean") is not Error
 	if state is "impure"
