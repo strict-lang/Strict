@@ -21,6 +21,17 @@ constant Static = BareCalls(
 		Boxed.inference.constants
 	)
 )
+constant Valued = BareCalls(
+	TypeInference(
+		KnownTypes(
+			("Count", "Twice"),
+			(None, None),
+			(Scope("Twice", "Count"), None),
+			(Scope(("Twice", "Twice required"), ("times", "1")), None)
+		),
+		(None, None)
+	)
+)
 constant loggerType = "Logger"
 constant Unfit = BareCalls(TypeInference(Composition.Limited, (None, None)))
 constant valued = (NodeKind.Declaration, NodeKind.Reassignment, NodeKind.Return)
@@ -92,15 +103,18 @@ First(names Texts, scope Scope, current Scope) Text
 		if Issue(value, scope, current) is not ""
 			return Issue(value, scope, current)
 	""
-Issue(name Text, scope Scope, current Scope) Text
+Issue(name Text, scope Scope, current Scope, isValue = false) Text
 	requiring.Issue("Twice", Counted, Owning) is Missing
 	requiring.Issue("count", Counted, Owning) is ""
 	requiring.Issue("Twice", Counted, Counted) is ""
 	requiring.Issue("Count", Counted, Owning) is "" and requiring.Issue("Counts", Counted, Owning) is ""
 	Boxed.Issue("Twice", Counted, Owning) is "" and Boxed.Issue("twice", Counted, Owning) is ""
 	requiring.Issue("Twice", Counted.With("Twice", "Number"), Owning) is ""
-	isName = name(0).Upper is name(0) and IsType(name) is false and scope.TypeOf(name) is ""
-	instance = isName then Instance(current.owner, name) else ""
+	isName = name(0).Upper is name(0) and (isValue or IsType(name) is false) and scope.TypeOf(name) is ""
+	isOwn = isValue is false or inference.types.MethodsOf(current.owner).TypeOf(name) is not ""
+	implied = isOwn then "" else inference.ImplicitValueType(name, scope)
+	holder = implied is "" then current.owner else scope.TypeOf(Implicit.Value)
+	instance = isName then Instance(holder, name) else ""
 	fewest = instance is "" then 0 else Fewest(instance, name)
 	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
 IsType(name Text) Boolean
@@ -176,17 +190,22 @@ Fill(node Node, scope Scope, current Scope) Text
 	Unfit.Fill(FileCheck.Parse("Row"), None, Owning) is "MemberNeedsInstance: Row.cells" + fillHint + "Row(...)"
 	Unfit.Fill(FileCheck.Parse("true then Row else Row"), None, Owning) is not ""
 	Unfit.Fill(FileCheck.Parse("Row"), Scope("Row", "Number"), Owning) is ""
+	Valued.Fill(FileCheck.Parse("true then 1 else Twice"), Scope(Implicit.Value, "Count"), None) is Missing
+	Valued.Fill(FileCheck.Parse("Twice"), None, Owning) is Missing
+	Valued.Fill(FileCheck.Parse("Twice"), None, None) is ""
+	Valued.Fill(FileCheck.Parse("Twice(2)"), None, Owning) is ""
 	Unfit.Fill(FileCheck.Parse("Row(1)"), None, Owning) is "" and Unfit.Fill(FileCheck.Parse("true"), None, Owning) is ""
 	isHolder = node.text is in (Keyword.Then, Keyword.Else) or node.Kind is in valued
 	for isHolder then node.children else List(Node)
 		if Fill(value, scope, current) is not ""
 			return Fill(value, scope, current)
-	isType = node.Kind is in (NodeKind.Identifier, NodeKind.Type) and inference.types.IsKnown(node.text)
+	isType = node.Kind is in (NodeKind.Identifier, NodeKind.Type) and IsType(node.text)
 	isNamed = scope.TypeOf(node.text) is not "" or current.TypeOf(node.text) is not ""
-	if isType is false or isNamed or inference.ConstantOf(current.owner, node.text) is not ""
+	if isType is false or inference.ConstantOf(current.owner, node.text) is not ""
 		return ""
-	unfilled = Composition(inference.types).FindUnset(node.text)
-	unfilled is "" then "" else needsInstance + unfilled + fillHint + node.text + "(...)"
+	unfilled = isNamed then "" else Composition(inference.types).FindUnset(node.text)
+	unset = needsInstance + unfilled + fillHint + node.text + "(...)"
+	unfilled is "" then Issue(node.text, scope, current, true) else unset
 Share(names Texts, others Texts) Texts
 	BareCalls.Share(("a", "b"), ("b", "c")) is ("b")
 	for names
