@@ -52,9 +52,9 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	if known.Length is 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	before = Process.Elapsed
+	checked = BinarySources(files).Stamped
 	inference = Inferred.types.names is ResolveCheck.TypeNames(files) then Inferred else InferenceDisk(root).Load(files)
 	Phases.Report("Frontend / type inference", before)
-	checked = BinarySources(files).Stamped
 	knownTypes = isSaving then LinkCache(root).At(files, checked.stamps, noTypes, false) else noTypes
 	prepared = MethodGroups.Prepare(FileCompiler(value, Known = knownTypes), files, root, inference)
 	linked = prepared.Build(path, root, files, inference, withTests, knownTypes, checked.Indexed)

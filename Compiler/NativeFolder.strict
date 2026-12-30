@@ -123,6 +123,7 @@ Collect(path Text, root Text) List(TypeEntry)
 	folders = Directory.Exists(path) and isRecursive then ResolveCheck.Tree(path) else List(Text) + path
 	chunks = NativeChunks.Of(folders, File(NativeCompiler.Executable(root, Process.Current.executable)).Exists)
 	files = chunks.Length > 1 then SourceFiles(root).Of(FileCompiler.Normalize(chunks(0)(0)), Paths(path)) else List(Text)
+	sourced = BinarySources(files).Stamped
 	counted = NativeChunks(selection).Compile(chunks, root, NativeBuild.Output(path, false), files)
 	mutable mains = List(Mutable(TypeEntry))
 	mutable used = List(Mutable(TypeEntry))
@@ -131,7 +132,7 @@ Collect(path Text, root Text) List(TypeEntry)
 			return List(TypeEntry)
 		mains = mains + Leading(value, chunks(index).Length)
 		used = used + value
-	chunks.Length > 1 then FolderBuild(files).SeedLinks(Merge(mains, used), root) else Merge(mains, used)
+	chunks.Length > 1 then FolderBuild.SeedLinks(Merge(mains, used), root, sourced) else Merge(mains, used)
 Qualify(types List(TypeEntry), paths Texts, root Text) List(TypeEntry)
 	NativeFolder.Qualify(Greeting, Hellos, ".").First.Name is "Strict/Examples/HelloLogger"
 	NativeFolder.Qualify(Greeting, ("Math/Vector3.strict", Hellos.First), ".").First.Name is "Strict/Examples/HelloLogger"
