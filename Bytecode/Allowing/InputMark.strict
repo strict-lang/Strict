@@ -14,6 +14,10 @@ constant backslash = "\\"
 constant listed = "l\t" + folder + "\t*.txt\t"
 constant plain = 3
 constant bytesPlace = 4
+Lines(path Text) Texts slow
+	isWritten and InputMark.Lines(input) is ("abc") and InputMark.Lines(folder + "/No.txt").Length is 0
+	read = File(path).Exists then File(path).ReadText else ""
+	read is Error then List(Text) else read.Trim.Lines
 IsKnown Boolean
 	InputMark("inputs\n").IsKnown and InputMark("").IsKnown is false
 	InputMark("unknown\tstrict_time_now").IsKnown is false

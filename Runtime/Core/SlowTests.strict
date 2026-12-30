@@ -27,8 +27,7 @@ Pass(path Text, unit Text) slow
 		File(Marker(path)).Write(List(Text) + unit)
 IsPassed(path Text) Boolean slow
 	SlowTests.IsPassed("Missing.strict") is false
-	marker = File(Marker(path))
-	lines = marker.Exists then marker.ReadText.Trim.Lines else List(Text)
+	lines = InputMark.Lines(Marker(path))
 	if lines.Length is 0 or lines.First is not Unit(path).Trim
 		return false
 	lines.Length is 1 or InputMark(Text.Combine(lines.Slice(1, lines.Length - 1), "\n") + "\n").IsChanged is false
@@ -36,9 +35,10 @@ Note(path Text, inputs Text) slow
 	SlowTests.Pass(noted, SlowTests.Unit(noted)) is not Error and SlowTests.IsPassed(noted)
 	SlowTests.Note(noted, "inputs\n") is not Error and SlowTests.IsPassed(noted)
 	SlowTests.Note(noted, "unknown\ta") is not Error and SlowTests.IsPassed(noted) is false
-	marker = File(Marker(path))
-	if marker.Exists and inputs is not ""
-		ignore(marker.Write((List(Text) + marker.ReadText.Trim.Lines.First) + inputs))
+	File(SlowTests.Marker(noted)).Write("") is not Error and SlowTests.Note(noted, "inputs\n") is not Error
+	lines = InputMark.Lines(Marker(path))
+	if lines.Length > 0 and inputs is not ""
+		ignore(File(Marker(path)).Write((List(Text) + lines.First) + inputs))
 NativeNote(path Text) Text slow
 	SlowTests.NativeNote("Missing.strict") is ""
 	SlowTests.NativeNote("Runtime/Core/SlowTests.strict") is ""
