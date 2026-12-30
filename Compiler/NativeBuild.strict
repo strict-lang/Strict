@@ -86,12 +86,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	Build(base, program, Toolchain(Platform.Current, root, natives, isWeb), isCounting)
 Emit(base Text, root Text) Text
 	started = Process.Elapsed
-	isPlain = isReleased is false and isWeb is false and isAndroid is false and isIOS is false
-	if isPlain
-		Process.ChangeVariable(ByteSpans.PlainCut, "1")
 	text = module.Text
-	if isPlain
-		Process.ChangeVariable(ByteSpans.PlainCut, "")
 	Phases.Report("MLIR emission", started)
 	before = Process.Elapsed
 	fitted = EditedModule(module.memory.module, base).Fit(value, text)

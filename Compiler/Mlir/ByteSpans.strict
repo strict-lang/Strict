@@ -1,6 +1,5 @@
 has function EmitFunction
 has position Number
-constant PlainCut = "STRICT_PLAIN_CUT"
 constant Values = StepFacts.Looped + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
 constant Valuing = ByteSpans(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", Values)), 1)
 constant Indexes = StepFacts.Looped + (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "value", (2, 1, -1)), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
@@ -115,8 +114,7 @@ Store(element Text, pointer Text) Texts
 	Singling.Store("%e", "%p") is Single and Flattening.Store("%e", "%p") is Single
 	if (KernelChoice(function, position).IsCollected or KernelShape(function, position).Flattened > 0) is false
 		return List(Text) + (llvmStore + element + ", " + pointer + " : f64, !llvm.ptr")
-	helper = Process.Variable(PlainCut) is "1" then "@strict_byte_cut(" else "@strict_byte_packed("
-	byte = IrText.Indent + element + "b = func.call " + helper + element + ") : (f64) -> i8"
+	byte = IrText.Indent + element + "b = func.call @strict_byte_packed(" + element + ") : (f64) -> i8"
 	lanes = IrText.Indent + element + "b = arith.fptoui " + element + " : f64 to i32"
 	single = IrText.Indent + element + "b = arith.truncf " + element + " : f64 to f32"
 	converted = Items.Width is "f32" then single else (Items.Width is "i32" then lanes else byte)

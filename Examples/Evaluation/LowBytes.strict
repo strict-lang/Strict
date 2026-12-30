@@ -49,3 +49,30 @@ Early Bytes
 			return out
 		out = out + (value + quarter)
 	out
+EarlyReturn(stop Number, added Number) Bytes
+	LowBytes((601, 2 ^ 32 + 11, 1 / 0)).EarlyReturn(77, 257) is (90, 12, 0)
+	LowBytes((77, 10)).EarlyReturn(77, 257) is (1, 2)
+	for numbers
+		if value is stop
+			return (1, 2)
+		value + added
+Unbranch(skip Number, added Number) Bytes
+	LowBytes((601, 2 ^ 32 + 11, 1 / 0)).Unbranch(7, 257) is (90, 12, 0)
+	LowBytes((7, 10)).Unbranch(7, 257) is (11)
+	for numbers
+		if value is not skip
+			value + added
+Shorter(other Numbers, added Number) Bytes
+	LowBytes((601, 2 ^ 32 + 11, 1 / 0, 5)).Shorter((257, 258), 259) is (90, 13, 0, 8)
+	for numbers
+		if index < other.Length
+			value + other(index)
+		else
+			value + added
+Nest(inner Numbers) Bytes
+	LowBytes((601, 2 ^ 32 + 11, 1 / 0)).Nest((200, 57)) is (90, 12, 0)
+	for numbers
+		mutable total = value
+		for inner
+			total = total + value
+		total

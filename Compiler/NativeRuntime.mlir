@@ -24335,11 +24335,6 @@
     %byte = arith.trunci %whole : i32 to i8
     return %byte : i8
   }
-  func.func private @strict_byte_cut(%number: f64) -> i8 attributes {llvm.passthrough = ["alwaysinline"]} {
-    %bits = func.call @strict_number_bits(%number) : (f64) -> i64
-    %byte = arith.trunci %bits : i64 to i8
-    return %byte : i8
-  }
   func.func private @strict_two_half(%pair: f64, %shift: i64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %bits = arith.bitcast %pair : f64 to i64
     %shifted = arith.shrui %bits, %shift : i64
