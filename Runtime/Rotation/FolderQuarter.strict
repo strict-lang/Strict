@@ -4,7 +4,7 @@ has chosen Texts
 has direct = 0
 constant Small = 50
 constant ruleGuard = Process.Variable("STRICT_GUARD") is "1" or Process.Variable("CI") is not ""
-constant Whole = ruleGuard or BuildOutput.GateSuffix is not "" or Process.Variable("STRICT_ALL_TESTS") is "1"
+constant Whole = ruleGuard or BuildOutput.GateSuffix is not "" or BuildOutput.IsRelease
 constant isWindows = Process.OperatingSystem is "Windows"
 constant none = List(Text)
 constant folder = "obj/output/QuarterFolder"
@@ -14,11 +14,13 @@ constant isCleared = File(passing).Delete is not Error and File(stopped).Delete 
 constant Many = ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L")
 constant First = FolderQuarter.Start(isCleared then passing else "", Many, none)
 constant Stopped = FolderQuarter.Start(isCleared then stopped else "", Many, none)
-Force(strict Text, arguments Text) Text
+Force(strict Text, arguments Text, level = "1") Text
 	FolderQuarter.Force("strict", "check Math").EndsWith("check Math" + (isWindows then "" else "\""))
 	FolderQuarter.Force("strict", "check Math").IndexOf("STRICT_ALL_TESTS=1") > 0
-	onWindows = "/c set STRICT_ALL_TESTS=1&& \"" + strict + "\" " + arguments
-	isWindows then onWindows else "-c \"STRICT_ALL_TESTS=1 '" + strict + "' " + arguments + "\""
+	FolderQuarter.Force("strict", "check Math", BuildOutput.MissingTests).IndexOf("STRICT_ALL_TESTS=missing") > 0
+	setting = "STRICT_ALL_TESTS=" + level
+	onWindows = "/c set " + setting + "&& \"" + strict + "\" " + arguments
+	isWindows then onWindows else "-c \"" + setting + " '" + strict + "' " + arguments + "\""
 Of(tested Text, stale Texts, mutated Texts, isWhole Boolean) FolderQuarter slow
 	FolderQuarter.Of(folder, Many, none, false).Left.Length is 0
 	if Whole or isWhole or stale.Length <= Small

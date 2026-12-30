@@ -34,8 +34,7 @@ IsGreen(path Text) Boolean native
 	IsFileGreen(path, SourceFiles(root), cached)
 IsFileGreen(path Text, sources SourceFiles, stamps Dictionary(Text, Number), duplicates = DuplicateKey) Boolean slow
 	GroupCheck(".").IsFileGreen("./Missing.strict", SourceFiles("."), cached) is false
-	verdict = VerdictLog.Of(path)
-	if isRulesOnly is false and verdict.IsPassed(NamedFiles.None) is false and verdict.IsKept is false
+	if isRulesOnly is false and VerdictLog.Of(path).IsRemembered(stamps) is false
 		return false
 	stamp = File(RuleQuarter.Stamp(path))
 	if stamp.Exists is false or stamp.ReadText.StartsWith(RuleQuarter.CompilerPrefix) is false

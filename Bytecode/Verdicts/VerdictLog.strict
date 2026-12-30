@@ -74,6 +74,18 @@ IsPassed(named NamedFiles, isRerun = false) Boolean
 	Logging.IsPassed(NamedFiles.None) is false and Logging.IsPassed(NamedFiles.None, true) is false
 	marker.Write("") is not Error and Deciding.IsPassed(NamedFiles.None, true) and marker.Delete is not Error
 	named.IsPassed(cache.source, isRerun) or IsKept(named.stamps) and named.IsPassed(cache.source, isRerun, true)
+IsRemembered(known = Dictionary(Text, Number)) Boolean slow
+	constant marker = File(NamedFiles.Rerun(Logging.cache.source))
+	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew is not Error
+	Deciding.IsRemembered and FileUse.Single.IsWritten(spare + "9") and Deciding.IsRemembered
+	marker.Write("unknown\ttime") is not Error and Deciding.IsRemembered
+	marker.Write("inputs\ne\tobj/output/NoInput.txt\t0\n") is not Error and Deciding.IsRemembered
+	marker.Write("inputs\ne\tobj/output/NoInput.txt\t1\n") is not Error and Deciding.IsRemembered is false
+	marker.Delete is not Error and Deciding.IsRemembered
+	File(Logging.cache.Path).Delete is not Error and Deciding.IsRemembered is false
+	named = NamedFiles(Dictionary(Text, Boolean), known)
+	mark = File(NamedFiles.Rerun(cache.source))
+	mark.Exists and InputMark(mark.ReadText).IsOutdated then false else IsPassed(named, true)
 Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored

@@ -4,6 +4,7 @@ has strict = ""
 has isTrial = false
 has isPlain = false
 has way = TestWay
+has isFull = false
 constant AtOnce = 8
 constant UsedLine = 3
 constant shared = "./obj/output/Releasing/ReleaseShared.strict"
@@ -147,7 +148,8 @@ HasProblem(shown Text, paths Texts, deferred = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasProblem("nothing", List(Text)) is false
 	if paths.Length is 0
 		return false
-	args = FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\"")
+	level = isFull then "1" else BuildOutput.MissingTests
+	args = FolderQuarter.Force(strict, checkCommand + Text.Combine(paths, quotedJoin) + "\"", level)
 	HasFailed(shown, RunAsked(ToolRunner.Shell, args, deferred))
 RunAsked(tool Text, arguments Text, deferred = "", joined = "") ProcessResult slow
 	ReleaseFolder(Logger, user).RunAsked("missingTool", "a", "1", "App").exitCode is 127

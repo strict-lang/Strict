@@ -1,0 +1,101 @@
+has logger
+constant seconds = CommandLimit.Scale(120)
+constant way = "STRICT_RUN"
+constant variables = ("STRICT_SERVER", "STRICT_SLOT", "CI", LaterTests.Switch, way)
+constant home = Directory.Temporary + "/ReleaseTests_" + Process.Id
+constant build = "build Main.strict"
+constant release = build + " " + Process.OperatingSystem.Lower
+constant types = ("Low", "Reader", "User")
+constant mainFile = "Main.strict"
+constant lowFile = "Low.strict"
+constant dataFile = "data.txt"
+constant main = "has logger\nRun\n\tMain.Top is 5\n\tlogger.Log(Top)\nTop Number\n\tMain.Top is 5\n\tUser(1).Four"
+constant low = "has number\nFour Number\n\tLow(1).Four is 5\n\tnumber + 4\nSpare Number\n\t1"
+constant user = "has number\nFour Number\n\tUser(1).Four is 5\n\tLow(number).Four"
+constant reader = "has number\nRead Number\n\tFile(\"data.txt\").ReadText is \"7\"\n\tnumber"
+constant wrongLine = "Test failed: Low(1).Four is 5"
+constant wrongData = "Test failed: File(\"data.txt\").ReadText is \"7\""
+constant refused = "Release build refused"
+constant judged = "A release build runs the tests without a remembered green result, a red one refuses it"
+Run Number slow
+	CheckRunForms.Settle
+	kept = Values
+	for variables
+		Process.ChangeVariable(value, index is 0 then "0" else "")
+	Process.ChangeVariable(LaterTests.Switch, "0")
+	Judge
+	for variables
+		Process.ChangeVariable(value, kept(index))
+	logger.Log(judged)
+	0
+Values Texts
+	CheckRelease.Values.Length is variables.Length
+	for variables
+		Process.Variable(value)
+Judge slow
+	before = Directory.Current
+	Prepare
+	JudgeWay
+	JudgeKept
+	JudgeLine
+	JudgeInput
+	JudgeLater
+	Directory.Change(before)
+	Directory.Delete(home)
+Prepare slow
+	Directory.Create(home + "/.git")
+	Directory.Change(home)
+	File(mainFile).Write(main)
+	File(lowFile).Write(low)
+	File("User.strict").Write(user)
+	File("Reader.strict").Write(reader)
+	File(dataFile).Write("7")
+JudgeWay slow
+	Process.ChangeVariable(way, "vm")
+	Expect("test . unit", true, "All tests passed")
+	Process.ChangeVariable(way, "")
+	ExpectRan("Low Reader User ")
+JudgeKept slow
+	ExpectRan("")
+	File(mainFile).Write(main.Replace("Log(Top)", "Log(Top + 1)"))
+	ExpectRan("")
+	File(lowFile).Write(low.Replace("\t1", "\t2"))
+	ExpectRan("Low ")
+JudgeLine slow
+	File(lowFile).Write(low.Replace("+ 4", "+ 3"))
+	Expect(release, false, wrongLine)
+	Expect(release, false, wrongLine)
+	File(lowFile).Write(low)
+	Expect(release, true, "")
+JudgeInput slow
+	File(dataFile).Write("8")
+	Expect(release, false, wrongData)
+	File(dataFile).Write("7")
+	Expect(release, true, "")
+JudgeLater slow
+	Process.ChangeVariable(LaterTests.Switch, "")
+	File(lowFile).Write(low.Replace("+ 4", "+ 2"))
+	Expect(build, true, "Total: ")
+	Expect(LastTests.Asking, false, wrongLine)
+	Expect(release, false, wrongLine)
+ExpectRan(names Text) slow
+	before = Marks
+	Expect(release, true, "")
+	after = Marks
+	mutable ran = ""
+	for types
+		if after(index) is not before(index)
+			ran = ran + value + " "
+	if ran is not names
+		return Error("ReleaseRanOtherTests: " + ran + "instead of " + names)
+Marks Texts
+	CheckRelease.Marks.Length is 3
+	for types
+		"" + Directory.Newest("obj", value + ".*.strictbinary")
+Expect(command Text, isGood Boolean, wanted Text) slow
+	isLast = command is LastTests.Asking
+	result = isLast then KeptTests.Last(CheckTests.Tool) else Process.RunTool(CheckTests.Tool, command, seconds)
+	shown = result.Output + result.error
+	isTold = isGood or command is not release or refused is in shown
+	if (result.exitCode is 0) is not isGood or wanted is not in shown or isTold is false
+		return Error("ReleaseJudgedWrong: " + command + ": exit " + result.exitCode + "\n" + shown)
