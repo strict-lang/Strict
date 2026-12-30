@@ -3,6 +3,12 @@ constant seconds = CommandLimit.Scale(60)
 constant north = "North"
 constant south = "South"
 constant near = "Near"
+constant mugFile = "/Mug.strict"
+constant twins = "Twins"
+constant east = twins + "/East/Stock"
+constant west = twins + "/West/Stock"
+constant summedFirst = passed + "Stall(2).Sum is 12"
+constant untested = "has number\nPrice Number\n\tnumber * FACTOR"
 constant priced = "has number\nPrice Number\n\tMug(2).Price is WANTED\n\tnumber * FACTOR"
 constant measured = "has label Text\nPrice Number\n\tMug(\"four\").Price is WANTED\n\tlabel.Length * FACTOR"
 constant summed = "has count Number\nSum Number\n\tStall(2).Sum is WANTED\n\tMug(count).Price * count"
@@ -23,11 +29,12 @@ Judge slow
 	Join
 	Refuse
 	Compare
+	Pair
 	Directory.Change(home)
 Part slow
 	Write(north, (priced, summed), (3, 6, firstSum))
 	Write(south, (measured, joined), (1, 4, 5))
-	Expect(north, 0, (passed + "Mug(2).Price is 6", passed + "Stall(2).Sum is 12"))
+	Expect(north, 0, (passed + "Mug(2).Price is 6", summedFirst))
 	Expect(south, 0, (passed + "Mug(\"four\").Price is 4", passed + "Kiosk(\"ab\").Sum is 5"))
 Join slow
 	Write(north, (priced, summed), (5, 10, raisedSum))
@@ -45,6 +52,14 @@ Compare slow
 	File(near + "/Tile.strict").Write(tiled)
 	File(near + "/Shelf.strict").Write(shelved)
 	Expect(near + "/Shelf.strict", 0, List(Text) + "All tests passed in Near/Shelf.strict", " native")
+Pair slow
+	Write(east, (untested, summed), (3, 6, firstSum))
+	Write(west, (untested, summed), (5, 10, raisedSum))
+	Expect(twins, 0, (summedFirst, passed + raised))
+	Write(east, (priced, summed), (3, 6, firstSum))
+	Write(west, (priced, summed), (5, 7, raisedSum))
+	for 2
+		Expect(twins, 1, (failed + "Mug(2).Price is 7", "1 tests failed in " + west + mugFile))
 Write(folder Text, sources Texts, numbers Numbers) slow
 	NamesakeTests("").Write("obj/output/NamesakeTests", (priced, summed), (3, 6, firstSum)) is not Error
 	File("obj/output/NamesakeTests/Mug.strict").ReadText is "has number\nPrice Number\n\tMug(2).Price is 6\n\tnumber * 3"
@@ -52,7 +67,7 @@ Write(folder Text, sources Texts, numbers Numbers) slow
 	Directory.Create(folder)
 	mug = sources.First.Replace("FACTOR", "" + numbers.First)
 	user = folder is south then "Kiosk" else "Stall"
-	File(folder + "/Mug.strict").Write(mug.Replace(wanted, "" + numbers(1)))
+	File(folder + mugFile).Write(mug.Replace(wanted, "" + numbers(1)))
 	File(folder + "/" + user + ".strict").Write(sources.Last.Replace(wanted, "" + numbers.Last))
 Expect(folder Text, code Number, shown Texts, way = " unit") slow
 	ran = Process.RunTool(tool, "test " + folder + way, seconds)

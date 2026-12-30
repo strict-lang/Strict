@@ -4,6 +4,8 @@ has types TypeInference
 has root = "."
 constant Sample = SharedRun(Execute, BinarySources(List(Text)), InferenceCache.None.Result.joined)
 constant both = ("Examples/Sum.strict", "Examples/Greeter.strict")
+constant near = TypeEntry("Strict/Near/Same", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
+constant far = TypeEntry(near, methods = List(MethodEntry) + MethodEntry.Branching)
 Run(pending Texts, isQuiet Boolean) Answer slow
 	Sample.Run(List(Text), true).code is 0
 	IsShared(pending) then Together(pending, isQuiet) else Each(pending, isQuiet)
@@ -103,7 +105,8 @@ Joint(rounds List(LinkRound), path Text, isQuiet Boolean) FileCounts slow
 		if value.entries.Length > 0
 			entries = entries + value.entries
 			targets.Add(value.entries.First)
-	isJoint = targets.Length > 1 and targets.Length is rounds.Length and HasClash(entries) is false
+	isEach = targets.Length > 1 and LinkRound(LinkRound.Single, entries = targets).TypeNames.Unique.Length is rounds.Length
+	isJoint = isEach and HasClash(entries) is false
 	counted = isJoint then Count(entries, targets, path, isQuiet) else FileCounts.None
 	mutable counts = List(Number)
 	for rounds
@@ -125,12 +128,23 @@ Count(entries List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boole
 HasClash(entries List(TypeEntry)) Boolean
 	SharedRun.HasClash((TypeEntry("Strict/A/Choice", List(MemberEntry), List(MethodEntry)), TypeEntry.Kept)) is false
 	SharedRun.HasClash(SameNames.Sample.types) and SharedRun.HasClash((TypeEntry.Kept, TypeEntry.Kept)) is false
+	SharedRun.HasClash((near, far)) and SharedRun.HasClash((near, near)) is false
 	mutable owners = Dictionary(Text, Text)
 	for entries
 		short = value.Name.IndexOf("(") < 0 then TypeEntry.ShortName(value.Name) else value.Name
 		if short is in owners and owners(short) is not value.Name
 			return true
 		owners(short) = value.Name
+	HasOther(entries)
+HasOther(entries List(TypeEntry)) Boolean
+	SharedRun.HasOther((near, near)) is false and SharedRun.HasOther((near, far))
+	SharedRun.HasOther((near, TypeEntry(near, members = MemberEntry.LoggerMember)))
+	mutable known = Dictionary(Text, MethodEntry)
+	for type, method in entries, type.methods + MethodEntry("", type.members, "", List(InstructionEntry))
+		key = type.Name + "\n" + method.Name
+		if key is in known and known(key) is not method
+			return true
+		known(key) = method
 	false
 LogVerified(got Answer, path Text, isQuiet Boolean) Number
 	Sample.LogVerified(Answer(0, Dictionary(Text, TypeEntry)), "Examples/Sum.strict", true) is 0
