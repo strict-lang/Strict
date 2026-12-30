@@ -6,7 +6,7 @@ constant Sample = Gaps(TypeInference(KnownTypes.Sample, TypeInference.Limits))
 constant made = Node(NodeKind.Call, "Count", Node(NodeKind.Number, "1"), 7)
 constant naming = Parser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
 constant Making = ("Strict/Part", Implicit.From, "Part", "buffer", "light", "mask")
-constant plain = ("", "None", "Generic", TypeName.Number, TypeName.Boolean, TypeName.Text, "Byte", "Character", "Name")
+constant plain = ("", "None", TypeName.Number, TypeName.Boolean, TypeName.Text, "Byte", "Character", "Name")
 Close(node Node) Node
 	Gaps.Close(made).line is Closed and Gaps.Close(Node(NodeKind.Identifier, "a", List(Node), 7)).line is 7
 	Gaps.Close(Node(NodeKind.List, "", (made, made))).children.Last.line is Closed
@@ -34,6 +34,7 @@ IsShut(scope Scope) Boolean
 	scope.TypeOf(Shut.names.First) is not ""
 IsUnset(owner Text, type Text) Boolean
 	Sample.IsUnset("Text", "Count") and Sample.IsUnset("Text", TypeName.Number) is false
+	Sample.IsUnset("Text", "Generic") and Sample.IsUnset("Text", "") is false
 	Sample.IsUnset("Text", "Texts") is false and Sample.IsUnset("Text", "Dictionary(Text, Number)") is false
 	isListed = inference.types.IsPlural(type) or type.StartsWith("List(") or type.StartsWith("Dictionary(")
 	isOwn = inference.types.MethodsOf(owner).TypeOf(Implicit.From) is not ""
