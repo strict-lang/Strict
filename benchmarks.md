@@ -54,7 +54,7 @@ Baseline split sub-parts before optimization (`stage77` instrumentation, reverte
 
 The review took out two of these shortcuts: a waiting test keeps no old time any more (a tester of another strict could store its old red result) and each used file is looked up on the disk (a file deleted while clang runs could end the build with FileNotFound). The steps take the same time without them. The gain of the step used files comes from git, which runs beside `clang` now: both versions choose the same files, 0 of 61 in a committed project.
 
-All 7 due-test safety cases (changed file, changed test, red run before, killed build, file changed during build, two builds at once, second `strict` beside build) are covered in `Compiler/Checks/Incremental/CheckDueSafety.strict` via `Compiler/Checks/Outside/CheckLaterTests.strict`.
+All 8 due-test safety cases (changed file, changed test, red run before, killed build, file changed during build, two builds at once, second `strict` beside build, endless test + background settle on edit while spinning) are covered in `Compiler/Checks/Incremental/CheckDueSafety.strict` via `Compiler/Checks/Outside/CheckLaterTests.strict`.
 
 ## Batch-linking deferred tests from Pass 1 links (`DueBatch`)
 
@@ -64,7 +64,7 @@ Measured on AiServer, 2026-12-30. Step 1 baseline (`stage8` at `a5fd5d181`, `STR
 - `DeltaEngine` `Games/ArenaWars` (`Profile.strict` edit -> `ArenaWars.strict`): `body` `9353.0 + 18533.4 (10 files) = 27886.5 ms`; `const` `4455.0 + 5498.7 (3 files) = 9953.8 ms`; `member` `5248.2 + 20353.5 (6 files) = 25601.7 ms`.
 - `DeltaEngine` `Games/TorinsDefense` (`Hud.strict` edit -> `TorinsDefense.strict`): `body` `14366.8 + 60154.2 (17 files) = 74521.0 ms`; `const` `6611.7 + 80732.2 (33 files) = 87343.9 ms`; `member` `10331.0 + 94695.1 (36 files) = 105026.1 ms`.
 
-Paired 20 alternating ABBA runs (`stage0` at `a5fd5d181` vs `stage8` with `DueTests.SaveLinks` + `DueBatch` + `TestLanes` `SharedRun.Joint` + `PendingStore.SaveMain`/`Execute.Store` defer-renew fix) on separate warmed 61-file trial projects (`Core/Base0.strict` edits -> `Main.strict`, `STRICT_LATER=1`):
+Paired 20 alternating ABBA runs (`stage0` at `a5fd5d181` vs `stage8` at `432d1bef2` on separate warmed 61-file trial projects, `Core/Base0.strict` edits -> `Main.strict`, `STRICT_LATER=1`):
 
 | Edit kind | stage0 median (min..max; build + last) | stage8 median (min..max; build + last) | Delta | stage8 faster |
 | --- | --- | --- | --- | --- |
@@ -72,11 +72,21 @@ Paired 20 alternating ABBA runs (`stage0` at `a5fd5d181` vs `stage8` with `DueTe
 | Constant (`Factor`) | 2627.6 ms (2203.2..8728.4; 606.2 + 1936.4) | 1362.5 ms (1079.9..2380.6; 624.4 + 722.2) | -48.1% | 20/20 |
 | Member (`has extra`) | 3070.7 ms (1933.8..7994.6; 604.6 + 2212.1) | 1415.0 ms (920.9..2655.9; 715.6 + 651.3) | -53.9% | 20/20 |
 
-Paired single round on `DeltaEngine` `Games/ArenaWars` (`Profile.strict` edit -> `ArenaWars.strict`, warmed per compiler before edits, original bytes restored):
-- `body` (`+ 0`, 5/6 files): `stage0` `4957.4 + 7556.1 = 12513.6 ms` -> `stage8` `4024.4 + 2953.4 = 6977.8 ms` (`-44.2%`, `last -60.9%`).
-- `const` (`maximumPoints`, 4 files): `stage0` `2030.2 + 3145.7 = 5175.9 ms` -> `stage8` `6186.4 + 2943.3 = 9129.7 ms` (`last -6.4%`, `build` spiked on single run).
-- `member` (`has benchMember`, 9 files): `stage0` `4268.7 + 15185.7 = 19454.5 ms` -> `stage8` `4233.6 + 8392.1 = 12625.7 ms` (`-35.1%`, `last -44.7%`).
-- `Games/TorinsDefense` (`Hud.strict` `body`): `stage0` ran `6101.0 + 37133.3 = 43234.4 ms` (`10 files`); `stage8` timed out during its compiler-change warmup at the 5-minute tool limit (`Hud.strict` restored clean), so `TorinsDefense` post-fix runs were not completed.
+Paired 5-round `STRICT_LATER=0` comparison (`stage0` at `4a06b3c95` vs `stage8` at `3162c9e9f`, separate warmed 61-file trial projects) and `CheckEditSpeed.strict` on `stage8`:
+- `STRICT_LATER=0` (`build Main.strict`): `body` `1218.4` (`671.1..1852.0`) -> `1083.3 ms` (`691.9..1607.3`, `-11.1%`); `const` `665.8` (`565.4..1717.0`) -> `696.6 ms` (`506.0..723.5`, `+4.6%`); `member` `1018.5` (`846.8..2941.9`) -> `693.9 ms` (`583.2..979.4`, `-31.9%`).
+- `CheckEditSpeed.strict`: candidate `1.178 s` vs installed `1.183 s` (`allowed 1.823 s`), pull of many files `1.881 s` (`allowed 3.688 s`).
+
+Paired single round and 5-round profiled `const` follow-up on `DeltaEngine` `Games/ArenaWars` (`Profile.strict` -> `ArenaWars.strict`, warmed per compiler, original bytes restored):
+- Single round (`stage0` at `a5fd5d181` vs `stage8`): `body` `4957.4 + 7556.1 = 12513.6 ms` -> `4024.4 + 2953.4 = 6977.8 ms` (`-44.2%`, `last -60.9%`); `const` `2030.2 + 3145.7 = 5175.9 ms` -> `6186.4 + 2943.3 = 9129.7 ms`; `member` `4268.7 + 15185.7 = 19454.5 ms` -> `4233.6 + 8392.1 = 12625.7 ms` (`-35.1%`, `last -44.7%`).
+- `ArenaWars` `const` (`maximumPoints`, 5 profiled rounds each on `stage0` at `4a06b3c95` vs `stage8` at `432d1bef2`): `stage0` median `build 6324.1 + last 5475.1 = 13709.7 ms` (`5112.4..16323.2`) -> `stage8` median `build 5662.8 + last 2936.7 = 8832.4 ms` (`4730.2..11251.5`, `-35.6%` total, `last -46.4%`). Both compilers hit `Dependency inventory (575 inputs)` and re-linked `358-359` types (`1.03-1.58 s`) on `r=0..2` (`stage8` `r=0` also spent `1.78 s` in cold `Host lowering`), before `r=3..4` hit `Dependency inventory (1 of 575 inputs)` (`build 2.37-2.80 s`, except `stage8` `r=3` `link cache save 1.89 s` -> `build 4.05 s`). The earlier single-round `5.2 s -> 9.1 s` came from `stage0` hitting the `1 of 575` build (`2.03 s`) while `stage8` ran cold `359`-type linking + `Host lowering` (`6.19 s` build, `last 2.94 s`).
+
+`DeltaEngine` `Games/TorinsDefense` (`Hud.strict` -> `TorinsDefense.strict`, 3 rounds per compiler, `stage0` at `4a06b3c95` vs `stage8` at `3162c9e9f`; `stage0` `const` `r=1..2` and `member` `r=0..2` ran beside SoulCraft builds/graphics after 16:38):
+
+| Edit kind | stage0 median (min..max; build + last) | stage8 median (min..max; build + last) | Delta |
+| --- | --- | --- | --- |
+| Body (`IndexOf(" ")`) | 97044.6 ms (40419.8..105879.9; 11985.7 + 85058.8, 10-48 files) | 23966.9 ms (23468.2..38212.2; 6630.7 + 17336.2, 10-11 files) | -75.3% |
+| Constant (`smallSize`) | 87519.1 ms (55766.4..166432.8; 20142.7 + 67376.3, 10-34 files) | 50112.9 ms (42184.3..52973.8; 20123.9 + 28118.3, 11 files) | -42.7% |
+| Member (`has benchMember`) | 205832.6 ms (181389.3..234187.7; 62754.2 + 143077.8, 40-46 files) | 77004.2 ms (72668.5..92862.0; 13447.2 + 63556.9, 40 files) | -62.6% |
 
 ## Inference and record copies
 
