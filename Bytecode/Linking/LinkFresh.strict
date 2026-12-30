@@ -45,7 +45,9 @@ Precompile(signed Texts, positions Dictionary(Text, Number), fresh = List(Text),
 	generated = Generate(compile, targets, absents, read)
 	mutable compiled = Dictionary(Text, TypeEntry)
 	for targets
-		compiled.Add(value, generated(index))
+		isApart = ClashCheck.Apart(absents(index)).Length > 0
+		entry = isApart then compile.Compile(Signature(value).Type, absents(index)) else generated(index)
+		compiled.Add(value, entry)
 	compiled
 Absents(compile LinkCompile, fresh Texts) List(Texts)
 	Single.Absents(LinkCompile(Single.round.linker), Logging).Length is 1
@@ -69,10 +71,8 @@ Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)
 		absent = absents(index)
 		infer = Infer(compile, type)
 		whole = Linker.IsChecking or IsWhole(value) and compile.Own(type).Name is ""
-		if ClashCheck.Apart(absent).Length > 0
-			compile.Compile(type, absent)
-		else
-			IsReady(compile, value, absent) then compile.Generate(type, read(index), absent, infer, whole) else Unknown
+		isPlain = ClashCheck.Apart(absent).Length is 0 and IsReady(compile, value, absent)
+		isPlain then compile.Generate(type, read(index), absent, infer, whole) else Unknown
 Infer(compile LinkCompile, type Text) TypeInference
 	Single.Infer(LinkCompile.Sample, "Strict/Logger") is Linker.Sample.main.inference
 	constant empty = LinkCompile(Linker.Sample, Dictionary(("Strict/Logger", TypeInference.NoInference)))
