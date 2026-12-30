@@ -52,7 +52,7 @@ Prepare(folder Text) slow
 	Directory.Change(folder)
 	ignore(Process.RunTool("git", "init -q"))
 	File(mainFile).Write(game)
-	File("Other.strict").Write(other)
+	File("Twin.strict").Write(other)
 	File("Slow.strict").Write(slow)
 	for foreign
 		File(value).Write(mine)
@@ -62,7 +62,7 @@ Score(points Number) Text
 Commands(points Number) List(Texts)
 	CheckSweep.Commands(5).Length is 6 and CheckSweep.Commands(5).First is ("build Game.strict", "")
 	(
-		("build Game.strict", ""), ("Other.strict", "other " + points), ("test Engine", "passed"),
+		("build Game.strict", ""), ("Twin.strict", "other " + points), ("test Engine", "passed"),
 		("Slow.strict", "slow " + points), (sweep, ""), (sweep, "")
 	)
 Judge(start Number) slow
