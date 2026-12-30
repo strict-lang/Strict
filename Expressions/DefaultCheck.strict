@@ -42,6 +42,8 @@ constant loopNameMustNot = "LoopNameMustNotBeDeclared: "
 constant hiding = "VariableHidesMemberUseDifferentName: "
 constant hidden = ("constant empty = 1", "Run", "\tempty = 2", "\tempty")
 constant constantText = "constant "
+constant Lettered = DefaultCheck(ArgumentTypes.Sizing.inference)
+constant surplus = "TooManyArguments: Letter got 2 of 1"
 constant absent = "ConstantNotFound: Count.Missing"
 CheckSupport(path Text, lines Texts) Texts
 	coupled.CheckSupport("A", List(Text) + "has pair Couple").Length is 1
@@ -198,7 +200,7 @@ Issue(tokens Texts, owned = List(Text)) Text
 		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
 	told = tokens(2) is "=" then "" else HeaderTokens(tokens).DeclaredType(1)
 	misfit = MemberConstants(inference).Misfit(tokens(1), told, node)
-	misfit is "" then Missing(node) else misfit
+	misfit is "" then Refuse(node) else misfit
 HeaderIssue(header HeaderTokens) Text
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(a = 1, x = Count.Missing)").Tokens)) is absent
 	Counting.HeaderIssue(HeaderTokens(Tokenizer("Go(x = Count(1, 2).Missing)").Tokens)) is absent
@@ -208,23 +210,25 @@ HeaderIssue(header HeaderTokens) Text
 	entries = HeaderEntries(header)
 	for "=" is in header.tokens then header.ParametersEnd else 0
 		given = header.IsParameterStart(index) then entries.Default(index) else List(Text)
-		missing = given.Length > 0 then Missing(Parser(given).Parse) else ""
 		type = header.ParameterType(index)
 		written = given.Length > 0 then Parser(given).Parse else Node(NodeKind.Text, "")
 		isTold = given.Length > 0 and header.tokens(index + 1) is not "="
 		misfit = MemberConstants(inference).Misfit(header.tokens(index), isTold then type else "", written)
-		if missing + misfit is not ""
-			return missing + misfit
+		issue = given.Length is 0 or misfit is not "" then misfit else Refuse(written)
+		if issue is not ""
+			return issue
 	""
-Missing(node Node) Text
-	Counting.Missing(Parser(Tokenizer("Count.Missing").Tokens).Parse) is absent
-	Counting.Missing(Parser(Tokenizer("Count.Limit").Tokens).Parse) is ""
-	Counting.Missing(Parser(Tokenizer("Count.number").Tokens).Parse) is ""
+Refuse(node Node) Text
+	Counting.Refuse(Parser(Tokenizer("Count.Missing").Tokens).Parse) is absent
+	Counting.Refuse(Parser(Tokenizer("Count.Limit").Tokens).Parse) is ""
+	Counting.Refuse(Parser(Tokenizer("Count.number").Tokens).Parse) is ""
 	Counting.IsWrapper(Parser(Tokenizer("Number(Count(1, 2))").Tokens).Parse) is false
+	Lettered.Issue(Tokenizer("has size = Letter(\"a\", \"b\")").Tokens) is surplus
+	Lettered.HeaderIssue(HeaderTokens(Tokenizer("Go(size = Letter(\"a\", \"b\"))").Tokens)) is surplus
 	owner = node.Kind is NodeKind.Member then node.children(0).text else ""
 	isUnknown = inference.types.IsKnown(owner) and inference.ConstantOf(owner, node.text) is ""
 	isMissing = isUnknown and inference.types.MemberType(owner, node.text) is "Unknown"
-	isMissing then "ConstantNotFound: " + owner + "." + node.text else ""
+	isMissing then "ConstantNotFound: " + owner + "." + node.text else MemberConstants(inference).Misuse(node)
 IsConstant(node Node) Boolean
 	Counting.IsConstant(Parser(Tokenizer("Count.Limit").Tokens).Parse)
 	Counting.IsConstant(Parser(Tokenizer("-1 + 2").Tokens).Parse)

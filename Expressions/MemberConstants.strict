@@ -85,6 +85,16 @@ Misfit(name Text, type Text, given Node) Text
 		return ""
 	limit = ", a " + type + " holds the whole numbers 0 to " + (values to Number - 1)
 	"DefaultDoesNotFit: " + name + " " + type + equals + given + limit
+Misuse(given Node) Text
+	Sizing.Misuse(FileCheck.Parse("Letter(\"a\", \"b\")")) is "TooManyArguments: Letter got 2 of 1"
+	Sizing.Misuse(FileCheck.Parse("Count(Letter(\"a\", \"b\"))")) is "TooManyArguments: Letter got 2 of 1"
+	Sizing.Misuse(FileCheck.Parse("Count(\"a\")")) is mismatch + "Count got a Text for a Size"
+	Sizing.Misuse(FileCheck.Parse("Letter(\"a\")")) + Sizing.Misuse(Node.One) is ""
+	for given.children
+		inner = Misuse(value)
+		if inner is not ""
+			return inner
+	ArgumentTypes(inference).Issue(given, KnownTypes.NoMembers, KnownTypes.NoMembers)
 Mistype(name Text, type Text, given Node) Text
 	constant pair = Parser("(", "1", ",", "2", ")").Parse
 	Lighting.Mistype("level", TypeName.Number, pair).StartsWith("DefaultTypeMismatch: level")
