@@ -61,7 +61,7 @@ Definition(owner Text, name Text) Node
 	ownScope = Scope(("self type", CodeBlock.ErrorMarker), (owner, name))
 	pathed = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(0, tokens.Length), ownScope, ownMethods)
 	outered = folding.Outer(pathed)
-	folding.Qualify(ConstantCalls(inference).Unshadow(outered, ownScope, ownMethods))
+	Gaps.Close(folding.Qualify(ConstantCalls(inference).Unshadow(outered, ownScope, ownMethods)))
 IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	Growing.HasCall(Node(NodeKind.MethodCall, "Plain", Node(NodeKind.Type, "Count")))
 	Growing.HasCall(Node(NodeKind.Binary, "+", (Value, Node(NodeKind.Member, "Started", Node(NodeKind.Type, "Count")))))

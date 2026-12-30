@@ -278,12 +278,14 @@ Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 	mutable arguments = List(Mutable(Number))
 	for Range(ArgumentStart(node), call.children.Length)
 		position = value - ArgumentStart(node)
-		stepped = hasStep and StepRounding(outer).StepFor(call, owner, position, call.children(value)) is not ""
-		result = stepped then StepRounding(outer).StepArgument(
+		isUnset = call.children(value).Kind is NodeKind.Missing
+		isStep = hasStep and isUnset is false
+		stepped = isStep and StepRounding(outer).StepFor(call, owner, position, call.children(value)) is not ""
+		result = isUnset then result else stepped then StepRounding(outer).StepArgument(
 			call.children(value), block.nextId, result
 		) else Elements.Argument(call.children(value), position, parameters, result)
-		arguments.Add(result.Result)
-	invoked = result.Load(InstructionEntry.Invoke(result.register, signature, arguments, instance))
+		arguments.Add(isUnset then Gaps.Closed else result.Result)
+	invoked = result.Load(Gaps.Invoke(result.register, signature, arguments, instance))
 	hasStep then invoked.Joined(StepRounding.ResultPrefix + block.nextId, block.nextId) else invoked
 ArgumentStart(node Node) Number
 	Plain.Owner(Node(NodeKind.Call, "B"), CodeBlock.Empty) is "B"

@@ -1,0 +1,37 @@
+has start Number
+has sheaf Sheaf
+has Levels Numbers
+has Hours Numbers
+constant kept = Rick(1)
+constant leveled = Rick(1, Levels = (4, 5))
+constant filled = Rick(2, Sheaf((7, 8), "c"))
+constant copied = Rick(2, sheaf = Sheaf(Rick(1).sheaf, marks = (1, 2)))
+constant given = Sheaf((1, 2, 3), "a")
+constant unset = Error("MemberNeedsInstance")
+Held Number
+	Rick(1, given).Held is unset
+	Rick(1, given, 4).Held is unset
+	kept.sheaf.Count
+Level Number
+	Rick(1, given, 4).Level is unset
+	leveled.sheaf.Count + leveled.Levels.Length
+Copy Number
+	Rick(1, given).Copy is unset
+	copied.sheaf.Count
+Mend(more Numbers) Number
+	Rick(1, given).Mend((1, 2)) is unset
+	Sheaf(Rick(more.Length).sheaf, Weights = more).Count
+Whole Number
+	Rick(1, given).Whole is 3
+	filled.sheaf.Count
+Count(more Numbers) Number
+	Rick(1, given).Count((1, 2)) is 4
+	Rick(1).Count(5) is unset
+	Rick(4, Levels = more).sheaf.Count
+Gap(more Numbers) Number
+	Rick(1, given).Gap((1, 2)) is unset
+	Rick(more.Length).sheaf.Count
+Default(more = kept) Number
+	Rick(1, given).Default(Rick(1, given)) is 4
+	Rick(1, given).Default is unset
+	more.sheaf.Count
