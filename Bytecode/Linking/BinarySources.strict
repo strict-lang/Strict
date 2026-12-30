@@ -15,7 +15,7 @@ constant heldPath = "obj/output/HeldStamp.strict"
 constant heldFirst = File(heldPath).InMemory("Run\n\t1") is not Error then BinarySources.Stamp(heldPath) else 0
 constant isOtherHeld = heldFirst > 0 and File(heldPath).InMemory("Run\n\t2") is not Error
 constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(midPath) else 0
-constant CompilerStamp = InstalledLibrary.Join(Identify(Process.Current.executable), TypeSource.Root)
+constant CompilerStamp = InstalledLibrary.Own.Join(Identify(Process.Current.executable))
 constant strictExtension = ".strict"
 constant nativeAdder = "./Examples/NativeAdd/native/Adder.c"
 constant tooLong = "./Compiler/Shipped/native/../../NativeRuntime.mlir"
@@ -172,7 +172,7 @@ Identify(executable Text) Number
 	BinarySources.Identify(Compiled) is 42
 	File(sourcesFixture).Write("42\n1") is not Error
 	BinarySources.Identify(Compiled) is not 42
-	CompilerStamp is InstalledLibrary.Join(BinarySources.Identify(Process.Current.executable), Directory.Current)
+	CompilerStamp is InstalledLibrary.Own.Join(BinarySources.Identify(Process.Current.executable))
 	folder = Path(executable).PathOnly.text
 	recorded = Recall((folder is "" then "." else folder) + "/obj/Strict.sources", executable)
 	recorded is "" then BinarySources(List(Text) + executable).Stamped.stamps.First else recorded to Number

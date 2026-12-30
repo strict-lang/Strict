@@ -50,13 +50,15 @@ From(base Text) Text
 	InstalledLibrary.From(".") is "."
 	InstalledLibrary.From(Directory.Current) is Directory.Current
 	place is "" or IsInside(Directory.Current, base) then base else base + place
-Join(stamp Number, base Text) Number
-	InstalledLibrary.Join(5, home) is InstalledLibrary.Join(5, home) and InstalledLibrary.Join(5, home) > 0
-	InstalledLibrary.Join(5, home) is not InstalledLibrary.Join(5, copied)
-	InstalledLibrary.Join(5, ".") is InstalledLibrary.Join(5, Directory.Current)
-	InstalledLibrary.Join(0, home) is 0
-	placed = RealPath.Key(TypeSource.Absolute(base))
-	stamp is 0 then 0 else (stamp + HashCode(placed).Absolute) % range
+Base Text slow
+	InstalledLibrary("Compiler/strict.exe").Base is InstalledLibrary("./strict.exe").Base
+	InstalledLibrary("./strict.exe").Base is RealPath.Of(".") and sample.Base is RealPath.Of("obj/output")
+	folder = RealPath.Of(Home is "" then "." else Home)
+	File(folder + "/Any.strict").Exists then folder else Path(folder).PathOnly.text
+Join(stamp Number) Number slow
+	InstalledLibrary("./strict.exe").Join(5) is InstalledLibrary("Compiler/strict.exe").Join(5)
+	InstalledLibrary("./strict.exe").Join(5) is not sample.Join(5) and sample.Join(5) > 0 and sample.Join(0) is 0
+	stamp is 0 then 0 else (stamp + HashCode(RealPath.Key(Base)).Absolute) % range
 IsInside(current Text, base Text) Boolean
 	InstalledLibrary.IsInside("C:\\s\\Strict\\Math", home) and InstalledLibrary.IsInside(home, home)
 	InstalledLibrary.IsInside(home + "Comfy", home) is false
