@@ -3,19 +3,19 @@ constant FilesPrefix = "files"
 constant dataDep = "obj/output/DataDep.csv"
 constant dataStamped = File(dataDep).Write("abc") is not Error then FilesPrefix + "\n" + StampFiles(List(Text) + dataDep) else ""
 StampFiles(paths Texts) Text slow
-	ReadDeps.StampFiles(List(Text) + "Missing.strict") is "./Missing.strict\t0:0"
+	ReadDeps.StampFiles(List(Text) + "Missing.strict") is "./Missing.strict\t0:0:0"
 	mutable lines = List(Mutable(Text))
 	for paths
 		norm = FileCompiler.Normalize(value)
 		lines.Add(norm + "\t" + FileStamp(norm))
 	Text.Combine(lines, "\n")
 FileStamp(path Text) Text slow
-	ReadDeps.FileStamp("Missing.strict") is "0:0"
+	ReadDeps.FileStamp("Missing.strict") is "0:0:0"
 	file = File(path)
 	if file.Exists is false
-		return "0:0"
+		return "0:0:0"
 	bytes = file.ReadBytes
-	bytes.Length + ":" + WholeFile("").Sum(bytes)
+	file.Modified + ":" + bytes.Length + ":" + WholeFile("").Sum(bytes)
 WriteMark(rerun File, state Text) slow
 	ReadDeps.WriteMark(File("obj/output/ReadDepsClean.rerun"), "clean") is not Error
 	if state is "impure"
@@ -27,8 +27,8 @@ WriteMark(rerun File, state Text) slow
 	else if rerun.Exists
 		ignore(rerun.Delete)
 IsFilesChanged(text Text) Boolean
-	ReadDeps.IsFilesChanged(FilesPrefix + "\nMissing.strict\t0:0") is false
-	ReadDeps.IsFilesChanged(FilesPrefix + "\nMissing.strict\t5:1")
+	ReadDeps.IsFilesChanged(FilesPrefix + "\nMissing.strict\t0:0:0") is false
+	ReadDeps.IsFilesChanged(FilesPrefix + "\nMissing.strict\t5:1:1")
 	IsFilesChanged(dataStamped) is false and File(dataDep).Write("abd") is not Error and IsFilesChanged(dataStamped)
 	lines = text.Split("\n")
 	for Range(1, lines.Length)
