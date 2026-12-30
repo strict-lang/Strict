@@ -177,7 +177,10 @@ Assign(node Node, block CodeBlock) Node
 	if node.Kind is NodeKind.Declaration
 		return isTyped then Convert(right, last.text, block) else right
 	target = node.children(0)
-	Convert(right, Rebinding(block.scope).Restore(target to Text, values.TypeOf(target, block)), block)
+	issue = InstanceCheck(values.inference).Assign(node, block.scope, values.methods, values.target.TypeName)
+	issue is "" then Convert(
+		right, Rebinding(block.scope).Restore(target to Text, values.TypeOf(target, block)), block
+	) else Error(issue)
 Convert(node Node, type Text, block CodeBlock) Node
 	Colored.Convert(newColorValue, "Color", CodeBlock.Empty).text is "Color"
 	Colored.Convert(NewColor, "ColorValue", CodeBlock.Empty).text is "to"
@@ -348,6 +351,9 @@ ConvertReturn(node Node, block CodeBlock) Node
 	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Pixelated) is Node(NodeKind.Return, "", Letter)
 	Plain.ConvertReturn(Node(NodeKind.Return, ""), Lettered) is Node(NodeKind.Return, "")
 	Plain.ConvertReturn(Letter, Lettered) is Letter
+	constant swapped = Node(NodeKind.Reassignment, "", (Letter.children.First, ValueCodegen.One))
+	Plain.Assign(swapped, Lettered) is not Error
+	Plain.Assign(swapped, Lettered.Declare(InstanceCheck.Marker, "Swap(Text)")) is Error
 	if node.Kind is not NodeKind.Return or node.HasValue is false
 		return node
 	returned = block.scope.TypeOf(CodeBlock.ReturnMarker)

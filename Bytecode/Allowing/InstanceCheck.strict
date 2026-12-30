@@ -110,6 +110,16 @@ Return(node Node, scope Scope, current Scope, declared Text) Text
 		return ""
 	statement = ScopedStatement(node, scope, 1)
 	Place(ReturnTypes(inference).Mismatch(node, statement, current, ("Value " + declared, "\tvalue")), name)
+Assign(node Node, scope Scope, current Scope, type Text) Text
+	constant renamed = Node(NodeKind.Reassignment, "", (count, Node(NodeKind.Text, "\"b\"")), 2)
+	Plain.Assign(renamed, Scope("count", "Count"), KnownTypes.NoMembers, "Kit") is ""
+	constant mismatch = "ReassignmentTypeMismatch: count is a Count, got a Text in Show(Count), Kit.strict:line 2"
+	Plain.Assign(renamed, given, KnownTypes.NoMembers, "Kit") is mismatch
+	Plain.Assign(renamed, given.With("count", TypeName.Any), KnownTypes.NoMembers, "Kit") is ""
+	Plain.Assign(Node(NodeKind.Reassignment, "", (count, count)), given, KnownTypes.NoMembers, "Kit") is ""
+	name = scope.TypeOf(Marker)
+	issue = Place(name is "" then "" else ReturnTypes(inference).Reassign(node, scope, current), name)
+	issue is "" then "" else issue + ", " + type + ".strict:line " + Line(node, scope)
 Place(issue Text, name Text) Text
 	InstanceCheck.Place("a Text for a Number", "Show") is "a Text for a Number in Show"
 	InstanceCheck.Place("a Any for a Number", "Show") is "" and InstanceCheck.Place("a A or B", "Show") is ""
