@@ -52,7 +52,7 @@ Run(folder Text, root Text, way = TestWay) Number native
 	KeptWarnings(folder).Tell(parts)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
-	issues = issues + ValidateParts(root, folder, parts).TestClean(issues is 0, way)
+	issues = issues + Folders.TestFolder(folder, root, way)
 	Phases.Ask("Ran the tests of " + folder, tested)
 	if partsIssues is 0 and issues > 0
 		RuleQuarter(folder, parts).Forget(isSingle then (single.Length > 0 then single else parts) else parts)

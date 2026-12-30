@@ -61,7 +61,6 @@ constant isSurvivorWritten = File(survivor).Write("Go Number\n\t1") is not Error
 constant isSurvivor = isSurvivorWritten and MutationCache(survivor).Save(List(Text) + survivedLine, MutationSources.Base) is not Error
 constant slowOnly = "obj/output/SlowOnly.strict"
 constant strictStage = "STRICT_STAGE"
-constant precheckedVar = "STRICT_PRECHECKED"
 constant seedPrefix = "seed"
 Run(arguments Texts) Number
 	paths = List(Text) + arguments(0)
@@ -268,7 +267,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		selection,
 		true,
 		judged,
-		isChecked = isPrechecked or Process.Variable(precheckedVar) is "1",
+		isChecked = isPrechecked,
 		vault = isSavingHomes then vault else LinkVault(vault, isSavingHomes = false),
 		edited = editedFiles
 	)
@@ -435,7 +434,7 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text), isCheck
 		false,
 		selection,
 		isSaving = isSeed is false,
-		isChecked = isChecked or Process.Variable(precheckedVar) is "1",
+		isChecked = isChecked,
 		Inferred = kept,
 		vault = isSavingHomes then LinkVault.Empty else LinkVault(isSavingHomes = false)
 	)
