@@ -117,7 +117,11 @@ Only(files List(BuiltFile), kind Text) List(BuiltFile)
 			value
 Tags Texts slow
 	Sample.Tags.First is BinarySources.CompilerStamp to Text
-	(BinarySources.CompilerStamp to Text, BinarySources.Identify(Installed) to Text)
+	stamp = BinarySources.Identify(Installed)
+	(
+		BinarySources.CompilerStamp to Text, InstalledLibrary.Join(stamp, home) to Text,
+		InstalledLibrary.Join(stamp, home + InstalledLibrary(Installed).Noted) to Text
+	)
 Installed Text
 	Sample.Installed.StartsWith(trial + "/strict") and SweepBuilds(Logger, trial, ".").Installed.StartsWith("./strict")
 	File(SweepBuilds(Logger, trial, TypeSource.Root).Installed).Exists
