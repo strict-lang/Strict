@@ -8,6 +8,8 @@ constant ignoring = Node(NodeKind.Ignore, "ignore", Greeting)
 constant BareError = Node(NodeKind.Identifier, "Error")
 constant Failing = Node(NodeKind.Call, "Error", Node(NodeKind.Text, "\"Failed\""))
 constant greetingPlusOne = Node(NodeKind.Binary, "+", (Greeting, ValueCodegen.One))
+constant Chosen = Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Keyword.Then, (Own, ValueCodegen.One)), Failing))
+constant turned = Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Keyword.Then, (Own, Failing)), ValueCodegen.One))
 constant inTest = CodeBlock.Empty.Declare(FailureMarker, "7")
 constant Counted = CodeBlock.Empty.Declare("a", "Count")
 constant Own = Node(NodeKind.Identifier, "a")
@@ -133,8 +135,12 @@ IsFailing(node Node, block CodeBlock) Boolean
 	Plain.IsFailing(Node(NodeKind.Binary, "else", (Node(NodeKind.Binary, "then", (Own, Greeting)), BareError)), Counted)
 	Plain.IsFailing(Node(NodeKind.Binary, "else", (Node(NodeKind.Binary, "then", (Own, BareError)), Greeting)), Counted)
 	Plain.IsFailing(Node(NodeKind.Binary, "-", (Own, Own)), ErrorScope.Numbered)
+	Plain.IsFailing(Chosen, Counted) and Plain.IsFailing(turned, Counted)
 	if node.text is Keyword.Else
-		return CanFail(node.children(0).children(1), block) or CanFail(node.children(1), block)
+		chosen = node.children(0).children(1)
+		other = node.children(1)
+		isError = values.TypeOf(chosen, block) is in ErrorTypes or values.TypeOf(other, block) is in ErrorTypes
+		return isError or CanFail(chosen, block) or CanFail(other, block)
 	if node.text is in ("to", Keyword.Then) or IsOverloaded(node, block)
 		return true
 	isList = ListFits(values.inference.types).IsList(values.TypeOf(node, block))

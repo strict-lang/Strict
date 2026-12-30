@@ -225,10 +225,13 @@ Refuse(node Node, scope Scope, current Scope) Text
 	coupled.Refuse(Parse("(\"a\", 1, 2)"), Counted, Counted) is ""
 	coupled.IsUntold("Character", "Number") and coupled.IsUntold("Character", "Couple") is false
 	coupled.Refuse(Parse("(Couple(1, 2), Couple(\"a\", 2), Couple(1, 3))"), Counted, Counted).EndsWith(untold)
+	coupled.Refuse(Parse("(Error(\"a\"), 5, 6)"), Counted, Counted).EndsWith("a Error and a Number" + untold)
+	coupled.Refuse(Parse("(Error(\"a\"), Error(\"b\"), Error(\"c\"))"), Counted, Counted) is ""
 	coupled.Refuse(Parse("(true, 1)"), Counted, Counted) is ""
 	kinds = node.Kind is NodeKind.List and node.children.Length > 2 then Unwrap(node, scope, current) else List(Text)
 	for first, second in kinds, kinds
-		if kinds.Index(first) < kinds.Index(second) and IsUntold(first, second)
+		isFailing = (Group(first), Group(second)) is in ((TypeName.Error, valued), (valued, TypeName.Error))
+		if kinds.Index(first) < kinds.Index(second) and (isFailing or IsUntold(first, second))
 			return "ListMustHaveOneType: " + node + " mixes a " + first + " and a " + second + untold
 	""
 Unwrap(row Node, scope Scope, current Scope) Texts
@@ -243,6 +246,7 @@ Unwrap(row Node, scope Scope, current Scope) Texts
 	kinds
 IsUntold(first Text, second Text) Boolean
 	coupled.IsUntold("Boolean", "Number") and coupled.IsUntold("Number", "Text") is false
+	coupled.IsUntold("Error", "Text") and coupled.IsUntold("Error", "Number") is false
 	coupled.IsUntold("Texts", "Text") and coupled.IsUntold("Numbers", "Texts") and coupled.IsUntold("Couple", "Text")
 	(coupled.IsUntold("Numbers", "Numbers") or coupled.IsUntold("Couple", "Number")) is false
 	Picking.IsUntold("Generics", "Text") is false and coupled.IsUntold("Couple", "Couple(Text, Number)") is false
@@ -256,11 +260,12 @@ IsUntold(first Text, second Text) Boolean
 	groups is not (recorded, recorded) or isApart
 Group(kind Text) Text
 	coupled.Group("Boolean") is valued and coupled.Group("Text") is "Text" and coupled.Group("Texts") is listed
-	coupled.Group("Couple") is recorded and coupled.Group("Generics") is "" and coupled.Group("Error") is ""
+	coupled.Group("Couple") is recorded and coupled.Group("Generics") is "" and coupled.Group("Error") is "Error"
 	if kind is in (TypeName.Number, TypeName.Boolean, TypeName.Character)
 		return valued
-	if kind is TypeName.Text or Composition(inference.types).IsRecord(kind)
-		return kind is TypeName.Text then kind else recorded
+	isWhole = kind is in (TypeName.Text, TypeName.Error)
+	if isWhole or Composition(inference.types).IsRecord(kind)
+		return isWhole then kind else recorded
 	ListFits(inference.types).IsList(kind) and kind is not in ("List", "Generics", "Anys") then listed else ""
 Condition(node Node, scope Scope, current Scope) Text
 	Typed.Condition(Odd, Flags, Counted) is "ConditionMustBeBoolean: number % 2 is a Number"

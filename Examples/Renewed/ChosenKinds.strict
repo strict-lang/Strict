@@ -1,4 +1,5 @@
 has mark Text
+constant nothing = Error("NothingChosen")
 Show(one Any, two Any, isFirst Boolean) Text
 	ChosenKinds("-").Show(5, "a", true) is "5-5"
 	ChosenKinds("-").Show(5, "a", false) is "a-a"
@@ -11,3 +12,13 @@ IsSecond(one Any, two Any, isFirst Boolean) Boolean
 	ChosenKinds("").IsSecond("a", 5, false)
 	ChosenKinds("").IsSecond(Character("c"), ("a", "b"), true) is false
 	(isFirst then one else two) is two
+Count(isFirst Boolean) Number
+	ChosenKinds("").Count(true) is 6
+	ChosenKinds("").Count(false) is nothing
+	kept = isFirst then "abc" else nothing
+	kept.Length + kept.Length
+Wrap(isFirst Boolean, one Any, two Any) Text
+	ChosenKinds("").Wrap(true, "ab", nothing) is "abab"
+	ChosenKinds("").Wrap(false, "ab", nothing) is nothing
+	kept = isFirst then one else two
+	mark + kept + kept
