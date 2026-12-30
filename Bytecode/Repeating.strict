@@ -61,7 +61,7 @@ Allow(loop Node, block CodeBlock) Node
 	Plain.Allow(Limited, CodeBlock.Empty) is Limited
 	mixed = InstanceCheck(values.inference).Loop(loop, block.scope, values.methods)
 	if mixed is not ""
-		return Error(mixed + ", " + values.target.TypeName + ".strict:line " + InstanceCheck.Line(loop, block.scope))
+		return Error(InstanceCheck(values.inference).Write(mixed, values.target.TypeName, loop, block.scope))
 	Hold(loop, block)
 Hold(loop Node, block CodeBlock) Node
 	Plain.Hold(Limited, CodeBlock.Empty) is Limited

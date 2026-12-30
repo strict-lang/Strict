@@ -1,6 +1,16 @@
 has function EmitFunction
 constant Counted = EmitBody(EmitFunction.Counter)
 constant wired = EmitBody(SerialFill.Texting.function)
+constant unknown = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		InstructionEntry(InstructionEntry.Invoke(0, ("Strict/Number", "Lost", "Strict/Number"), List(Number), -1), line = 4)
+	)
+)
 constant instance = "%instance"
 constant returned = "    return %"
 constant landing = "  ^bb6:"
@@ -112,7 +122,16 @@ HandBack(position Number, emitted Texts, tail Number) Texts
 StepLines(position Number, hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	Counted.StepLines(0, List(Number) + 0, EmitLines(EmitFunction.Counter)).Length is 0
 	isHidden = hidden.Length > 0 and position is in hidden
-	isHidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position, hasHanded)
+	isHidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Told(position, hasHanded)
+Told(position Number, hasHanded Boolean) Texts
+	Counted.Told(0, true) is Counted.Emit(0)
+	EmitBody(unknown).Told(0, true) is (unknown.Unsupport("call of Strict/Number.Lost") + ", Shape.strict:line 4")
+	emitted = Emit(position, hasHanded)
+	line = function.method.instructions(position).line
+	for line > 0 then emitted else List(Text)
+		if value.StartsWith("unsupported: ")
+			return List(Text) + (value + ", " + EmitLines(function).File(function.type) + ":line " + line)
+	emitted
 Emit(position Number, hasHanded = true) Texts
 	Counted.Emit(0).Length is 22
 	EmitBody(FilterEmit.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"

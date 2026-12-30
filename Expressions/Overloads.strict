@@ -244,7 +244,7 @@ Infer(node Node, instanceType Text, arguments Texts) Text
 		position < 0 then "" else types.parameters(position).TypeOf(node.text + typesText)
 	)
 	held = OpenElements(types)
-	isOpen = TypeName.Generic is in declared
+	isOpen = held.IsSettled(declared) is false
 	specialized = isOpen then Specialize(declared, parameters, arguments) else held.Return(declared, parameters, arguments)
 	specialized is declared then types.MemberType(instanceType, node.text) else Composition.Widen(specialized)
 Specialize(type Text, declared Texts, arguments Texts) Text
@@ -274,11 +274,12 @@ Fill(type Text, declared Texts, arguments Texts) Text
 	Picking.Fill("Dictionary(Generic, Generic)", both, List(Text) + "Text") is "Dictionary(Generic, Generic)"
 	Picking.Fill(genericList, both, ("List(Text, Number)", "Text")) is "List(List(Number or Text))"
 	Picking.Fill(genericList, List(Text) + "Number", List(Text) + "Number") is genericList
+	Picking.Fill("Box(Any)", List(Text) + TypeName.Any, List(Text) + "Text") is "Box(Text)"
 	mutable filled = type
 	for declared
-		at = filled.IndexOf(TypeName.Generic)
-		if value is TypeName.Generic and index < arguments.Length and at >= 0
-			rest = filled.Substring(at + TypeName.Generic.Length)
+		at = filled.IndexOf(value)
+		if value is in (TypeName.Generic, TypeName.Any) and index < arguments.Length and at >= 0
+			rest = filled.Substring(at + value.Length)
 			filled = filled.Substring(0, at) + Composition.Widen(arguments(index)) + rest
 	TypeName.Generic is in filled then type else filled
 Ambiguities(path Text, lines Texts) Texts

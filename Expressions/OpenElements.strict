@@ -9,6 +9,7 @@ constant Sample = OpenElements(
 	)
 )
 constant listed = "List("
+constant unsettled = (TypeName.Generic, "Generics", TypeName.Any, "Anys")
 constant Narrow = "List(Wrapped(Halver))"
 IsCollection(type Text) Boolean
 	Sample.IsCollection("Wrappeds") and Sample.IsCollection("Dictionary(Text, Wrapped)")
@@ -48,9 +49,40 @@ Fill(type Text, instance Text) Text
 	filled is element then type else wrapped
 IsOpen(type Text) Boolean
 	Sample.IsOpen("Wrapped") and Sample.IsOpen("List(Generic)") and Sample.IsOpen("Dictionary(Text, Wrapped)")
+	Sample.IsOpen("Wrapped(Any)")
 	(Sample.IsOpen("Halver") or Sample.IsOpen("Wrapped(Halver)") or Sample.IsOpen("")) is false
 	core = Core(type)
-	core.IndexOf("(") < 0 and TypeName.Generic is in types.MembersOf(core).types or TypeName.Generic is in type
+	core.IndexOf("(") < 0 and TypeName.Generic is in types.MembersOf(core).types or IsSettled(type) is false
+Renew(template Text, made Text, members Texts) Text
+	Sample.Renew("Wrapped(inner)", "Wrapped(Generic)", "inner") is "Wrapped(inner)"
+	Sample.Renew("Wrapped(count)", "Wrapped(Number)", "inner") is "Wrapped(Number)"
+	Sample.Renew("", "Wrapped(Number)", "inner") is "Wrapped(Number)"
+	Sample.Renew("Wrapped((inner, inner))", "Wrapped(Generics)", "inner") is ""
+	Sample.Renew("Wrapped(inner.Size)", "Wrapped", "inner") is ""
+	given = Instantiation(types).Arguments(template)
+	if given.Length > 0 and (given - members).Length is 0
+		return template
+	made.IndexOf("(") > 0 and IsSettled(made) then made else ""
+IsMade(declared Text, made Text) Boolean
+	Sample.IsMade("Wrapped", "Wrapped(Number)") and Sample.IsMade("Wrappeds", Narrow)
+	(Sample.IsMade("Wrapped", "Wrapped") or Sample.IsMade("Halver", "Wrapped(Halver)")) is false
+	made.StartsWith(declared + "(") or IsNarrowed(declared, made)
+Given(owner Text, method Text, arguments Texts) Text
+	OpenElements(Overloads.Labeler).Given("Labeler", "Labels", ("Numbers", TypeName.Number)) is "List(Numbers)"
+	OpenElements(Overloads.Labeler).Given("Labeler", "Labels", List(Text)) is "Numbers"
+	OpenElements(Overloads.Picking.types).Given("Picker", "Chosen", "Texts") is TypeName.Text
+	Sample.Given("Halver", "Missing", "Text") is ""
+	overloads = Overloads(types)
+	ordinal = overloads.Chosen(owner, method, arguments).Maximum(0)
+	declared = types.ParameterNames(types.ParameterScope(owner).TypeAt(method + " types", ordinal))
+	found = types.MethodsOf(owner).TypeAt(method, ordinal)
+	isOwn = types.BaseName(found) is types.BaseName(owner) or IsSettled(found)
+	filled = isOwn then found else overloads.Specialize(found, declared, arguments)
+	isOwn or IsSettled(filled) then filled else Instantiation(types).Fill(owner, filled)
+IsSettled(type Text) Boolean
+	Sample.IsSettled("Wrapped(Number)") and Sample.IsSettled("Wrapped(Generics)") is false
+	Sample.IsSettled("List(Anys)") is false and Sample.IsSettled("Company(AnyBox)")
+	(Tokenizer(type).Tokens - unsettled).Length is Tokenizer(type).Tokens.Length
 Return(type Text, declared Texts, arguments Texts) Text
 	Sample.Return("Wrapped", List(Text) + "Wrappeds", List(Text) + Narrow) is "Wrapped(Halver)"
 	Sample.Return("Wrapped", ("Wrapped", "Wrapped"), ("Wrapped(Halver)", "Wrapped(Text)")) is "Wrapped"

@@ -228,9 +228,11 @@ FindReturn(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator)
 	chosen = given.target.fullName is "" then Generator else given
 	returned = header.ReturnType
 	name = chosen.target.TypeName
-	resolved = inference.types.MethodsOf(name).TypeOf(header.tokens(0))
+	held = OpenElements(inference.types)
+	resolved = held.Given(name, header.tokens(0), header.ParameterTypes)
 	isTemplate = returned is inference.types.BaseName(name) and name.IndexOf("(") > 0
-	returned is "=" or isTemplate or resolved.EndsWith("/" + returned) then resolved else returned
+	isMade = held.IsMade(returned, resolved) and held.IsSettled(resolved)
+	returned is "=" or isTemplate or isMade or resolved.EndsWith("/" + returned) then resolved else returned
 Parameters(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) List(MemberEntry)
 	Hello.Parameters(HeaderTokens("Add", "(", "first", "Number", ")")).Length is 1
 	Hello.Parameters(HeaderTokens("Add", "(", "x", "=", "1", ")")).First.initial.Length is 1

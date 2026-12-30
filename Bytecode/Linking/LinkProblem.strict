@@ -4,6 +4,22 @@ constant untested = ", a value of several types only has the methods of Any, tes
 constant unknownType = "Strict/Unknown."
 constant untyped = ", its type is not known here, a result Generic needs a type with one Generic member: read the member itself"
 constant Sample = LinkProblem(LinkRound.Single)
+constant lined = LinkProblem(
+	LinkRound(
+		Linker.Sample,
+		TypeEntry(
+			"A",
+			List(MemberEntry),
+			MethodEntry(
+				"Run",
+				List(MemberEntry),
+				"None",
+				InstructionEntry(InstructionEntry.Invoke(0, ("Strict/B", "Go", "None"), List(Number), -1), line = 3)
+			)
+		),
+		List(Text)
+	)
+)
 Explain(target Text) Text
 	Sample.Explain("Strict/Missing.Go") is "UnresolvedLink: Strict/Missing.Go, there is no ./Missing.strict"
 	Sample.Explain("Strict/Logger.Go") is "UnresolvedLink: Strict/Logger.Go, taken from ./Logger.strict"
@@ -22,15 +38,26 @@ Explain(target Text) Text
 	misplaced.Length > 0 then misplaced.First else Judge(User(target)) + found + ", taken from " + path
 Place(target Text) Text
 	Sample.Place("Strict/B.Go") is " in ./Bytecode/A.strict" and Sample.Place("Strict/B.Missing") is ""
+	lined.Place("Strict/B.Go") is " in ./Bytecode/A.strict:line 3"
 	user = User(target)
-	user is "" then "" else " in " + user
-User(target Text) Text
-	Sample.User("Strict/B.Go") is "./Bytecode/A.strict" and Sample.User("Strict/B.Missing") is ""
-	names = round.TypeNames
+	user is "" then "" else " in " + user + Line(target)
+Line(target Text) Text
+	lined.Line("Strict/B.Go") is ":line 3" and lined.Line("Strict/B.Missing") is "" and Sample.Line("Strict/B.Go") is ""
+	methods = Owner(target) < 0 then List(MethodEntry) else round.entries(Owner(target)).methods
+	for method, step in methods, method.instructions
+		if step.line > 0 and target is in MethodEntry("", List(MemberEntry), "", step).Invoked
+			return ":line " + step.line
+	""
+Owner(target Text) Number
+	Sample.Owner("Strict/B.Go") is 0 and Sample.Owner("Strict/B.Missing") is Number.NotFound
 	for round.entries
 		if target is in value.Invoked
-			return round.linker.SourcePath(names(index))
-	""
+			return index
+	Number.NotFound
+User(target Text) Text
+	Sample.User("Strict/B.Go") is "./Bytecode/A.strict" and Sample.User("Strict/B.Missing") is ""
+	at = Owner(target)
+	at < 0 then "" else round.linker.SourcePath(round.TypeNames(at))
 Judge(user Text) Text slow
 	Sample.Judge("") is "" and Sample.Judge("./Missing.strict") is ""
 	File("obj/output/Misled.strict").Write("Run\n\tmissing.Go") is not Error

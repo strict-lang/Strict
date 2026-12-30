@@ -3,6 +3,7 @@ constant Marker = " instance"
 constant refused = ("ArgumentTypeMismatch", "MethodNotFound", "OperatorNeedsOneMember")
 constant Plain = InstanceCheck(TypeInference(KnownTypes.Sample, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant held = InstanceCheck(TypeInference(Composition.Partial.types, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant coupled = InstanceCheck(Instantiation.Inferring)
 constant given = Scope(("count", Marker), ("Count", "Show(Count)"))
 constant compared = (Keyword.Is, Keyword.IsNot, Keyword.IsIn, Keyword.IsNotIn)
 constant shown = compared + ("to", "+", "<", ">")
@@ -105,21 +106,42 @@ Return(node Node, scope Scope, current Scope, declared Text) Text
 	Plain.Return(count, given, KnownTypes.NoMembers, "Count") is ""
 	Plain.Return(count, given, KnownTypes.NoMembers, TypeName.Generic) is ""
 	Plain.Return(count, Scope("count", "Count"), KnownTypes.NoMembers, TypeName.Text) is ""
-	name = scope.TypeOf(Marker)
+	constant own = Scope(("count", Implicit.SelfType), ("Couple(Text, Number)", "Couple(Text, Text)"))
+	coupled.Return(count, own, KnownTypes.NoMembers, "Couple(Text, Text)").EndsWith(" in Couple(Text, Text)")
+	constant row = Scope(("count", Implicit.SelfType), ("List", "List(Couple(Text, Text))"))
+	coupled.Return(count, row, KnownTypes.NoMembers, "Couple(Text, Text)s") is ""
+	opened = Settle(node, scope, current, declared)
+	if opened is not ""
+		return opened
+	self = scope.TypeOf(Implicit.SelfType)
+	isOwn = self.IndexOf("(") > 0 and inference.types.BaseName(self) is inference.types.BaseName(declared)
+	name = isOwn then self else scope.TypeOf(Marker)
 	if name is "" or declared is in ("", TypeName.None, TypeName.Generic, TypeName.Any)
 		return ""
-	statement = ScopedStatement(node, scope, 1)
-	Place(ReturnTypes(inference).Mismatch(node, statement, current, ("Value " + declared, "\tvalue")), name)
+	header = "Value " + OpenElements.Spell(List(Text) + declared).First
+	Place(ReturnTypes(inference).Mismatch(node, ScopedStatement(node, scope, 1), current, (header, "\tvalue")), name)
+Write(issue Text, type Text, node Node, scope Scope) Text
+	coupled.Write("Wrong: a in Show(Count)", "Couple(Text, Number)", twoLines, given).EndsWith(" in Couple.strict:line 2")
+	issue + within + inference.types.BaseName(type) + ".strict:line " + Line(node, scope)
+Settle(node Node, scope Scope, current Scope, declared Text) Text
+	constant row = Scope("count", "Couple(Text, Number)")
+	coupled.Settle(count, row, KnownTypes.NoMembers, "Couple").EndsWith("for Couple, write Couple(Text, Number)")
+	coupled.Settle(count, row, KnownTypes.NoMembers, "Couple(Text, Number)") is ""
+	coupled.Settle(count, Scope("count", "Couple"), KnownTypes.NoMembers, "Couple") is ""
+	elements = OpenElements(inference.types)
+	type = elements.IsOpen(declared) then inference.TypeOf(node, scope, current) else ""
+	isLost = elements.IsMade(declared, type) and elements.IsSettled(type)
+	isLost then "ReturnTypeMismatch: a " + type + " is returned for " + declared + ", write " + type else ""
 Assign(node Node, scope Scope, current Scope, type Text) Text
 	constant renamed = Node(NodeKind.Reassignment, "", (count, Node(NodeKind.Text, "\"b\"")), 2)
 	Plain.Assign(renamed, Scope("count", "Count"), KnownTypes.NoMembers, "Kit") is ""
-	constant mismatch = "ReassignmentTypeMismatch: count is a Count, got a Text in Show(Count), Kit.strict:line 2"
+	constant mismatch = "ReassignmentTypeMismatch: count is a Count, got a Text in Show(Count) in Kit.strict:line 2"
 	Plain.Assign(renamed, given, KnownTypes.NoMembers, "Kit") is mismatch
 	Plain.Assign(renamed, given.With("count", TypeName.Any), KnownTypes.NoMembers, "Kit") is ""
 	Plain.Assign(Node(NodeKind.Reassignment, "", (count, count)), given, KnownTypes.NoMembers, "Kit") is ""
 	name = scope.TypeOf(Marker)
 	issue = Place(name is "" then "" else ReturnTypes(inference).Reassign(node, scope, current), name)
-	issue is "" then "" else issue + ", " + type + ".strict:line " + Line(node, scope)
+	issue is "" then "" else Write(issue, type, node, scope)
 Place(issue Text, name Text) Text
 	InstanceCheck.Place("a Text for a Number", "Show") is "a Text for a Number in Show"
 	InstanceCheck.Place("a Any for a Number", "Show") is "" and InstanceCheck.Place("a A or B", "Show") is ""

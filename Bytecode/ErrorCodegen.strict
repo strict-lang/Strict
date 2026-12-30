@@ -91,7 +91,7 @@ Guard(node Node, block CodeBlock, isRemainder = false) CodeBlock
 	Plain.Guard(ErrorScope.Remaining, ErrorScope.Scalar).instructions.Last.kind is not InstructionType.CheckError
 	issue = InstanceCheck(values.inference).Issue(node, block.scope, values.methods)
 	if issue is not ""
-		return Error(issue + ", " + values.target.TypeName + ".strict:line " + InstanceCheck.Line(node, block.scope))
+		return Error(InstanceCheck(values.inference).Write(issue, values.target.TypeName, node, block.scope))
 	folded = Fold(node, block)
 	generated = Dispatch(folded, block)
 	isRemainder or CanFail(folded, block) then generated.Add(Check(generated.Result, block)) else generated

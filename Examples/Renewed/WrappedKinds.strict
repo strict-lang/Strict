@@ -1,0 +1,16 @@
+constant two = 2
+constant word = "ab"
+Hold(count Number) Boxed
+	WrappedKinds.Hold(two).inner is two
+	Boxed(count)
+Pick(isTwice Boolean, count Number) Boxed
+	WrappedKinds.Pick(true, two).inner is two * two and WrappedKinds.Pick(false, two).inner is two
+	isTwice then Boxed(count * two) else Boxed(count)
+Wrap(given Any) Boxed
+	WrappedKinds.Wrap(word).inner is word and WrappedKinds.Wrap(two).inner is two
+	Boxed(given)
+Rows(count Number) List(Boxed)
+	WrappedKinds.Rows(two) is (Boxed(0), Boxed(1))
+	WrappedKinds.Rows(two).Last.inner + 1 is two
+	for count
+		Boxed(value)
