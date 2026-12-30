@@ -55,7 +55,7 @@ TestFolder(path Text, root Text, sources Texts, withTests = true, memory = Emiss
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)).Types is Greeting
 	if gated.Length > 0
 		return Answer(answer, Types = gated)
-	if Process.Variable("STRICT_SERVER") is "0"
+	if Process.Variable("STRICT_SERVER") is "0" or withTests is false and Execute.Stale(List(Text) + path).Length is 0
 		if answer.Types.Length > 0 and TypeEntry.ShortName(answer.Types.First.Name) is ResolveCheck.TypeName(path)
 			return answer
 		return Answer(Answer.Empty, Types = Execute(selection, isSavingHomes = isSavingHomes).Load(

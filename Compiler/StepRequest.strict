@@ -165,7 +165,7 @@ Module(types List(TypeEntry), source Text, known = EmissionMemory.Empty, entries
 	Running.Module(ended, ending, warm).Text.StartsWith("unsupported: no Run method")
 	isShared = entries > 0 and arguments.First.EndsWith(strictFile) is false
 	place = types.Length < few then "" else StepImage.Place(source) + (entries > 0 then tested else "") + emitted
-	cached = isShared then EmissionSlot.Carried else place
+	cached = isShared and known.notes.calls.Length > 0 then EmissionSlot.Carried else place
 	stored = known.Prepared(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
 	long = LongMethods(types, TypePlace(types).Keys).Names
 	memory = EmissionMemory(stored, inlined = InlinedMemory(stored.inlined, Kept = long))
