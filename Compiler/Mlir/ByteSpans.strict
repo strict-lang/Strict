@@ -72,7 +72,9 @@ Creat(result Text) Texts
 	Laning.Creat("%r")(2) is "    %rformat = arith.constant 33 : i64"
 	if KernelChoice(function, position).IsCollected is false
 		return List(Text)
-	count = IrText.Indent + result + "positive = arith.maximumf %t" + position + "n, %zero : f64"
+	count = IrText.Indent + result + "positive = arith.maximumf " + TwoListEmit(
+		function, position
+	).CountVar + ", %zero : f64"
 	whole = IrText.Indent + result + "elements = arith.fptosi " + result + "positive : f64 to i64"
 	format = IrText.Indent + result + "format = arith.constant " + Layout(function).Pack(position) + IrText.OfI64
 	operands = "(" + result + "elements, " + result + "format) : (i64, i64) -> f64"
