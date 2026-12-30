@@ -1,0 +1,86 @@
+has logger
+constant leafFile = "Sub/MemberLeaf.strict"
+constant staticFile = "Sub/StaticUser.strict"
+constant holderFile = "Sub/MemberHolder.strict"
+constant pluralUser = "PluralUser"
+constant pluralFieldUser = "PluralFieldUser"
+constant buildMember = "build MemberMain.strict"
+constant greenTwo = "\"2\""
+constant addedTwo = "\"(2, 7)\""
+constant changedTwo = "\"(5, 7)\""
+constant valueUser = "ValueUser"
+constant equalUser = "EqualUser"
+constant valueCall = "MemberLeaf.Implicit"
+constant equalCall = "MemberLeaf.Same to Text"
+constant allUsers = ("DirectUser", "SampleUser", "IndirectUser", "MethodUser", "NestedUser", valueUser)
+constant allCalls = ("MemberLeaf(2) to Text", "MemberLeaf.Sample to Text", "DirectUser.Shown", "MemberLeaf.Shown", "MemberLeaf.Kept", valueCall)
+constant leafBody = "\nconstant Sample = MemberLeaf(2)\nconstant Other = MemberLeaf\nconstant Scale = 2\nSum Number\n\tcount\n"
+constant leafExtraMethods = "Shown Text\n\tSample to Text\nKept Text\n\tShown\nImplicit Text\n\tvalue to Text\nSame Boolean\n\tSample is Other"
+constant greenLeaf = "has count = 2" + leafBody + leafExtraMethods
+constant addedLeaf = "has count = 2\nhas extra = 7" + leafBody + leafExtraMethods
+constant changedLeaf = "has count = 5\nhas extra = 7" + leafBody + leafExtraMethods
+constant staticCode = "Scaled Number\n\tStaticUser.Scaled is 2\n\tMemberLeaf.Scale"
+constant holderCode = "Pair MemberLeafs\n\tMemberHolder.Pair.Length is 2\n\t(MemberLeaf(2), MemberLeaf(2))"
+constant pluralCodeTail = " Text\n\t" + pluralUser + ".Shown(MemberHolder.Pair) is "
+constant fieldHead = "has memberLeafs = MemberHolder.Pair\n"
+constant fieldCall = "memberLeafs.First to Text"
+constant itemsFirst = "\n\titems.First to Text"
+constant mainCalls = "DirectUser.Shown + SampleUser.Shown + IndirectUser.Shown + MethodUser.Shown + NestedUser.Shown + ValueUser.Shown + EqualUser.Shown"
+constant pluralMainCalls = " + PluralUser.Shown(MemberHolder.Pair) + PluralFieldUser.Shown"
+constant mainCode = "has logger\nRun\n\tlogger.Log(StaticUser.Scaled + " + mainCalls + pluralMainCalls + ")"
+Check slow
+	Setup
+	CheckAdded
+	CheckChanged
+CheckAdded slow
+	File(leafFile).Write(addedLeaf)
+	if Execute.Stale(List(Text) + staticFile, true).Length > 0
+		return Error("StaticUserUnexpectedlyStale")
+	for allUsers
+		VerifyUser(value, addedTwo, allCalls(index))
+	VerifyUser(pluralUser, "", "")
+	VerifyUser(pluralFieldUser, "", "")
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
+CheckChanged slow
+	File(leafFile).Write(changedLeaf)
+	if Execute.Stale(List(Text) + staticFile, true).Length > 0
+		return Error("StaticUserStaleOnDefaultChange")
+	VerifyUser(valueUser, changedTwo, valueCall)
+	VerifyUser(equalUser, "\"false\"", equalCall)
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
+VerifyUser(user Text, wanted Text, call Text) slow
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, false, user + ".Shown")
+	File(UserFile(user)).Write(NextUserCode(user, wanted, call))
+NextUserCode(user Text, wanted Text, call Text) Text
+	CheckMemberKeySafety(Logger).NextUserCode("A", greenTwo, "x") is "Shown Text\n\tA.Shown is " + greenTwo + "\n\tx"
+	if user is pluralUser
+		return PluralText(addedTwo)
+	if user is pluralFieldUser
+		return fieldHead + MemberCode(pluralFieldUser, addedTwo, fieldCall)
+	MemberCode(user, wanted, call)
+PluralText(wanted Text) Text
+	CheckMemberKeySafety(Logger).PluralText(greenTwo).EndsWith(itemsFirst)
+	"Shown(items MemberLeafs)" + pluralCodeTail + wanted + itemsFirst
+Setup slow
+	File(leafFile).Write(greenLeaf)
+	File(staticFile).Write(staticCode)
+	File(holderFile).Write(holderCode)
+	for allUsers
+		File(UserFile(value)).Write(MemberCode(value, greenTwo, allCalls(index)))
+	File(UserFile(equalUser)).Write(MemberCode(equalUser, "\"true\"", equalCall))
+	File(UserFile(pluralUser)).Write(PluralText(greenTwo))
+	File(UserFile(pluralFieldUser)).Write(fieldHead + MemberCode(pluralFieldUser, greenTwo, fieldCall))
+	File("MemberMain.strict").Write(mainCode)
+	CheckDueSafety(logger).MustGit("add .")
+	CheckDueSafety(logger).MustGit("commit -q -m memberkey")
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
+UserFile(user Text) Text
+	CheckMemberKeySafety(Logger).UserFile("A") is "Sub/A.strict"
+	"Sub/" + user + ".strict"
+MemberCode(user Text, wanted Text, call Text) Text
+	CheckMemberKeySafety(Logger).MemberCode("A", greenTwo, "x") is "Shown Text\n\tA.Shown is " + greenTwo + "\n\tx"
+	"Shown Text\n\t" + user + ".Shown is " + wanted + "\n\t" + call

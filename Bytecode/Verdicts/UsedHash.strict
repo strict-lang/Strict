@@ -6,11 +6,60 @@ constant Tracing = UsedHash(List(Text) + "	a.Text is \"at A.strict:line 5\"", Li
 constant changedSupply = UsedPart(UsedPart.Supply, kept = UsedFile.Summarize(Text.Combine(UsedPart.SupplyLines, "\n").Replace("number + other", "number - other").Lines))
 constant SameNamed = UsedHash(Plain.own, (UsedPart.Supply, UsedPart.Supply))
 constant spared = UsedPart(UsedPart.Plain, kept = UsedFile.Summarize(UsedPart.SupplyLines + "Rest Number"))
+constant staticPart = UsedPart(
+	"Hud",
+	UsedFile.Summarize((
+		"has boxes = 1",
+		"constant Design = 1920",
+		"constant Sample = Hud(1)",
+		"Clip(x Number) Number",
+		"	x + 1"
+	))
+)
+constant addedMember = UsedPart(
+	"Hud",
+	UsedFile.Summarize((
+		"has boxes = 1",
+		"has extra = 2",
+		"constant Design = 1920",
+		"constant Sample = Hud(1)",
+		"Clip(x Number) Number",
+		"	x + 1"
+	))
+)
+constant staticUser = ("Run Number", "	Hud.Design")
+constant pluralSuffix = "s"
+constant pureStatic = UsedPart(
+	"Hud",
+	UsedFile.Summarize((
+		"constant Design = 1920",
+		"Clip(x Number) Number",
+		"	x + 1"
+	))
+)
+constant staticPlusPart = UsedPart(
+	"Hud",
+	UsedFile.Summarize((
+		"has boxes = 1",
+		"constant Design = 1920",
+		"constant Second = Design + 1",
+		"constant Sample = Hud(1)",
+		"Clip(x Number) Number",
+		"	x + 1"
+	))
+)
+constant instanceUser = ("Run Number", "	Hud.Sample")
 Digest Text
 	UsedHash("a", List(UsedPart)).Digest is "" and Plain.Digest is UsedHash(Plain, parts = spared).Digest
 	Tracing.Digest is not UsedHash(Tracing, parts = spared).Digest
 	SameNamed.Digest is not UsedHash(Plain.own, (UsedPart.Supply, changedSupply)).Digest
 	SameNamed.Digest is not UsedHash(Plain.own, (changedSupply, UsedPart.Supply)).Digest
+	UsedHash(staticUser, List(UsedPart) + staticPart).Digest is UsedHash(
+		staticUser, List(UsedPart) + addedMember
+	).Digest
+	UsedHash(instanceUser, List(UsedPart) + staticPart).Digest is not UsedHash(
+		instanceUser, List(UsedPart) + addedMember
+	).Digest
 	if parts.Length is 0
 		return ""
 	words = Words
@@ -18,8 +67,80 @@ Digest Text
 	mutable entries = List(Mutable(Text))
 	for parts
 		named = value.typeName + (isTracing then value.kept(1) else "")
-		entries.Add(named + ":" + value.Digest(words))
+		entries.Add(named + ":" + value.Digest(words, NeedsValue(value, words, isTracing)))
 	Digest128.Hash(Text.Combine(entries, "\n"))
+NeedsValue(part UsedPart, words Dictionary(Text, Boolean), isTracing Boolean) Boolean
+	UsedHash(staticUser, List(UsedPart) + staticPart).NeedsValue(staticPart, Dictionary(Text, Boolean), false) is false
+	UsedHash(instanceUser, List(UsedPart) + staticPart).NeedsValue(staticPart, Dictionary(Text, Boolean), false)
+	constant helperUse = List(Text) + "	Helper.Shown"
+	constant helperPart = UsedPart("Helper", UsedFile.Summarize(("Shown Text", "	Hud(1)")), List(Text) + "Shown", true)
+	UsedHash(helperUse, (staticPart, UsedPart(helperPart, isLinked = false))).NeedsValue(
+		staticPart, Dictionary(("Shown", true)), false
+	) is false
+	UsedHash(helperUse, (staticPart, helperPart)).NeedsValue(staticPart, Dictionary(("Shown", true)), false)
+	if UsesOwnValue(part, isTracing)
+		return true
+	for parts
+		if value.typeName is not part.typeName and value.isLinked and value.UsesBlockTarget(
+			part.typeName, value.linked, words
+		)
+			return true
+	false
+UsesOwnValue(part UsedPart, isTracing Boolean) Boolean
+	UsedHash(staticUser, List(UsedPart) + staticPart).UsesOwnValue(staticPart, false) is false
+	UsedHash(List(Text) + "	game.hud.Clicked", List(UsedPart) + staticPart).UsesOwnValue(staticPart, false)
+	if isTracing or part.kept.First is in ("1", "3")
+		return true
+	for part.isLinked then part.linked else List(Text)
+		if part.IsStaticSafe(value) is false
+			return true
+	for own
+		if IsLineUsingValue(value, part)
+			return true
+	false
+IsLineUsingValue(line Text, part UsedPart) Boolean
+	UsedHash(own).IsLineUsingValue("	Hud.Design + Hud.Clip(2)", pureStatic) is false
+	UsedHash(own).IsLineUsingValue("	Hud.Design + Hud.Clip(2)", staticPart)
+	UsedHash(own).IsLineUsingValue("	Hud.Design", staticPart) is false
+	UsedHash(own).IsLineUsingValue("	Hud(1)", staticPart) and UsedHash(own).IsLineUsingValue("	a.hud", staticPart)
+	UsedHash(own).IsLineUsingValue("has huds", staticPart) and UsedHash(own).IsLineUsingValue(
+		"Run(given Huds) Text", staticPart
+	)
+	type = part.typeName
+	lower = type.Lower
+	lineWords = SourceBlock("", "", List(Text) + line).Words
+	if type + pluralSuffix is in lineWords or lower is not type and (
+		lower is in lineWords or lower + pluralSuffix is in lineWords
+	)
+		return true
+	mutable pos = line.IndexOf(type)
+	for as long as pos >= 0
+		if IsTokenBoundary(line, pos, type.Length) and IsMemberAfterDotUnsafe(line, pos + type.Length, part)
+			return true
+		pos = line.IndexOf(type, pos + 1)
+	false
+IsTokenBoundary(line Text, pos Number, length Number) Boolean
+	UsedHash(own).IsTokenBoundary("Hud.Design", 0, 3) and UsedHash(own).IsTokenBoundary("x.Hud", 2, 3)
+	UsedHash(own).IsTokenBoundary("MyHud.Design", 2, 3) is false
+	leftOk = pos is 0 or line(pos - 1) is Character(".") or IsIdentChar(line(pos - 1)) is false
+	after = pos + length
+	leftOk and (after >= line.Length or IsIdentChar(line(after)) is false)
+IsMemberAfterDotUnsafe(line Text, after Number, part UsedPart) Boolean
+	UsedHash(own).IsMemberAfterDotUnsafe("Hud.Design", 3, staticPart) is false
+	UsedHash(own).IsMemberAfterDotUnsafe("Hud.Second", 3, staticPlusPart) is false
+	UsedHash(own).IsMemberAfterDotUnsafe("Hud(1)", 3, staticPart)
+	UsedHash(own).IsMemberAfterDotUnsafe("Hud.Sample", 3, staticPart)
+	hasDotPrefix = after > part.typeName.Length and line(after - part.typeName.Length - 1) is Character(".")
+	if after >= line.Length or line(after) is not Character(".") or hasDotPrefix
+		return true
+	mutable end = after + 1
+	for as long as end < line.Length and IsIdentChar(line(end))
+		end = end + 1
+	end is after + 1 or part.IsStaticSafe(line.Substring(after + 1, end - after - 1)) is false
+IsIdentChar(ch Character) Boolean
+	UsedHash(own).IsIdentChar(Character("a")) and UsedHash(own).IsIdentChar(Character("9"))
+	UsedHash(own).IsIdentChar(Character(".")) is false
+	ch.Lower is not ch.Upper or ch is Character("_") or ch >= Character("0") and ch <= Character("9")
 IsTracing Boolean
 	Tracing.IsTracing and Plain.IsTracing is false
 	for own
@@ -30,8 +151,9 @@ Words Dictionary(Text, Boolean)
 	"Base" is in Plain.Words and "from" is in Plain.Words and "Spare" is not in Plain.Words
 	mutable words = Dictionary(Text, Boolean)
 	mutable found = SourceBlock("", "", own).Words + implicit
+	tracing = IsTracing
 	for parts
-		found = found + value.Direct
+		found = found + value.Direct(UsesOwnValue(value, tracing))
 	for as long as found.Length > 0
 		fresh = Fresh(found, words)
 		for fresh.keysAndValues

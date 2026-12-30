@@ -45,6 +45,7 @@ CheckAll slow
 	CheckConcurrent(build)
 	CheckConcurrent("test " + leafFile)
 	CheckEndlessAndStopped
+	CheckMemberKeySafety(logger).Check
 Setup(folder Text) slow
 	Directory.Create(folder + "/Sub")
 	Directory.Change(folder)

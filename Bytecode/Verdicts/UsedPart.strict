@@ -11,21 +11,135 @@ constant named = Dictionary(("Spare", true))
 constant none = Dictionary(Text, Boolean)
 constant traits = ("1", "3")
 constant metric = UsedFile.Summarize(("Value Number", "Weight Number"))
+constant declaredSkip = (
+	"has", "with", "value", "mutable", "or", "and", "is", "in", "not", "then", "else", "to",
+	"from", "for", "Number", "Text", "Boolean", "List", "Mutable", "Dictionary", "Generic", "Any", "None", "Error"
+)
+constant staticPart = UsedPart(
+	"Supply",
+	UsedFile.Summarize((
+		"constant Scale = 2",
+		"constant Scaled = Scale + 1",
+		"constant Tuned = Supply(1)",
+		"Clip(x Number) Number",
+		"	x + 1"
+	))
+)
+constant methodPart = UsedPart(
+	"Supply",
+	UsedFile.Summarize((
+		"has count = 1",
+		"constant Sample = Supply(1)",
+		"Shown Text",
+		"	Sample to Text",
+		"Implicit Text",
+		"	value to Text"
+	))
+)
+constant specialCalls = ("from", "to")
+constant pluralSuffix = "s"
 Starts Numbers
 	Supply.Starts is (2, 7, 12, 17, 22, 27) and Supply.kept(7) is "Base"
 	for Range(0, ((kept.Length - UsedFile.Head) / SourceBlock.Size).Floor)
 		UsedFile.Head + value * SourceBlock.Size
-Direct Texts
+Direct(needValue = true) Texts
 	Supply.Direct is ("has", "number", "Give", "other", "Number", "Derived")
+	Supply.Direct(false) is ("Give", "other", "Number", "number", "Derived")
 	Plain.Direct.Length is 0
 	mutable words = List(Text)
 	for isLinked then Starts else List(Number)
-		if kept(value + 1) is SourceBlock.Declared or kept(value) is in linked
+		if needValue and kept(value + 1) is SourceBlock.Declared or kept(value) is in linked
 			words = words + WordsAt(value)
 	words.Unique
 WordsAt(start Number) Texts
 	Supply.WordsAt(7) is ("constant", "Base")
 	kept(start + SourceBlock.Size - 1).Split(" ")
+DeclaredWords Texts
+	"number" is in Supply.DeclaredWords and "has" is not in Supply.DeclaredWords
+	"Scale" is not in staticPart.DeclaredWords and "Clip" is not in staticPart.DeclaredWords
+	mutable words = List(Mutable(Text))
+	for Starts
+		if kept(value + 1) is SourceBlock.Declared
+			for WordsAt(value)
+				if value is not "" and value is not in declaredSkip and value is not in words
+					words.Add(value)
+	words
+IsStaticSafe(name Text, seen = List(Text)) Boolean
+	Supply.IsStaticSafe("Derived") and Supply.IsStaticSafe("Give") is false and staticPart.IsStaticSafe("Clip")
+	staticPart.IsStaticSafe("Tuned") is false and staticPart.IsStaticSafe("Scaled")
+	Supply.IsStaticSafe("Missing") is false
+	methodPart.IsStaticSafe("Shown") is false and methodPart.IsStaticSafe("Implicit") is false
+	if name is in specialCalls or name is in seen
+		return name is in seen
+	hasMembers = HasDeclared
+	declared = DeclaredWords
+	nextSeen = seen + name
+	mutable found = false
+	for Starts
+		if kept(value) is name
+			found = true
+			if hasMembers and kept(value + 1) is not SourceBlock.Constant or IsBlockTouchingValue(
+				value, declared, nextSeen
+			)
+				return false
+	found
+HasDeclared Boolean
+	Supply.HasDeclared and staticPart.HasDeclared is false
+	for Starts
+		if kept(value + 1) is SourceBlock.Declared and kept(value + SourceBlock.Size - 1) is not ""
+			return true
+	false
+UnsafeNames Texts
+	staticPart.UnsafeNames is ("Tuned") and "Shown" is in methodPart.UnsafeNames
+	mutable unsafe = List(Mutable(Text))
+	for Starts
+		name = kept(value)
+		if name is not "" and name is not in specialCalls and name is not in unsafe and IsStaticSafe(
+			name
+		) is false
+			unsafe.Add(name)
+	unsafe
+IsBlockTouchingValue(start Number, declared Texts, seen Texts) Boolean
+	Supply.IsBlockTouchingValue(UsedFile.Head + SourceBlock.Size * 3, Supply.DeclaredWords, List(Text))
+	staticPart.IsBlockTouchingValue(UsedFile.Head + SourceBlock.Size * 2, List(Text), List(Text)) is false
+	name = kept(start)
+	kind = kept(start + 1)
+	if kind is SourceBlock.Declared or kind is SourceBlock.Operator
+		return true
+	blockWords = WordsAt(start)
+	if typeName is in blockWords or typeName + pluralSuffix is in blockWords or "value" is in blockWords or (
+		"outer" is in blockWords
+	)
+		return true
+	for blockWords
+		if value is in declared
+			return true
+		if value is not name and HasName(value) and IsStaticSafe(value, seen) is false
+			return true
+	false
+HasName(name Text) Boolean
+	Supply.HasName("Base") and Supply.HasName("Give") and Supply.HasName("Missing") is false
+	for Starts
+		if kept(value) is name
+			return true
+	false
+UsesBlockTarget(target Text, linkedNames Texts, words Dictionary(Text, Boolean)) Boolean
+	Supply.UsesBlockTarget("Base", List(Text), Dictionary(("Derived", true)))
+	Supply.UsesBlockTarget("Spare", List(Text), Dictionary(("Derived", true))) is false
+	UsedPart("Holder", UsedFile.Summarize(("has huds", "Use Text", "\thuds"))).UsesBlockTarget(
+		"Hud", List(Text), Dictionary(("Use", true))
+	)
+	lower = target.Lower
+	targets = lower is target then (target, target + pluralSuffix) else (
+		target, target + pluralSuffix, lower, lower + pluralSuffix
+	)
+	for Starts
+		name = kept(value)
+		if name is in linkedNames or name is in words
+			for WordsAt(value)
+				if value is in targets
+					return true
+	false
 Follow(words Dictionary(Text, Boolean)) Texts
 	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Derived", "Base")
 	Plain.Follow(Dictionary(("Give", true))).Length is 0 and Plain.Follow(none).Length is 0
@@ -34,18 +148,23 @@ Follow(words Dictionary(Text, Boolean)) Texts
 		if kept(value + 1) is SourceBlock.Constant and kept(value) is in words
 			found = found + WordsAt(value)
 	found.Unique
-Digest(words Dictionary(Text, Boolean)) Text
+Digest(words Dictionary(Text, Boolean), needValue = true) Text
 	Plain.Digest(none) is Plain.Digest(Dictionary(("Other", true)))
 	Plain.Digest(named) is not Plain.Digest(none) and Supply.Digest(none) is not Plain.Digest(none)
 	Plain.Digest(named) is UsedPart(Plain, kept = respared).Digest(named)
 	UsedPart("Metric", metric).Digest(none) is not UsedPart("Metric", UsedFile.Summarize("Value Number")).Digest(none)
+	Supply.Digest(Dictionary(("", true)), false) is UsedPart(
+		Supply, kept = UsedFile.Summarize(List(Text) + "has extra = 1" + SupplyLines)
+	).Digest(Dictionary(("", true)), false)
 	mutable counts = Dictionary(Text, Number)
 	mutable parts = List(Mutable(Text)) + kept.First
 	isTrait = kept.First is in traits
 	for Starts
 		name = kept(value)
 		kind = kept(value + 1)
-		if isTrait or name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Operator) or name is in words
+		if isTrait or name is in linked or needValue and kind is in (
+			SourceBlock.Declared, SourceBlock.Operator
+		) or kind is not SourceBlock.Declared and name is not "" and name is in words
 			counts(name) = (name is in counts then counts(name) else 0) + 1
 			isWhole = name is in linked or kind is in (SourceBlock.Declared, SourceBlock.Constant)
 			parts.Add(name + counts(name) + "\n" + kept(value + (isWhole then 3 else 2)))

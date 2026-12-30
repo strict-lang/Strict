@@ -1,0 +1,95 @@
+has target = EditedMethods.EmptyType
+constant ValueMark = "?"
+constant probeType = "Strict/A"
+constant missingFile = "MissingProbe.strict"
+constant invokeKinds = (
+	InstructionType.Invoke,
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.InvokeRemove
+)
+constant Sample = MemberValueUsers(EditedMethods.EmptyType)
+constant mainName = "Main"
+constant pluralSuffix = "s"
+Names Texts
+	Sample.Names.Length is 0
+	MemberValueUsers(
+		TypeEntry(probeType, List(MemberEntry) + MemberEntry(
+			mainName, probeType, List(InstructionEntry), true
+		), List(MethodEntry))
+	).Names is (mainName)
+	short = TypeEntry.ShortName(target.Name)
+	mutable found = List(Mutable(Text))
+	for EditedMethods.Empty.Members(target.members, true)
+		if TypeEntry.ShortName(value.typeName) is short
+			found.Add(value.Name)
+	for EditedMethods.Empty.NonTests(target.methods)
+		if TypeEntry.ShortName(value.declaredType) is short or HasOwnMember(value.instructions, short)
+			found.Add(value.Name)
+	EditedMethods(target, target).Closure(found).Unique
+HasOwnMember(instructions List(InstructionEntry), short Text) Boolean
+	Sample.HasOwnMember(List(InstructionEntry), "Item") is false
+	Sample.HasOwnMember(
+		List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Item", "At"), List(Number), -1), "Item"
+	)
+	Sample.HasOwnMember(
+		List(InstructionEntry) + InstructionEntry(InstructionType.FieldLoad, ("Sample", "Strict/Item"), (1, 0)),
+		"Item"
+	)
+	for instructions
+		base = value.kind % InstructionType.IncludesSourceLine
+		isInvoke = base is in invokeKinds and value.texts.Length > 0 and TypeEntry.ShortName(value.texts(0)) is short
+		isField = base is InstructionType.FieldLoad and value.texts.Length > 1 and TypeEntry.ShortName(
+			value.texts(1)
+		) is short
+		isConst = base is InstructionType.LoadConstantToRegister and value.texts.Length > 0 and TypeEntry.ShortName(
+			value.texts.First
+		) is short
+		isImplicit = base is InstructionType.LoadVariableToRegister and value.texts.Length > 0 and value.texts.First is in (
+			"value",
+			"outer"
+		)
+		if isInvoke or isField or isConst or isImplicit
+			return true
+	false
+AreTermsMatching(file Text, typeName Text, terms Texts) Boolean slow
+	Sample.AreTermsMatching(missingFile, "Hud", List(Text) + ValueMark) is false
+	Sample.AreTermsMatching(missingFile, "Hud", List(Text) + "Go") is false
+	if ValueMark is in terms and IsFileUsing(file, typeName)
+		return true
+	names = terms - ValueMark
+	names.Length > 0 and EditedUsers.None.ContainsAny(file, names)
+IsFileUsing(file Text, typeName Text) Boolean slow
+	Sample.IsFileUsing(missingFile, "Hud") is false
+	constant probed = "obj/output/EditedValueUse.strict"
+	File(probed).Write("Run Number\n	Hud.Design + 1") is not Error and Sample.IsFileUsing(probed, "Hud") is false
+	File(probed).Write("Run Number\n	Hud(1).x") is not Error and Sample.IsFileUsing(probed, "Hud")
+	if File(file).Exists is false
+		return false
+	for Fusion.Read(file)
+		if IsLineUsing(value, typeName)
+			return true
+	false
+IsLineUsing(line Text, typeName Text) Boolean
+	Sample.IsLineUsing("	Hud.Design + 1", "Hud") is false
+	Sample.IsLineUsing("	Hud(1).x", "Hud") and Sample.IsLineUsing("	game.hud.Clicked", "Hud")
+	Sample.IsLineUsing("has huds", "Hud") and Sample.IsLineUsing("Run(given Huds) Text", "Hud")
+	lower = typeName.Lower
+	lineWords = SourceBlock("", "", List(Text) + line).Words
+	if typeName + pluralSuffix is in lineWords or lower is not typeName and (
+		lower is in lineWords or lower + pluralSuffix is in lineWords
+	)
+		return true
+	mutable pos = line.IndexOf(typeName)
+	checker = UsedHash(List(Text))
+	for as long as pos >= 0
+		after = pos + typeName.Length
+		hasDotPrefix = pos > 0 and line(pos - 1) is Character(".")
+		if checker.IsTokenBoundary(line, pos, typeName.Length) and (
+			hasDotPrefix or after + 1 >= line.Length or line(after) is not Character(".") or checker.IsIdentChar(
+				line(after + 1)
+			) is false
+		)
+			return true
+		pos = line.IndexOf(typeName, pos + 1)
+	false
