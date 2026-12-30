@@ -94,7 +94,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	)
 	mutable builder = NativeCompiler(
 		isClean is false and gate.known.Length > 0 then NativeCompiler(value, answer = gate) else value,
-		isHoldSwap = runningTests.target is not "" and IsMobile(rest) is false,
+		isHoldSwap = runningTests.target is not "" and android is not in rest and ios is not in rest,
 		isLate = answer.pending.IsServed
 	)
 	builder.Build(rest, sources, gate.Types, emission, isClean)
@@ -144,11 +144,9 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 		constantLines = answer.digests,
 		trial = answer.trial,
 		isDeferring = answer.pending.IsServed,
-		isDeferringTests = answer.pending.IsServed and isSingleFile and serverMode is not "0" and IsMobile(
-			rest
-		) is false and Configure(
-			Options(rest)
-		).isReleased is false and Path(rest(0)).FileName.text is not selfBuild
+		isDeferringTests = answer.pending.IsServed and isSingleFile and serverMode is not "0" and (
+			android is in rest or ios is in rest or Configure(Options(rest)).isReleased
+		) is false and Path(rest(0)).FileName.text is not selfBuild
 	)
 	ran = isSingleFile then (
 		serverMode is "0"
@@ -158,8 +156,7 @@ RunGate(rest Texts, sources Texts, before Answer) Answer
 	changed = ParallelTests(logger, rest(0)).ChangedFiles(
 		ran, PendingStore.Empty.FillStamps(before.stamps, ran, answer), rest(1)
 	)
-	isPlainBuild = IsPlain(rest) or Path(rest(0)).FileName.text is selfBuild
-	judged = LaterTests.IsLater(rest) or isPlainBuild is false then 0 else ReleaseFolder(
+	judged = LaterTests.IsLater(rest) or IsGuarded(rest) then 0 else ReleaseFolder(
 		logger, rest(0), isPlain = IsPlain(rest), way = plain.way
 	).Judge(
 		ran, rest(1), IsPlain(rest), changed
@@ -170,22 +167,24 @@ IsPlain(rest Texts) Boolean
 	NativeCompiler.IsPlain((unbuilt, ".", windows)) is false and NativeCompiler.IsPlain((unbuilt, ".", web)) is false
 	NativeCompiler.IsPlain((unbuilt, ".", "full")) is false and NativeCompiler.IsPlain((selfBuild, ".")) is false
 	build = Configure(Options(rest), rest(0))
-	(build.isReleased or build.isCrossing or build.isWeb or build.isFull or IsMobile(rest)) is false
-IsMobile(rest Texts) Boolean
-	NativeCompiler.IsMobile((unbuilt, ".", "android")) and NativeCompiler.IsMobile((unbuilt, ".", ios))
-	NativeCompiler.IsMobile((unbuilt, ".", windows)) is false and NativeCompiler.IsMobile((unbuilt, ".")) is false
-	configured = Configure(Options(rest))
-	configured.isAndroid or configured.isIOS
+	(build.isReleased or build.isFull or IsGuarded(rest)) is false
+IsGuarded(rest Texts) Boolean
+	NativeCompiler.IsGuarded((unbuilt, ".", windows)) and NativeCompiler.IsGuarded((unbuilt, ".", web))
+	NativeCompiler.IsGuarded((unbuilt, ".")) is false and NativeCompiler.IsGuarded((unbuilt, ".", "full")) is false
+	NativeCompiler.IsGuarded((unbuilt, ".", android)) and NativeCompiler.IsGuarded((unbuilt, ".", ios))
+	NativeCompiler.IsGuarded((selfBuild, ".", windows)) is false
+	build = Configure(Options(rest), rest(0))
+	isSent = build.isReleased or build.isCrossing or build.isWeb or build.isAndroid or build.isIOS
+	isSent and Path(rest(0)).FileName.text is not selfBuild
 IsRefused(rest Texts) Boolean native
 	Directory.Create("obj/output/Refused") is not Error
 	File(refusedApp).Write("Add(x Number) Number\n\tApp.Add(2) is 18\n\tx + 15") is not Error
 	NativeCompiler.IsRefused((refusedApp, ".")) is false
 	NativeCompiler.IsRefused((refusedApp, ".", windows))
 	NativeCompiler.IsRefused((refusedApp, ".", "android")) and NativeCompiler.IsRefused((refusedApp, ".", ios))
-	build = Configure(Options(rest), rest(0))
-	isSelf = Path(rest(0)).FileName.text is selfBuild
-	if isSelf or (build.isReleased or build.isCrossing or build.isWeb or IsMobile(rest)) is false
+	if IsGuarded(rest) is false
 		return false
+	build = Configure(Options(rest), rest(0))
 	tool = Executable(rest(1), Process.Current.executable)
 	ReleaseFolder(logger, rest(0), tool, build.isWeb and build.isEdited, isFull = build.isFull).IsRefused(rest(1))
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty, isClean = false)
