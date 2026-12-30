@@ -34,6 +34,7 @@ IsChanged Boolean slow
 IsSame(parts Texts) Boolean slow
 	isWritten and InputMark("").IsSame(("e", input, "1")) and InputMark("").IsSame(("e", input, "0")) is false
 	InputMark("").IsSame(("d", folder, "1")) and InputMark("").IsSame(("d", folder + "/No", "0"))
+	InputMark("").IsSame(("p", Process.Current.executable)) and InputMark("").IsSame(("p", "C:/No.exe")) is false
 	InputMark("").IsSame(("s", System.Locale)) and InputMark("").IsSame(("s", "")) is false
 	InputMark("").IsSame(("c", Directory.Current.Replace(backslash, slash))) and InputMark("").IsSame(("q", "a")) is false
 	kind = parts.First
@@ -43,6 +44,8 @@ IsSame(parts Texts) Boolean slow
 		return Directory.Exists(parts(1)) is (parts(2) is present)
 	if kind is "s"
 		return System.Locale is parts(1)
+	if kind is "p"
+		return Spell(Process.Current.executable) is Spell(parts(1))
 	kind is "c" then Spell(Directory.Current) is Spell(parts(1)) else IsSameContent(parts)
 IsSameContent(parts Texts) Boolean slow
 	isWritten and InputMark("").IsSameContent(("m", input, InputMark.Time(input)))

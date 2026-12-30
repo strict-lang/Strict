@@ -101,7 +101,7 @@ IsInScope(cache BinaryFile, recorded Texts, names Texts) Boolean
 	HasClash(cache, recorded) is false
 HasClash(cache BinaryFile, recorded Texts) Boolean slow
 	Clashing.HasClash(BinaryFile("./B/Main.strict"), List(Text) + "./B/Main.strict") is false
-	candidates = Candidates(recorded)
+	candidates = FileScope.Visible(cache.source, Candidates(recorded))
 	if candidates.Length is 0
 		return false
 	check = ClashCheck.Of(cache, recorded)
