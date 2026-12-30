@@ -77,6 +77,11 @@ IsMade(line Text) Boolean
 IsPlain(line Text) Boolean
 	mixed.IsPlain("\tGo(1)") and mixed.IsPlain("Go(1)") is false and mixed.IsPlain("\tmutable a = 1") is false
 	line.StartsWith("\t") and line.Trim.StartsWith("mutable ") is false
+Choices(line Text) Texts
+	OrTypeRules.Choices("Go(a Radius or Text)").Length is 7 and OrTypeRules.Choices("Go(a Radius)").Length is 0
+	OrTypeRules.Choices("\tList(Radius or Text)").Length > 0 and OrTypeRules.Choices("\ta or b").Length is 0
+	isPlain = IsPlain(line) and IsMade(line) is false
+	isPlain or line.IndexOf(joined) < 0 then List(Text) else Tokenizer(line).Tokens
 IsNamed(name Text) Boolean
 	known.IsNamed("Radius") and known.IsNamed("Text") and known.IsNamed("Number") and known.IsNamed("Tabs") is false
 	name is in numeric or name is in references or name is in kinds

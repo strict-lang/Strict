@@ -19,6 +19,18 @@ constant Partial = Composition(
 		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	)
 )
+constant Toned = Composition(
+	KnownTypes(
+		("Level", "Tone", "Odd"),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(
+			Scope(ValueFits.Enumerated, TypeName.Number),
+			Scope(ValueFits.Enumerated, TypeName.Text),
+			Scope(ValueFits.Enumerated, EnumKind.Either)
+		)
+	)
+)
 constant Holding = KnownTypes(
 	("Coder", "Grid"),
 	(Scope(("grid", "Means"), ("Grid", "Numbers")), KnownTypes.NoMembers),
@@ -129,15 +141,18 @@ Kinds(lines Texts) Dictionary(Text, Text)
 	Partial.Kinds(List(Text) + "Go(a Lone or Text) Held or Number") is Dictionary(("Lone", "Numbers"), ("Held", "Held"))
 	Partial.Kinds(("\tHeld or Text", "Go Missing or Text")).Length is 0
 	Partial.Kinds(List(Text) + "\tList(Held or Text)").Length is 1
+	Toned.Kinds(List(Text) + "Go(a Level or Text, b Tone or Text, c Odd or Text)") is Dictionary(
+		("Level", TypeName.Number), ("Tone", TypeName.Text)
+	)
 	mutable kinds = Dictionary(Text, Text)
 	for lines
-		isPlain = OrTypeRules.IsPlain(value) and OrTypeRules.IsMade(value) is false
-		tokens = isPlain or value.IndexOf(" or ") < 0 then List(Text) else Tokenizer(value).Tokens
+		tokens = OrTypeRules.Choices(value)
 		for tokens
 			isBeside = index > 0 and tokens(index - 1) is "or" or index + 1 < tokens.Length and tokens(index + 1) is "or"
-			kind = isBeside and value is not in kinds then Unwrap(value) else ""
-			if kind is not "" and (kind is not value or types.MembersOf(value).types.Length > 1)
-				kinds(value) = kind
+			held = types.ParameterScope(value).TypeOf(ValueFits.Enumerated)
+			named = held is in MixedList.Plain then held else Unwrap(value)
+			if isBeside and value is not in kinds and (named is not value or types.MembersOf(value).types.Length > 1)
+				kinds(value) = named
 	kinds
 Widen(type Text) Text
 	Composition.Widen("List(Number, Text)") is mixed and Composition.Widen(mixed) is mixed
