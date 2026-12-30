@@ -3,11 +3,16 @@ has root = ""
 has lock = ""
 has begun = 0
 has way = TestWay.Older
+has notes = OpenTest.Folder
 constant deadlineVar = "STRICT_DEADLINE"
 constant tooSlowLine = "Test too slow: "
 constant stillRunning = "Test slow: "
 constant placed = "Test failed: x at A.strict:line 2"
 constant testProbe = "obj/output/DueBatch/Item.strict"
+constant settling = OpenTest(testProbe, OpenTest.Waiting, 10, folder = "obj/output/DueBatch/Settling")
+constant recording = OpenTest(testProbe, OpenTest.Waiting, 10, folder = "obj/output/DueBatch/Recording")
+constant settler = DueBatch(Logger, ".", begun = 20, notes = settling.folder)
+constant recorder = DueBatch(Logger, ".", notes = recording.folder)
 constant probeRound = LinkRound(
 	Linker(".", TypeCodegen("Strict/obj/output/DueBatch/Item", List(Text), TypeInference.NoInference, List(Text))),
 	List(TypeEntry),
@@ -97,7 +102,7 @@ SettleNoTests(round LinkRound, checked BinarySources) slow
 	) is not Error
 	if TestLanes(logger, root, begun = begun).IsStopped(lock)
 		return
-	test = OpenTest.Of(NearRounds.Locate(round))
+	test = OpenTest.Of(NearRounds.Locate(round), notes)
 	if test.path is "" or test.time > begun or LiveSources.IsUnchanged(round.linker.Sourced, checked) is false
 		return
 	RecordRound(round)
@@ -146,19 +151,12 @@ RunSingle(round LinkRound, located Text, tester Execute, checked BinarySources) 
 	isFresh = IsFresh(round.linker.Sourced, checked)
 	IsSettledItem(round, got.code, captured, isFresh) then List(Text) else List(Text) + located
 IsSettledItem(round LinkRound, count Number, output Text, isFresh Boolean) Boolean slow
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, ".", begun = 20
-	).IsSettledItem(probeRound, 1, placed, false) is false and DueBatch(
-		Logger, ".", begun = 20
-	).IsSettledItem(probeRound, 0, "", false) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and (
-		OpenTest(testProbe).Drop is not Error
-	)
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, ".", begun = 5
-	).IsSettledItem(probeRound, 0, "", true) and OpenTest.Of(testProbe).kind is OpenTest.Waiting and (
-		OpenTest(testProbe).Drop is not Error
-	)
-	test = OpenTest.Of(NearRounds.Locate(round))
+	settling.Save is not Error and settler.IsSettledItem(probeRound, 1, placed, false) is false
+	settler.IsSettledItem(probeRound, 0, "", false) is false
+	OpenTest.Of(testProbe, settling.folder).kind is OpenTest.Waiting
+	DueBatch(settler, begun = 5).IsSettledItem(probeRound, 0, "", true)
+	OpenTest.Of(testProbe, settling.folder).kind is OpenTest.Waiting and settling.Drop is not Error
+	test = OpenTest.Of(NearRounds.Locate(round), notes)
 	if test.path is "" or test.time > begun
 		return true
 	if isFresh is false
@@ -169,38 +167,18 @@ IsSettledItem(round LinkRound, count Number, output Text, isFresh Boolean) Boole
 	ignore(test.Drop)
 	true
 HasRecordedFailure(test OpenTest, located Text, count Number, output Text) Boolean slow
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, "."
-	).HasRecordedFailure(
-		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, placed
-	) and OpenTest.Of(testProbe).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, "."
-	).HasRecordedFailure(
-		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, ToldSlow.Line + "\n" + placed
-	) and OpenTest.Of(testProbe).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, "."
-	).HasRecordedFailure(
-		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, stillRunning + "x at A.strict:line 2"
-	) is false and DueBatch(Logger, ".").HasRecordedFailure(
-		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, "Test failed: x"
-	) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and OpenTest(testProbe).Drop is not Error
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, "."
-	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 0, ToldSlow.Line) and OpenTest.Of(
-		testProbe
-	).kind is OpenTest.Slow and OpenTest(testProbe).Drop is not Error
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, "."
-	).HasRecordedFailure(
-		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, TestCodegen.SlowStep, ToldSlow.Line
-	) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and OpenTest(testProbe).Drop is not Error
-	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
-		Logger, "."
-	).HasRecordedFailure(
-		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, TestCodegen.SlowStep + 1, ToldSlow.Line
-	) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and OpenTest(testProbe).Drop is not Error
+	recorder.HasRecordedFailure(recording, testProbe, 1, placed)
+	OpenTest.Of(testProbe, recording.folder).kind is OpenTest.Red and recording.Save is not Error
+	recorder.HasRecordedFailure(recording, testProbe, 1, ToldSlow.Line + "\n" + placed)
+	OpenTest.Of(testProbe, recording.folder).kind is OpenTest.Red and recording.Save is not Error
+	recorder.HasRecordedFailure(recording, testProbe, 1, stillRunning + "x at A.strict:line 2") is false
+	recorder.HasRecordedFailure(recording, testProbe, 1, "Test failed: x") is false
+	recorder.HasRecordedFailure(recording, testProbe, TestCodegen.SlowStep, ToldSlow.Line) is false
+	recorder.HasRecordedFailure(recording, testProbe, TestCodegen.SlowStep + 1, ToldSlow.Line) is false
+	OpenTest.Of(testProbe, recording.folder).kind is OpenTest.Waiting
+	recorder.HasRecordedFailure(recording, testProbe, 0, ToldSlow.Line) and OpenTest.Of(
+		testProbe, recording.folder
+	).kind is OpenTest.Slow and recording.Drop is not Error
 	if SlowTests.Slow(count) > 0 or TestTally.CountUnjudged(count) > 0 or output.IndexOf(tooSlowLine) >= 0
 		return false
 	if count > 0
@@ -220,7 +198,7 @@ RecordRound(round LinkRound) slow
 Keep(waiting OpenTests) OpenTests slow
 	DueBatch(Logger).Keep(List(OpenTest)).Length is 0
 	for waiting
-		found = OpenTest.Of(value.path)
+		found = OpenTest.Of(value.path, notes)
 		if found.path is not "" and found.kind is OpenTest.Waiting
 			value
 IsFresh(sourced BinarySources, baseline BinarySources) Boolean slow

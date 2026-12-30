@@ -3,6 +3,7 @@ has root = ""
 has arguments Texts
 has folder = ""
 has way = TestWay.Older
+has notes = OpenTest.Folder
 constant Switch = "STRICT_LATER"
 constant Decided = "STRICT_TESTS_LATER"
 constant On = "1"
@@ -21,9 +22,10 @@ constant windows = "Windows"
 constant quote = " \""
 constant cmd = "cmd"
 constant keptSeconds = 600
-constant marked = "obj/output/TestLanes/obj/strict.tester5.7.stop"
+constant folderName = "obj/output/LaterTests"
+constant marked = folderName + "/obj/strict.tester5.7.stop"
 constant hello = "Examples/HelloLogger.strict"
-constant probe = LaterTests(Logger, "obj/output/TestLanes", (build, hello))
+constant probe = LaterTests(Logger, folderName, (build, hello), notes = folderName + "/Notes")
 constant failing = OpenTest("Examples/Red.strict", OpenTest.Red, 1, "", "Test failed: a at A.strict:line 2")
 IsLater(rest Texts, setting = LaterTests.Given) Boolean
 	LaterTests.IsLater((hello, "."), On) and LaterTests.IsLater((hello, ".", "fast"), On)
@@ -81,7 +83,8 @@ Begin(passed Texts) Texts slow
 	Directory.Change(home)
 	passed
 HaltAll(own Text) slow
-	probe.HaltAll("") is not Error and File(marked).Write("on") is not Error and probe.HaltAll("") is not Error
+	Directory.Create(folderName + "/obj") is not Error and probe.HaltAll("") is not Error
+	File(marked).Write("on") is not Error and probe.HaltAll("") is not Error
 	probe.HaltAll("8") is not Error and File(marked).ReadText is "on"
 	probe.HaltAll("7") is not Error and File(marked).ReadText is "" and File(marked).Delete is not Error
 	for Directory.Files(root + "/obj", "strict.tester*" + TestLanes.Stopping)
@@ -94,7 +97,7 @@ HaltAll(own Text) slow
 			TestLanes(logger, root).Halt(lock)
 Tell slow
 	probe.Tell is not Error
-	told = Failures(OpenTest.Current(OpenTest.Red))
+	told = Failures(OpenTest.Current(OpenTest.Red, notes))
 	if told is not ""
 		logger.Log(told)
 Failures(tests OpenTests) Text
@@ -112,7 +115,7 @@ Finish(code Number) Number slow
 		return code
 	home = Directory.Current
 	Directory.Change(folder)
-	count = OpenTest.Select(OpenTest.All, OpenTest.Waiting).Length
+	count = OpenTest.Select(OpenTest.All(notes), OpenTest.Waiting).Length
 	if count > 0 and Start is not Error
 		files = count is 1 then "1 file" else count + " files"
 		logger.Log("Tests go on in the background: " + files + ", strict test " + Last + " shows them")
@@ -129,13 +132,13 @@ Start Number slow
 	other = "-c \"nohup '" + executable + "'" + quiet + " &\""
 	isWindows then CommandLimit(arguments).Detach(Process.Find(cmd), command) else Process.RunTool("sh", other).exitCode
 HasAnswered Boolean slow
-	LaterTests(Logger, "obj/output/TestLanes", (test, "Other")).HasAnswered
+	LaterTests(Logger, folderName, (test, "Other")).HasAnswered
 	if arguments(1) is Open
 		asked = arguments.Length > 2 then arguments(2) to Number else Time.Now
-		return TestLanes(logger, root, begun = asked, way = way).HasRun(Directory.Current)
+		return TestLanes(logger, root, begun = asked, way = way, notes = notes).HasRun(Directory.Current)
 	if arguments(1) is Told
-		LastTests(logger, root).Follow(arguments.Length > 2 then arguments(2) else "")
-	arguments(1) is not Last or LastTests(logger, root, way).IsGreen
+		LastTests(logger, root, notes = notes).Follow(arguments.Length > 2 then arguments(2) else "")
+	arguments(1) is not Last or LastTests(logger, root, way, notes).IsGreen
 Prebuilt Number slow
 	LaterTests(Logger, "", (build, "Missing.strict")).Prebuilt is not 0
 	ignore(CommandLimit.Lifted)
@@ -156,9 +159,9 @@ RepairLine(output Text) Text
 	""
 ShowErrors slow
 	probe.ShowErrors is not Error
-	if Given is not On or OpenTest.All.Length is 0
+	if Given is not On or OpenTest.All(notes).Length is 0
 		return
-	lock = TypeSource.Absolute(OpenTest.Folder + "/shown." + Process.Id)
+	lock = TypeSource.Absolute(notes + "/shown." + Process.Id)
 	if File(lock).IsLocked is false
 		return
 	isWindows = Process.OperatingSystem is windows

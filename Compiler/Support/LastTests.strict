@@ -1,33 +1,37 @@
 has logger
 has root = ""
 has way = TestWay.Older
+has notes = OpenTest.Folder
 constant pollSeconds = 0.05
 constant lookSeconds = 1
 constant Asking = "test --last"
 constant Untested = "Not tested yet: "
 constant Passed = "All tests of the last build passed"
-constant probe = LastTests(Logger, "obj/output/TestLanes")
+constant probe = LastTests(Logger, "obj/output/LastTests", notes = "obj/output/LastTests/Green")
 constant failing = OpenTest("Examples/Red.strict", OpenTest.Red, 1, "", "Test failed: a at A.strict:line 2")
 constant shown = OpenTest(failing, output = "Shown once")
 constant untested = OpenTest("Examples/Open.strict", OpenTest.Waiting)
 IsGreen Boolean slow
-	OpenTest.All.Length > 0 or probe.IsGreen
-	mutable told = Tell(List(Text))
-	for as long as OpenTest.Select(OpenTest.All, OpenTest.Waiting).Length > 0 and IsGoing
-		told = told + Tell(told)
-	ignore(Tell(told))
-	HasPassed(OpenTest.Current(OpenTest.Waiting) + OpenTest.Current(OpenTest.Red) + OpenTest.Current(OpenTest.Slow))
+	probe.IsGreen
+	mutable told = Tell(List(Text), OpenTest.All(notes))
+	for as long as OpenTest.Select(OpenTest.All(notes), OpenTest.Waiting).Length > 0 and IsGoing
+		told = told + Tell(told, OpenTest.All(notes))
+	ignore(Tell(told, OpenTest.All(notes)))
+	HasPassed(
+		OpenTest.Current(OpenTest.Waiting, notes) + OpenTest.Current(OpenTest.Red, notes) +
+			OpenTest.Current(OpenTest.Slow, notes)
+	)
 IsGoing Boolean slow
-	OpenTest.All.Length > 0 or probe.IsGoing is false
-	lanes = TestLanes(logger, root, way = way)
+	probe.IsGoing is false
+	lanes = TestLanes(logger, root, way = way, notes = notes)
 	deadline = Process.Elapsed + lookSeconds
 	mutable isRunning = lanes.IsRunning(Directory.Current)
 	for as long as isRunning and Process.Elapsed < deadline
 		Process.Wait(pollSeconds)
 		isRunning = lanes.IsRunning(Directory.Current)
-	before = OpenTest.Select(OpenTest.All, OpenTest.Waiting)
+	before = OpenTest.Select(OpenTest.All(notes), OpenTest.Waiting)
 	isRunning or lanes.HasRun(Directory.Current) and OpenTest.Select(
-		OpenTest.All, OpenTest.Waiting
+		OpenTest.All(notes), OpenTest.Waiting
 	) is not before or lanes.IsRunning(Directory.Current)
 HasPassed(tests OpenTests) Boolean slow
 	probe.HasPassed(List(OpenTest)) and probe.HasPassed(List(OpenTest) + failing) is false
@@ -41,7 +45,7 @@ HasPassed(tests OpenTests) Boolean slow
 	if isPassed
 		logger.Log(Passed)
 	isPassed
-Tell(told Texts, tests = OpenTest.All) Texts slow
+Tell(told Texts, tests OpenTests) Texts slow
 	probe.Tell(List(Text), (untested, shown)) is List(Text) + shown.Written
 	probe.Tell(List(Text) + shown.Written, (untested, shown)).Length is 0
 	for OpenTest.Select(tests, OpenTest.Red)
@@ -50,9 +54,9 @@ Tell(told Texts, tests = OpenTest.All) Texts slow
 			value.Written
 Follow(lock Text) slow
 	probe.Follow("obj/output/NoLock") is not Error
-	mutable told = Tell(List(Text))
+	mutable told = Tell(List(Text), OpenTest.All(notes))
 	for as long as IsHeld(lock)
-		told = told + Tell(told)
+		told = told + Tell(told, OpenTest.All(notes))
 	ignore(File(lock).Delete)
 IsHeld(lock Text) Boolean slow
 	probe.IsHeld("obj/output/NoLock") is false

@@ -5,6 +5,7 @@ has gate = Answer.Empty
 has recorded = List(Text)
 has look = GitLook
 has knownOpen = List(Text)
+has notes = OpenTest.Folder
 constant laterFolder = "obj/output/DueTests"
 constant laterMain = laterFolder + "/DueMain.strict"
 constant isPassed = Directory.Create(laterFolder) is not Error and (
@@ -14,14 +15,15 @@ constant probe = DueTests(
 	Logger,
 	laterMain,
 	Directory.Current,
-	Answer(Answer.Empty, stamps = Dictionary((laterMain, 2)), files = List(Text) + laterMain)
+	Answer(Answer.Empty, stamps = Dictionary((laterMain, 2)), files = List(Text) + laterMain),
+	notes = laterFolder + "/Notes"
 )
 Prepare(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)) DueTests slow
 	isPassed and "./" + laterMain is not in probe.Prepare(
 		List(Text), List(TypeEntry), Dictionary((laterMain, 2))
 	).knownOpen
 	started = Process.Elapsed
-	tests = OpenTest.All
+	tests = OpenTest.All(notes)
 	stale = ComputeStale(changed, oldTypes, stamps, tests)
 	MarkOpen(stale)
 	AddMain(oldTypes)
@@ -39,8 +41,8 @@ SaveLinks(stale Texts) slow
 			gate.pending.file, gate.pending.stamped, gate.pending.linked, gate.pending.times
 		)
 Finish(builtCode Number) Answer slow
-	probe.Finish(1).code is 1 and OpenTest.Of(laterMain).path is ""
-	isPassed and probe.Finish(0).code is 0 and OpenTest.Of(laterMain).path is ""
+	probe.Finish(1).code is 1 and OpenTest.Of(laterMain, probe.notes).path is ""
+	isPassed and probe.Finish(0).code is 0 and OpenTest.Of(laterMain, probe.notes).path is ""
 	if builtCode is 0
 		FinishUnproven
 		return Answer(gate.code, gate.known, constants = gate.constants, trial = gate.trial)
@@ -53,7 +55,7 @@ FinishUnproven slow
 	folder = ReleaseFolder(logger, path, isPlain = true)
 	changes = OwnChanges(gate.files, root, folder.Checked, looked.First, looked.Last)
 	for folder.Unproven(root, knownOpen, gate.files, changes, gate.stamps)
-		OpenTest(value).Add(List(Text))
+		OpenTest(value, folder = notes).Add(List(Text))
 	Phases.Report("Frontend / tests for later (unproven)", started)
 ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number), tests OpenTests) Texts slow
 	isPassed and probe.ComputeStale(List(Text), List(TypeEntry), Dictionary((laterMain, 2)), List(OpenTest)).Length is 0
@@ -68,15 +70,15 @@ ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Nu
 	rest = candidates - nearStale
 	(nearStale + (rest.Length is 0 then List(Text) else Execute.Stale(rest, true, named))).Unique
 MarkOpen(stale Texts) slow
-	constant older = OpenTest("./" + laterMain, OpenTest.Waiting, Time.Now + 9)
-	older.Save is not Error and probe.MarkOpen(List(Text) + laterMain) is not Error
-	OpenTest.Of(laterMain).time < older.time and older.Drop is not Error
+	constant older = OpenTest("./" + laterMain, OpenTest.Waiting, Time.Now + 9, folder = laterFolder + "/Marked")
+	older.Save is not Error and DueTests(probe, notes = older.folder).MarkOpen(List(Text) + laterMain) is not Error
+	OpenTest.Of(laterMain, older.folder).time < older.time and older.Drop is not Error
 	for stale
-		OpenTest(value).Add(List(Text))
+		OpenTest(value, folder = notes).Add(List(Text))
 AddMain(oldTypes List(TypeEntry)) slow
 	probe.AddMain(List(TypeEntry)) is not Error
 	if gate.pending.NeedsTests
-		OpenTest(path).Add(Names(TestReach(oldTypes, gate.Types).Affected))
+		OpenTest(path, folder = notes).Add(Names(TestReach(oldTypes, gate.Types).Affected))
 Open(tests OpenTests) Texts
 	probe.Open((OpenTest("A.strict", OpenTest.Waiting), OpenTest("B.strict", OpenTest.Red))) is ("./A.strict")
 	Keys(OpenTest.Paths(OpenTest.Select(tests, OpenTest.Waiting)))

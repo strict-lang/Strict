@@ -1,20 +1,21 @@
 has files Texts
 has root = "."
+has notes = OpenTest.Folder
 constant folder = "./obj/output/UntestedFiles/"
 constant fresh = folder + "Fresh.strict"
 constant passed = folder + "Passed.strict"
-constant Sample = UntestedFiles((fresh, passed, "../UntestedNeighbor/Near.strict"))
+constant noted = OpenTest(fresh, OpenTest.Waiting, folder = folder + "Notes")
+constant Sample = UntestedFiles((fresh, passed, "../UntestedNeighbor/Near.strict"), notes = noted.folder)
 constant advice = ", strict check tests "
 Find Texts slow
 	File(passed).Write("Go Number\n\tPassed.Go is 1\n\t1") is not Error
 	File(fresh).Write("Go Number\n\t2") is not Error
 	Execute.Test(passed, ".") is 0 and Sample.Find is (fresh)
-	OpenTest(fresh, OpenTest.Waiting).Save is not Error and Sample.Find.Length is 0
-	OpenTest(fresh).Drop is not Error
+	noted.Save is not Error and Sample.Find.Length is 0 and noted.Drop is not Error
 	owner = EditedUsers(List(Text), List(Text), root)
 	for files
 		isInside = value.StartsWith("../") is false and owner.IsOwn(value)
-		if isInside and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false and OpenTest.Of(value).path is ""
+		if isInside and VerdictLog.Of(value).IsPassed(NamedFiles.None) is false and OpenTest.Of(value, notes).path is ""
 			value
 Hint(count Number) Text
 	Sample.Hint(0) is "" and Sample.Hint(1) is "1 committed file was not tested, strict check tests it"
@@ -24,7 +25,9 @@ Hint(count Number) Text
 	count + " committed files were not tested" + advice + "them"
 Describe(isFirst Boolean) Text slow
 	File(fresh).Write("Go Number\n\t3") is not Error and Sample.Describe(false) is ""
-	UntestedFiles(List(Text) + fresh).Describe(true) is "1 committed file was not tested, strict check tests it"
+	UntestedFiles(Sample, files = List(Text) + fresh).Describe(
+		true
+	) is "1 committed file was not tested, strict check tests it"
 	hint = isFirst then Hint(Find.Length) else ""
 	hint is "" then "" else hint + OwnChanges(files, root).Current.Told
 Tell(isFirst Boolean) slow
