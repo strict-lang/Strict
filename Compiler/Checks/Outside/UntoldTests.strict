@@ -1,21 +1,22 @@
 has name Text
 constant seconds = CommandLimit.Scale(60)
-constant untold = "has logger\nRun\n\tlogger.Log(OWNER.Low((1, 2)).Length)\n"
-constant picking = "Low(numbers) Bytes\n\tOWNER.Low((1, 3)).Length is 1\n\tfor numbers\n" + chosen
-constant chosen = "\t\tif value is 2\n\t\t\treturn Bytes\n\tBytes + Byte(7)"
+constant untold = "has logger\nRun\n\tlogger.Log(OWNER.Dated)\n"
+constant dated = "Dated Text\n\tOWNER.Dated is not \"\"\n\tTime(0).IsoDate + Duration(\"a\").word"
 constant plain = "has number\nTwice Number\n\tPlain(2).Twice is 4\n\tnumber * 2"
 constant testing = "test "
 constant unit = " unit"
-constant told = "do not know this yet: call of Strict/Number.Bytes in "
+constant reason = "Text operator 14 in Time_Date_0"
+constant told = "do not know this yet: " + reason
 Judge slow
 	Directory.Create(name)
-	File(name + "/" + name + ".strict").Write((untold + picking).Replace("OWNER", name))
+	File(name + "/" + name + ".strict").Write((untold + dated).Replace("OWNER", name))
+	File(name + "/Duration.strict").Write("has word Text")
 	File(name + "/Plain.strict").Write(plain)
 	file = name + "/" + name + ".strict"
 	Expect("run " + file, told)
 	Expect(testing + file + unit, told)
 	Expect(testing + file, told)
-	Expect("build " + file, "Native compilation failed, unsupported: call of Strict/Number.Bytes in ")
+	Expect("build " + file, "Native compilation failed, unsupported: " + reason)
 	Expect(testing + name + unit, told)
 	Expect(testing + name + unit, "All tests passed in " + name + "/Plain.strict, 1 test")
 	Directory.Delete(name)
