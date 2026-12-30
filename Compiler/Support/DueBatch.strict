@@ -2,6 +2,8 @@ has logger
 has root = ""
 has lock = ""
 has begun = 0
+constant deadlineVar = "STRICT_DEADLINE"
+constant tooSlowLine = "Test too slow: "
 constant testProbe = "obj/output/DueBatch/Item.strict"
 constant probeRound = LinkRound(
 	Linker(".", TypeCodegen("Strict/obj/output/DueBatch/Item", List(Text), TypeInference.NoInference, List(Text))),
@@ -99,15 +101,20 @@ SettleNoTests(round LinkRound, checked BinarySources) slow
 	ignore(test.Drop)
 RunGroups(rounds List(LinkRound), checked BinarySources) Texts slow
 	DueBatch(Logger, ".").RunGroups(List(LinkRound), BinarySources(List(Text))).Length is 0
-	mutable unsettled = List(Text)
-	tester = Execute(isAllowing = false, way = StepRequest(List(Text) + root).Way)
-	for NearRounds(rounds).Groups
-		unsettled = unsettled + RunGroup(value, tester, checked)
-	unsettled
-RunGroup(group List(LinkRound), tester Execute, checked BinarySources) Texts slow
-	DueBatch(Logger, ".").RunGroup(List(LinkRound), Execute, BinarySources(List(Text))).Length is 0
-	if group.Length is 0
+	if StepRequest(("run", "a.strict")).IsStepped is false
 		return List(Text)
+	kept = Process.Variable(deadlineVar)
+	Process.ChangeVariable(deadlineVar, "5")
+	mutable unsettled = List(Text)
+	for NearRounds(rounds).Groups
+		unsettled = unsettled + RunGroup(value, checked)
+	Process.ChangeVariable(deadlineVar, kept)
+	unsettled
+RunGroup(group List(LinkRound), checked BinarySources) Texts slow
+	DueBatch(Logger, ".").RunGroup(List(LinkRound), BinarySources(List(Text))).Length is 0
+	if group.Length is 0 or TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return List(Text)
+	tester = Execute(isAllowing = false, way = StepRequest(List(Text) + root).Way)
 	ignore(logger.Capture(true))
 	counts = SharedRun(SharedRun.Sample, execute = tester).Joint(group, NearRounds.Locate(group.First), true)
 	ignore(logger.Capture(false))
@@ -117,9 +124,11 @@ SettleGroup(group List(LinkRound), counts FileCounts, tester Execute, checked Bi
 	isGroupFresh = IsFresh(checked, checked)
 	mutable unsettled = List(Text)
 	for group
-		if counts.At(index) is Number.NotFound
+		if counts.At(index) is Number.NotFound and (group.Length is 1 or counts.IsEmpty)
 			unsettled = unsettled + RunSingle(value, NearRounds.Locate(value), tester, checked)
-		else if IsSettledItem(value, counts.At(index), counts.Output(index), isGroupFresh) is false
+		else if counts.At(index) is Number.NotFound or IsSettledItem(
+			value, counts.At(index), counts.Output(index), isGroupFresh
+		) is false
 			unsettled = unsettled + NearRounds.Locate(value)
 	unsettled
 RunSingle(round LinkRound, located Text, tester Execute, checked BinarySources) Texts slow
@@ -147,7 +156,7 @@ IsSettledItem(round LinkRound, count Number, output Text, isFresh Boolean) Boole
 	test = OpenTest.Of(NearRounds.Locate(round))
 	if test.path is "" or test.time > begun
 		return true
-	if count > 0 or ToldSlow.IsTold(output)
+	if count > 0 or output.IndexOf(tooSlowLine) >= 0 or isFresh and ToldSlow.IsTold(output)
 		return HasRecordedFailure(test, NearRounds.Locate(round), count, output)
 	if isFresh
 		RecordRound(round)
@@ -156,14 +165,19 @@ IsSettledItem(round LinkRound, count Number, output Text, isFresh Boolean) Boole
 HasRecordedFailure(test OpenTest, located Text, count Number, output Text) Boolean slow
 	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
 		Logger, "."
-	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, "Test failed: x") and OpenTest.Of(
-		testProbe
-	).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
+	).HasRecordedFailure(
+		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, "Test failed: x at A.strict:line 2"
+	) and OpenTest.Of(testProbe).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
 	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
 		Logger, "."
-	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, ToldSlow.Line) and OpenTest.Of(
-		testProbe
-	).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
+	).HasRecordedFailure(
+		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, ToldSlow.Line + "\nTest failed: x at A.strict:line 2"
+	) and OpenTest.Of(testProbe).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
+	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
+		Logger, "."
+	).HasRecordedFailure(
+		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 1, "Test failed: x"
+	) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and OpenTest(testProbe).Drop is not Error
 	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
 		Logger, "."
 	).HasRecordedFailure(OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, 0, ToldSlow.Line) and OpenTest.Of(
@@ -173,16 +187,19 @@ HasRecordedFailure(test OpenTest, located Text, count Number, output Text) Boole
 		Logger, "."
 	).HasRecordedFailure(
 		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, TestCodegen.SlowStep, ToldSlow.Line
-	) and OpenTest.Of(testProbe).kind is OpenTest.Slow and OpenTest(testProbe).Drop is not Error
+	) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and OpenTest(testProbe).Drop is not Error
 	OpenTest(testProbe, OpenTest.Waiting, 10).Save is not Error and DueBatch(
 		Logger, "."
 	).HasRecordedFailure(
 		OpenTest(testProbe, OpenTest.Waiting, 10), testProbe, TestCodegen.SlowStep + 1, ToldSlow.Line
-	) and OpenTest.Of(testProbe).kind is OpenTest.Red and OpenTest(testProbe).Drop is not Error
-	isSlow = count is 0 or ProgramRun.IsSlowOnly(List(Number) + count, "")
-	if isSlow is false
+	) is false and OpenTest.Of(testProbe).kind is OpenTest.Waiting and OpenTest(testProbe).Drop is not Error
+	if SlowTests.Slow(count) > 0 or TestTally.CountUnjudged(count) > 0 or output.IndexOf(tooSlowLine) >= 0
+		return false
+	if count > 0
+		if OpenTest.IsPlaced(output) is false
+			return false
 		ignore(VerdictLog.Of(located).MarkFailed)
-	ignore(test.Judged(output, isSlow).Save)
+	ignore(test.Judged(output, count is 0).Save)
 	true
 RecordRound(round LinkRound) slow
 	DueBatch(Logger, ".").RecordRound(LinkRound.Greeting) is not Error

@@ -11,6 +11,15 @@ constant wrongDep = "Test failed: Helper.Points is 2 in Points at Sub/Helper.str
 constant mainCode = "has logger\nRun\n\tlogger.Log(Helper.Points + Leaf.Value)"
 constant greenHelper = "Points Number\n\tHelper.Points is 2\n\tLeaf.Value"
 constant badTestHelper = "Points Number\n\tHelper.Points is 9\n\tLeaf.Value"
+constant spinHelper = Text.Combine((
+	greenHelper,
+	"Spin(start Number) Number",
+	"\tHelper.Spin(1) is 3",
+	"\tmutable at = start",
+	"\tfor as long as at > 0",
+	"\t\tat = at % 5 + 1",
+	"\tat"
+), "\n")
 constant serverVar = "STRICT_SERVER"
 constant duringStem = "obj/during"
 constant doneExt = ".done"
@@ -19,6 +28,7 @@ constant quote = "\""
 constant killDelay = 0.12
 constant editDelay = 0.15
 constant pollDelay = 0.02
+constant spinWait = 0.5
 Run(folder Text) slow
 	home = Directory.Current
 	Setup(folder)
@@ -32,8 +42,9 @@ CheckAll slow
 	CheckRedBefore
 	CheckKilledBuild
 	CheckEditedDuringBuild
-	CheckTwoBuildsAtOnce
-	CheckSecondStrictBeside
+	CheckConcurrent(build)
+	CheckConcurrent("test " + leafFile)
+	CheckEndlessAndStopped
 Setup(folder Text) slow
 	Directory.Create(folder + "/Sub")
 	Directory.Change(folder)
@@ -93,24 +104,30 @@ CheckEditedDuringBuild slow
 	Expect(build, true, "")
 	Expect(last, false, wrong)
 	RestoreGreen
-CheckTwoBuildsAtOnce slow
+CheckConcurrent(other Text) slow
 	File(helperFile).Write(badTestHelper)
-	for Process.RunTools(CheckTests.Tool, (build, build), seconds)
+	for Process.RunTools(CheckTests.Tool, (build, other), seconds)
 		if value.exitCode is not 0
-			return Error("ConcurrentBuildFailed: exit " + value.exitCode + "\n" + value.Output + "\n" + value.error)
+			return Error("ConcurrentRunFailed: " + other + " exit " + value.exitCode + "\n" + value.Output + "\n" + value.error)
 	Expect(last, false, wrong)
 	Expect(build, true, "")
 	Expect(last, false, wrong)
 	RestoreGreen
-CheckSecondStrictBeside slow
-	File(helperFile).Write(badTestHelper)
-	for Process.RunTools(CheckTests.Tool, (build, "test " + leafFile), seconds)
-		if value.exitCode is not 0
-			return Error("BesideStrictFailed: exit " + value.exitCode + "\n" + value.Output + "\n" + value.error)
-	Expect(last, false, wrong)
+CheckEndlessAndStopped slow
+	File(helperFile).Write(spinHelper)
 	Expect(build, true, "")
-	Expect(last, false, wrong)
-	RestoreGreen
+	Expect(last, false, "Helper.Spin(1) is 3")
+	Expect(build, true, "")
+	Process.Wait(spinWait)
+	File(helperFile).Write(greenHelper)
+	Expect(build, true, "")
+	WaitSettled
+WaitSettled slow
+	deadline = Process.Elapsed + seconds
+	for as long as OpenTest.Select(OpenTest.All, OpenTest.Waiting).Length > 0 and Process.Elapsed < deadline
+		Process.Wait(pollDelay)
+	if OpenTest.All.Length > 0
+		return Error("BackgroundNotSettled: " + OpenTest.All.First.path + " " + OpenTest.All.First.kind)
 LaunchMarked(stem Text) slow
 	ignore(Directory.Create("obj"))
 	ignore(File(stem + doneExt).Delete)
