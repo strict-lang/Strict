@@ -15,7 +15,6 @@ constant trial = TypeSource.Absolute(Directory.Temporary) + "/Sweeping"
 constant own = trial + "/Own"
 constant library = own + InstalledLibrary.Folder
 constant longest = 300
-constant looking = 10
 constant cmd = "cmd"
 constant Sample = SweepBuilds(Logger, trial, trial, Emptying)
 constant math = trial + "/Math"
@@ -59,10 +58,9 @@ IsDue(place Text, now = Time.Now) Boolean slow
 	false
 Start(now = Time.Now) slow
 	Sample.IsMade and File(trial + mark).Write("kept") is not Error
-	Process.ChangeVariable(StoredFile.Switch, "0") is not Error and Sample.Start(Time.Now + 7200) is not Error
+	Process.ChangeVariable(StoredFile.Switch, "") is not Error and Sample.Start(Time.Now + 7200) is not Error
 	File(trial + mark).ReadText is "kept" and File(ours).Exists
-	Process.ChangeVariable(StoredFile.Switch, "") is not Error
-	if Process.Variable(StoredFile.Switch) is "0"
+	if Process.Variable(StoredFile.Switch) is not "1"
 		return
 	isOwnDue = folder is not "" and IsDue(folder, now)
 	isHomeDue = IsHome is false and Directory.Exists(home + InstalledLibrary.Folder) and IsDue(home, now)
@@ -116,16 +114,12 @@ Limit(rule KeepRule) KeepRule
 	SweepBuilds(Logger, trial, trial, removing).Limit(KeepRule.Of("Project")).bytes is 2e9
 	Sample.Limit(KeepRule.Of("Project")).bytes is 0
 	mode is Emptying then rule.Emptied else rule
-Files(places Texts, seconds = looking) List(BuiltFile) slow
+Files(places Texts) List(BuiltFile) slow
 	Sample.IsMade and SweepBuilds(Logger, trial, trial).Files(List(Text) + math).Length is 1
-	SweepBuilds(Logger, trial, trial).Files(List(Text) + math, 0).Length is 1
-	Sample.Files(List(Text) + math, 0).Length is 0 and Sample.Files(List(Text) + math).Length is 1
-	deadline = Process.Elapsed + seconds
-	for BuildList.Order(places)
-		if mode is telling or Process.Elapsed < deadline
-			listed = BuildList(value + objFolder)
-			for mode is telling then listed.Files else listed.Take
-				BuiltFile.From(value)
+	for places
+		listed = BuildList(value + objFolder)
+		for mode is telling then listed.Files else listed.Take
+			BuiltFile.From(value)
 Only(files List(BuiltFile), kind Text) List(BuiltFile)
 	Sample.Only(List(BuiltFile) + BuiltFile.Sample, BuildName.Product).Length is 1
 	Sample.Only(List(BuiltFile) + BuiltFile.Sample, BuildName.Stage).Length is 0
