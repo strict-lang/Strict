@@ -5,7 +5,10 @@ constant Assigned = ("Run Number", "\tsize = Size(1, 2)", "\tVector2(1, 2).X is 
 constant strictFiles = "*.strict"
 constant cycled = "obj/output/Cycled/"
 constant Packages = (cycled + "Boards", cycled + "Tiles", cycled + "Games")
-constant tileFile = "/Tile.strict"
+constant Alike = (cycled + "Near/A/Play", cycled + "Near/A/Basics", cycled + "Near/B")
+constant Round = (cycled + "Round/A", cycled + "Round/B", cycled + "Round/C")
+constant counted = "has number"
+constant ranked = ("has ranks List(Rank)", "AllRanks Number", "\tranks.Length")
 constant arePackagesReady = AcyclicDependencies(".").ArePackagesMade
 constant framed = List(Text) + "Create(image ImageProcessing/Image) Number"
 Issues(folders Texts) ValidationIssues slow
@@ -14,7 +17,7 @@ Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text)).Length is 0
 	if folders.Length is 0
 		return List(ValidationIssue)
-	key = Key(folders) + "\n#"
+	key = Key(folders) + "\n#resolved"
 	stamp = File(folders.First + "/obj/Cycles.stamp")
 	text = stamp.Exists then stamp.ReadText else ""
 	if text.StartsWith(key)
@@ -70,63 +73,78 @@ IsReachable(adjacency Dictionary(Text, Texts), start Text, target Text) Boolean
 Edges(folders Texts) Texts slow
 	AcyclicDependencies(".").Edges(List(Text) + "Math").Length is 0
 	arePackagesReady and CycleEdges(Edges(Packages)).Length is 2
-	owners = Owners(folders)
-	mutable raw = List(Mutable(Text))
+	arePackagesReady and CycleEdges(Edges(Alike)).Length is 0
+	arePackagesReady and CycleEdges(Edges(Round)).Length is 3
+	mutable files = List(Mutable(Text))
 	for folders
-		raw = raw + FolderEdges(value, owners)
+		files = files + Directory.Files(value, strictFiles)
+	owned = Folders.Normalize(files)
+	base = Directory.Files(TypeSource.Root, strictFiles)
+	pool = SourcePool.Empty.For((base + owned).Unique)
+	marked = Mentions.MarkNames(owned)
+	mutable raw = List(Mutable(Text))
+	for owned
+		raw = raw + EdgeKeys(value, pool, base, marked)
 	raw.Unique
 ArePackagesMade Boolean slow
 	arePackagesReady is true
-	for Packages
+	constant glyph = "Glyph"
+	constant tile = "Tile"
+	isPaired = IsPlaced(Packages, ("Board", tile, tile), (
+		"has tile Tiles/Tile\nWidth Number\n\ttile.Width", "has number\nWidth Number\n\tBoards/Board.Width", counted
+	))
+	isAlike = isPaired and IsPlaced(Alike + Alike, ("Tongue", glyph, glyph, "Ranks", "Paint", "Rank"), (
+		"has glyph Glyph", counted, counted, counted, counted, counted
+	))
+	isAlike and IsPlaced((Alike.Last, Round.First, Round(1), Round.Last), ("Replay", "First", "Second", "Third"), (
+		Text.Combine(ranked, "\n"), "has second Second", "has third Third", "has first First"
+	))
+IsPlaced(folders Texts, names Texts, texts Texts) Boolean slow
+	AcyclicDependencies.IsPlaced(List(Text) + (cycled + "Placed"), List(Text) + "Lone", List(Text) + counted)
+	AcyclicDependencies.IsPlaced(List(Text), List(Text), List(Text))
+	for folders
 		Directory.Create(value)
-	File(Packages(0) + "/Board.strict").Write("has tile Tiles/Tile\nWidth Number\n\ttile.Width")
-	File(Packages(1) + tileFile).Write("has number\nWidth Number\n\tBoards/Board.Width")
-	File(Packages(2) + tileFile).Write("has number") is not Error
-FolderEdges(source Text, owners Dictionary(Text, Text)) Texts slow
-	AcyclicDependencies(".").FolderEdges("Math", Dictionary(("Number", "."))).Length > 0
-	mutable result = List(Mutable(Text))
-	for Directory.Files(source, strictFiles)
-		result = result + EdgeKeys(source, value, owners)
-	result
-EdgeKeys(source Text, file Text, owners Dictionary(Text, Text)) Texts slow
-	AcyclicDependencies(".").EdgeKeys("Math", "Math/Vector2.strict", Dictionary(("Number", "."))).First is "Math->."
-	mutable result = List(Mutable(Text))
-	lines = File(file).Exists then File(file).ReadLines else List(Text)
-	for Used(file)
-		if value is in owners
-			targets = owners(value).Split("\n")
-			for ResolveTargets(source, value, targets, lines)
-				result.Add(source + "->" + value)
-	result
-ResolveTargets(source Text, name Text, targets Texts, lines Texts) Texts
-	AcyclicDependencies(".").ResolveTargets("Auth", "Account", ("Auth", "Ui"), List(Text)).Length is 0
-	AcyclicDependencies(".").ResolveTargets("Ui", "Login", List(Text) + "Auth", List(Text)) is ("Auth")
-	AcyclicDependencies(".").ResolveTargets("Frameworks", "Image", List(Text) + "Games/FractalZoomer", framed).Length is 0
-	AcyclicDependencies(".").ResolveTargets("Ui", "Image", List(Text) + "ImageProcessing", framed).Length is 1
-	choice = TypeChoice(lines)
-	packages = choice.Packages(name)
-	if packages.Length is 0 and source is in targets
-		return List(Text)
-	for targets
-		if value is not source and (packages.Length is 0 or choice.IsQualified(value + "/" + name, packages, true))
+		if File(value + "/" + names(index) + ".strict").Write(texts(index)) is Error
+			return false
+	true
+EdgeKeys(file Text, pool SourcePool, base Texts, owned Dictionary(Text, Boolean)) Texts slow
+	constant vector = "./Math/Vector2.strict"
+	constant number = "./Number.strict"
+	constant numbers = List(Text) + number
+	constant both = SourcePool.Empty.For((vector, number))
+	constant rule = AcyclicDependencies(".")
+	rule.EdgeKeys(vector, both, numbers, Mentions.MarkNames((vector, number))) is ("./Math->.")
+	rule.EdgeKeys(vector, both, numbers, Mentions.MarkNames(List(Text) + vector)).Length is 0
+	source = Path(file).PathOnly.text
+	names = Used(file)
+	matches = pool.Matches(names, file, SourceFiles(".").Packages(file, true))
+	choice = TypeChoice(File(file).ReadLines, base)
+	for Meant(choice, pool.Choose(matches, file, base))
+		target = Path(value).PathOnly.text
+		if target is not source and value is in owned and ResolveCheck.TypeName(value) is in names
+			source + "->" + target
+Meant(choice TypeChoice, chosen Texts) Texts
+	AcyclicDependencies(".").Meant(TypeChoice(List(Text)), ("./Auth/Account.strict", "./Ui/Account.strict")).Length is 0
+	AcyclicDependencies(".").Meant(TypeChoice(List(Text)), List(Text) + "./Auth/Login.strict").Length is 1
+	AcyclicDependencies(".").Meant(TypeChoice(framed), List(Text) + "./Games/FractalZoomer/Image.strict").Length is 0
+	constant images = ("./ImageProcessing/Image.strict", "./Ui/Image.strict")
+	AcyclicDependencies(".").Meant(TypeChoice(framed), images) is (images.First)
+	AcyclicDependencies(".").Meant(TypeChoice(framed + "\tImage.Empty"), images) is images
+	names = choice.Names(chosen)
+	for chosen
+		short = ResolveCheck.TypeName(value)
+		packages = choice.Packages(short)
+		isOpen = packages.Length is 0 or FolderTypes.HasBare(choice.lines, short)
+		if choice.IsQualified(value, packages, true) or isOpen and names.Count(names(index)) - packages.Length < 2
 			value
 Used(file Text) Texts slow
 	"Degrees" is in AcyclicDependencies(".").Used("Math/Vector2.strict")
-	constant kind = "productionTypes"
+	constant kind = "writtenTypes"
 	cached = Memo.Texts(file, kind)
 	if cached.Length > 0
 		return cached.Slice(1, cached.Length - 1)
 	found = ProductionTypes(File(file).ReadLines)
 	Memo.Keep(file, kind, List(Text) + "" + found).Slice(1, found.Length)
-Owners(folders Texts) Dictionary(Text, Text) slow
-	AcyclicDependencies(".").Owners(List(Text) + "Math")("Vector2") is "Math"
-	mutable owners = Dictionary(Text, Text)
-	for folders
-		folder = value
-		for Directory.Files(folder, strictFiles)
-			short = Path(value).FileName.RemoveExtension.text
-			owners(short) = short is in owners then owners(short) + "\n" + folder else folder
-	owners
 ProductionTypes(lines Texts) Texts
 	AcyclicDependencies(".").ProductionTypes(("Run Number", "\t1 is 1", "\tVector2(1, 2).X")) is ("Number", "Vector2")
 	AcyclicDependencies(".").ProductionTypes(("constant Batch = 2", "Run(width = Batch) Number", "\twidth")) is ("Number")
@@ -141,7 +159,16 @@ ProductionTypes(lines Texts) Texts
 		isTest = value.StartsWith("\t") is false then shape.IsMethodHeader(value) else keep is false
 		if keep
 			kept.Add(value)
-	Mentions(kept).Types - shape.ConstantScope.names
+	RemoveLists(Mentions(kept).Types - shape.ConstantScope.names, lines)
+RemoveLists(names Texts, lines Texts) Texts
+	constant both = ("Rank", "Ranks")
+	AcyclicDependencies(".").RemoveLists(both, ranked) is ("Rank")
+	AcyclicDependencies(".").RemoveLists(both, ("Run(by Rank, ranks)", "Go(by Listed(Rank), or List(Ranking))")) is both
+	AcyclicDependencies(".").RemoveLists(both, ranked + "Ranks Texts") is both
+	text = Text.Combine(lines, "\n")
+	for names
+		if text.IndexOf("List(" + value.Substring(0, value.Length - 1) + ")") < 0 or value is in Tokenizer(text).Tokens
+			value
 IsLeadingTest(lines Texts, index Number) Boolean
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "\t2"), 1)
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), 1) is false
