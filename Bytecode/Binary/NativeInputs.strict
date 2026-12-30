@@ -61,9 +61,10 @@ Parse(list Text) Texts
 	NativeInputs.Parse("obj/output/Missing.d").Length is 0
 	File(listed).Write("a.o: a.c b.h \\\n  sub\\ c.h sub\\d.h") is not Error
 	NativeInputs.Parse(listed) is ("a.c", "b.h", "sub c.h", "sub/d.h")
-	if File(list).Exists is false
+	noted = File(list).ReadText
+	if noted is Error
 		return List(Text)
-	flat = File(list).ReadText.Replace("\r\n", "\n").Replace("\\\n", " ")
+	flat = noted.Replace("\r\n", "\n").Replace("\\\n", " ")
 	at = flat.IndexOf(": ")
 	at < 0 then List(Text) else Split(flat.Substring(at + 2))
 Split(tail Text) Texts
