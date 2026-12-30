@@ -74,11 +74,15 @@ Own(used Texts, root Text) Texts
 			value
 IsRefused(root Text) Boolean slow
 	ReleaseFolder(Logger, user, "./strict").Unproven(".").Length > 0
-	if IsStopped(root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(FindUsed(root)))
+	usedPaths = FindUsed(root)
+	if IsStopped(root is "." then "" else TestedState(TypeSource.Root, strict).Refusal(usedPaths))
 		return true
 	checked = TreeFiles
-	folderDue = IsFolderValid(root, checked) is false
-	used = GroupCheck(root).Stale(UsedOwn(root) - checked)
+	otherUsed = Own(usedPaths, root) - checked
+	needFolder = Directory.Exists(Checked) and File(Checked + objFolder + dueMark).Exists is false
+	stale = GroupCheck(root).Stale(needFolder then checked + otherUsed else otherUsed)
+	folderDue = IsFolderValid(root, checked, needFolder, (stale - otherUsed).Length > 0) is false
+	used = needFolder then stale - checked else stale
 	if folderDue and used.Length > 0
 		SetDue(true)
 	if folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
@@ -125,15 +129,17 @@ SetDue(mark Boolean) slow
 			File(path).Write("1")
 	else if File(path).Exists
 		ignore(File(path).Delete)
-IsFolderValid(root Text, files Texts) Boolean slow
+IsFolderValid(root Text, files Texts, hasChecked = false, isStale = false) Boolean slow
 	ReleaseFolder(Logger, "Missing/App.strict").IsFolderValid(".", List(Text))
 	if Directory.Exists(Checked) is false
 		return true
 	if File(Checked + objFolder + dueMark).Exists
 		return false
-	isSingle = files.Length <= 1 and ResolveCheck.Tree(Checked).Length <= 1
-	isClean = GroupCheck(root).Stale(files).Length is 0 and FolderRules(Checked).ReadmeIssues.Length is 0
-	isClean and (isSingle or File(RuleQuarter.Stamp(Checked)).Exists)
+	if (hasChecked then isStale else GroupCheck(root).Stale(files).Length > 0) or (
+		FolderRules(Checked).ReadmeIssues.Length > 0
+	)
+		return false
+	files.Length <= 1 and ResolveCheck.Tree(Checked).Length <= 1 or File(RuleQuarter.Stamp(Checked)).Exists
 HasBatchProblem(root Text, shown Text, paths Texts, joined = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasBatchProblem(".", "nothing", List(Text)) is false
 	if paths.Length is 0
@@ -142,7 +148,7 @@ HasBatchProblem(root Text, shown Text, paths Texts, joined = "") Boolean slow
 	Directory.Create(Checked + objFolder)
 	File(listPath).Write(paths)
 	checked = RunAsked(strict, checkCommand + listPath + "\" \"" + root + "\" " + GroupCheck.BatchMode, "", joined)
-	File(listPath).Delete
+	ignore(File(listPath).Delete)
 	HasFailed(shown, checked) and (joined is "" or RuleQuarter.Forget(ResolveCheck.Tree(joined) + TreeFiles) is not Error)
 HasProblem(shown Text, paths Texts, deferred = "") Boolean slow
 	ReleaseFolder(Logger, user, "./strict").HasProblem("nothing", List(Text)) is false
