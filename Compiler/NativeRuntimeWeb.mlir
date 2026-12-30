@@ -248,6 +248,7 @@
     %result = llvm.select %isFailed, %minusOne, %nothing : i1, i32
     llvm.return %result : i32
   }
+  // a null pointer when the addresses have no free piece of that size
   func.func private @strict_reserve(%size: i64) -> !llvm.ptr {
     %slot = llvm.call @emscripten_get_sbrk_ptr() : () -> !llvm.ptr
     %brk = llvm.load %slot : !llvm.ptr -> i32
@@ -261,16 +262,16 @@
     %end = arith.addi %start, %size : i64
     %largest = arith.constant 4294901760 : i64
     %fits = arith.cmpi ule, %end, %largest : i64
-    cf.cond_br %fits, ^done, ^fail
-  ^fail:
-    func.call @strict_gc_fail() : () -> ()
-    cf.br ^done
-  ^done:
+    %null = llvm.mlir.zero : !llvm.ptr
+    cf.cond_br %fits, ^take, ^done(%null : !llvm.ptr)
+  ^take:
     %startNarrow = arith.trunci %start : i64 to i32
     %endSlot = llvm.mlir.addressof @strict_malloc_end : !llvm.ptr
     llvm.store %startNarrow, %endSlot : i32, !llvm.ptr
     %reserved = llvm.inttoptr %start : i64 to !llvm.ptr
-    return %reserved : !llvm.ptr
+    cf.br ^done(%reserved : !llvm.ptr)
+  ^done(%result: !llvm.ptr):
+    return %result : !llvm.ptr
   }
   llvm.func @emscripten_stack_get_end() -> !llvm.ptr
   func.func private @strict_stack_lowest(%stack: !llvm.ptr) -> i64 {

@@ -31,6 +31,7 @@
   llvm.func @strict_crash_log(%text: !llvm.ptr) {
     llvm.return
   }
+  // a null pointer when the addresses have no free piece of that size
   func.func private @strict_reserve(%size: i64) -> !llvm.ptr {
     %null = llvm.mlir.zero : !llvm.ptr
     %readWrite = arith.constant 3 : i32
@@ -41,12 +42,8 @@
     %reserved = llvm.call @mmap(%null, %size, %readWrite, %privateAnonymous, %noFile, %noOffset) : (!llvm.ptr, i64, i32, i32, i32, i64) -> !llvm.ptr
     %address = llvm.ptrtoint %reserved : !llvm.ptr to i64
     %failed = arith.cmpi eq, %address, %failure : i64
-    cf.cond_br %failed, ^fail, ^done
-  ^fail:
-    func.call @strict_gc_fail() : () -> ()
-    cf.br ^done
-  ^done:
-    return %reserved : !llvm.ptr
+    %result = llvm.select %failed, %null, %reserved : i1, !llvm.ptr
+    return %result : !llvm.ptr
   }
   llvm.func @pthread_self() -> !llvm.ptr
   llvm.func @pthread_get_stacksize_np(!llvm.ptr) -> i64

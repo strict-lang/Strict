@@ -54,6 +54,7 @@
   llvm.mlir.global internal constant @strict_region_library("kernelbase.dll\00") : !llvm.array<15 x i8>
   llvm.mlir.global internal constant @strict_region_function("VirtualAlloc2\00") : !llvm.array<14 x i8>
   llvm.mlir.global internal @strict_region_allocate(0 : i64) {alignment = 8 : i64} : i64
+  // a null pointer when the addresses have no free piece of that size
   func.func private @strict_reserve(%size: i64) -> !llvm.ptr {
     %null = llvm.mlir.zero : !llvm.ptr
     %none = arith.constant 0 : i32
@@ -77,10 +78,6 @@
   ^whole:
     %reserve = arith.constant 8192 : i32
     %reserved = llvm.call @VirtualAlloc(%null, %size, %reserve, %noAccess) : (!llvm.ptr, i64, i32, i32) -> !llvm.ptr
-    %failed = llvm.icmp "eq" %reserved, %null : !llvm.ptr
-    cf.cond_br %failed, ^fail, ^done(%reserved : !llvm.ptr)
-  ^fail:
-    func.call @strict_gc_fail() : () -> ()
     cf.br ^done(%reserved : !llvm.ptr)
   ^done(%result: !llvm.ptr):
     return %result : !llvm.ptr

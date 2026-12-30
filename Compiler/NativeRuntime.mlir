@@ -3861,7 +3861,7 @@
     llvm.store %state, %shortageSlot : i64, !llvm.ptr
     return %state : i64
   }
-  // STRICT_HEAP sets the collector heap in MB, a native run checks the 1 GB of iOS
+  // STRICT_HEAP sets the collector heap in MB, less is taken when no free piece is that large (strict_gc_heap_fit)
   func.func private @strict_gc_heap_bytes() -> i64 {
     %heapSlot = llvm.mlir.addressof @strict_heap_bytes : !llvm.ptr
     %heapBytes = llvm.load %heapSlot : !llvm.ptr -> i64
@@ -3882,6 +3882,52 @@
   ^done(%result: i64):
     return %result : i64
   }
+  // the bytes of a table with one byte for every 1 << shift bytes of the heap, in whole 64 KB
+  func.func private @strict_gc_table_bytes(%heapBytes: i64, %shift: i64) -> i64 {
+    %pageRest = arith.constant 65535 : i64
+    %pageMask = arith.constant -65536 : i64
+    %exact = arith.shrui %heapBytes, %shift : i64
+    %rounded = arith.addi %exact, %pageRest : i64
+    %bytes = arith.andi %rounded, %pageMask : i64
+    return %bytes : i64
+  }
+  // reserves the heap with its tables in one piece and puts its start into strict_gc_table: an address space without a
+  // free piece of that size (iOS) gets a heap of three quarters, again and again down to 128 MB
+  func.func private @strict_gc_heap_fit(%wanted: i64) -> i64 {
+    %tableShift = arith.constant 13 : i64
+    %cardShift = arith.constant 9 : i64
+    %pageSize = arith.constant 65536 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %quarterShift = arith.constant 2 : i64
+    %megabyteMask = arith.constant -1048576 : i64
+    %least = arith.constant 134217728 : i64
+    cf.br ^try(%wanted : i64)
+  ^try(%heapBytes: i64):
+    %tableBytes = func.call @strict_gc_table_bytes(%heapBytes, %tableShift) : (i64, i64) -> i64
+    %cardBytes = func.call @strict_gc_table_bytes(%heapBytes, %cardShift) : (i64, i64) -> i64
+    %tables = arith.addi %tableBytes, %cardBytes : i64
+    %slack = arith.addi %tables, %pageSize : i64
+    %total = arith.addi %heapBytes, %slack : i64
+    %reserved = func.call @strict_reserve(%total) : (i64) -> !llvm.ptr
+    %isRefused = llvm.icmp "eq" %reserved, %null : !llvm.ptr
+    cf.cond_br %isRefused, ^smaller, ^done
+  ^smaller:
+    %quarter = arith.shrui %heapBytes, %quarterShift : i64
+    %rest = arith.subi %heapBytes, %quarter : i64
+    %next = arith.andi %rest, %megabyteMask : i64
+    %isEnough = arith.cmpi uge, %next, %least : i64
+    cf.cond_br %isEnough, ^try(%next : i64), ^fail
+  ^fail:
+    %nameLengths = llvm.mlir.addressof @strict_gc_heap_name : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    func.call @strict_gc_fail_bytes(%name, %total) : (!llvm.ptr, i64) -> ()
+    cf.br ^done
+  ^done:
+    %start = llvm.ptrtoint %reserved : !llvm.ptr to i64
+    %startSlot = llvm.mlir.addressof @strict_gc_table : !llvm.ptr
+    llvm.store %start, %startSlot : i64, !llvm.ptr
+    return %heapBytes : i64
+  }
   func.func private @strict_gc_init(%stack: !llvm.ptr) {
     func.call @strict_guard() : () -> ()
     %startedNow = func.call @strict_clock() : () -> f64
@@ -3890,23 +3936,16 @@
     %startedCycles = llvm.call_intrinsic "llvm.readcyclecounter"() : () -> i64
     %startedCyclesSlot = llvm.mlir.addressof @strict_started_cycles : !llvm.ptr
     llvm.store %startedCycles, %startedCyclesSlot : i64, !llvm.ptr
-    %heapBytes = func.call @strict_gc_heap_bytes() : () -> i64
+    %wantedBytes = func.call @strict_gc_heap_bytes() : () -> i64
+    %heapBytes = func.call @strict_gc_heap_fit(%wantedBytes) : (i64) -> i64
     %tableShift = arith.constant 13 : i64
     %cardShift = arith.constant 9 : i64
-    %pageSize = arith.constant 65536 : i64
     %pageRest = arith.constant 65535 : i64
     %pageMask = arith.constant -65536 : i64
-    %tableExact = arith.shrui %heapBytes, %tableShift : i64
-    %tableRounded = arith.addi %tableExact, %pageRest : i64
-    %tableBytes = arith.andi %tableRounded, %pageMask : i64
-    %cardExact = arith.shrui %heapBytes, %cardShift : i64
-    %cardRounded = arith.addi %cardExact, %pageRest : i64
-    %cardBytes = arith.andi %cardRounded, %pageMask : i64
-    %tables = arith.addi %tableBytes, %cardBytes : i64
-    %slack = arith.addi %tables, %pageSize : i64
-    %total = arith.addi %heapBytes, %slack : i64
-    %reserved = func.call @strict_reserve(%total) : (i64) -> !llvm.ptr
-    %start = llvm.ptrtoint %reserved : !llvm.ptr to i64
+    %tableBytes = func.call @strict_gc_table_bytes(%heapBytes, %tableShift) : (i64, i64) -> i64
+    %cardBytes = func.call @strict_gc_table_bytes(%heapBytes, %cardShift) : (i64, i64) -> i64
+    %tableSlot = llvm.mlir.addressof @strict_gc_table : !llvm.ptr
+    %start = llvm.load %tableSlot : !llvm.ptr -> i64
     %padded = arith.addi %start, %pageRest : i64
     %table = arith.andi %padded, %pageMask : i64
     %tablePointer = llvm.inttoptr %table : i64 to !llvm.ptr
@@ -3916,7 +3955,6 @@
     llvm.store %cards, %cardsSlot : i64, !llvm.ptr
     %base = arith.addi %cards, %cardBytes : i64
     %limit = arith.addi %base, %heapBytes : i64
-    %tableSlot = llvm.mlir.addressof @strict_gc_table : !llvm.ptr
     llvm.store %table, %tableSlot : i64, !llvm.ptr
     %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
     llvm.store %base, %baseSlot : i64, !llvm.ptr
@@ -4630,6 +4668,7 @@
   llvm.mlir.global internal constant @strict_gc_pages_name("\22\00\00\00\00\00\00\00\22\00\00\00\00\00\00\00heap pages after a full collection\00") : !llvm.array<51 x i8>
   llvm.mlir.global internal constant @strict_gc_job_pages_name("\21\00\00\00\00\00\00\00\21\00\00\00\00\00\00\00heap pages inside a parallel loop\00") : !llvm.array<50 x i8>
   llvm.mlir.global internal constant @strict_gc_short_name("\2A\00\00\00\00\00\00\00\2A\00\00\00\00\00\00\00no room left on the machine for heap pages\00") : !llvm.array<59 x i8>
+  llvm.mlir.global internal constant @strict_gc_heap_name("\28\00\00\00\00\00\00\00\28\00\00\00\00\00\00\00a free piece of addresses for a new heap\00") : !llvm.array<57 x i8>
   // OutOfMemory naming what the system did not give (what, bytes) and the heap the program had
   func.func private @strict_gc_fail_bytes(%what: !llvm.ptr, %bytes: i64) {
     %shift = arith.constant 20 : i64

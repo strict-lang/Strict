@@ -4,7 +4,9 @@ constant copied = "/tmp/StrictGroupMemory"
 constant limit = 2 ^ 31
 constant seconds = CommandLimit.Scale(120)
 constant start = "systemd-run --quiet --scope -p MemoryMax=" + limit + " " + copied
-constant linuxRun = "-u root -e sh -c \"cp ./" + folder + "/Release/Linux/Room " + copied + " && " + copied + " && " + start + "; rm -f " + copied + "\""
+constant narrow = "(ulimit -v 800000; STRICT_THREADS=1 " + copied + "); (ulimit -v 100000; " + copied + ")"
+constant linuxRun = "-u root -e sh -c \"cp ./" + folder + "/Release/Linux/Room " + copied + " && " + copied + " && " + start + "; " + narrow + "; rm -f " + copied + "\""
+constant noPiece = "OutOfMemory, the program needed more memory than the system could give: a free piece of addresses"
 constant needed = "CheckGroupMemory needs Windows with WSL and systemd, nothing checked"
 constant code = (
 	"has logger",
@@ -20,15 +22,28 @@ Run Number slow
 	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/Room.strict linux", seconds)
 	if built.exitCode is not 0
 		return Error("GroupMemoryNotBuilt: " + built.Output + built.error)
-	Compare(Rooms(Process.RunTool("wsl", linuxRun, seconds).Output))
+	output = Process.RunTool("wsl", linuxRun, seconds).Output
+	rooms = Rooms(output)
+	Compare(rooms)
+	HasNarrowHeap(rooms.Length, output)
 	0
+HasNarrowHeap(started Number, output Text)
+	CheckGroupMemory.HasNarrowHeap(0, "") is not Error
+	CheckGroupMemory.HasNarrowHeap(3, noPiece) is not Error
+	CheckGroupMemory.HasNarrowHeap(2, noPiece) is Error("NoSmallerHeap: 2 of 3 programs started, " + noPiece)
+	CheckGroupMemory.HasNarrowHeap(3, "Killed") is Error("NoSmallerHeap: 3 of 3 programs started, Killed")
+	if started < 2
+		return
+	if started is not 3 or noPiece is not in output
+		return Error("NoSmallerHeap: " + started + " of 3 programs started, " + output)
+	logger.Log("A Linux program in 800 MB of addresses takes a smaller heap, in 100 MB it tells what is missing")
 Compare(rooms List(Numbers))
 	CheckGroupMemory.Compare(((9e9, 9e10), (1e9, 2147483648))) is not Error
 	CheckGroupMemory.Compare(((9e9, 9e10), (9e9, 9e10))) is Error("GroupLimitNotSeen: 9000000000 of 90000000000 bytes")
-	if rooms.Length is not 2
+	if rooms.Length < 2
 		logger.Log(needed)
 		return
-	limited = rooms.Last
+	limited = rooms(1)
 	if limited(1) is not limit or limited(0) <= 0 or limited(0) > limit
 		return Error("GroupLimitNotSeen: " + limited(0) + " of " + limited(1) + " bytes")
 	logger.Log("A Linux program in a group of 2 GB has " + limited(0) + " bytes left, the machine " + rooms(0)(0))
