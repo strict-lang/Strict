@@ -1,0 +1,24 @@
+has types KnownTypes
+constant Joining = JoinedText(SharedKind.Holding.types)
+constant added = FileCheck.Parse("name + kept")
+constant several = "Number or Numbers"
+constant plain = (TypeName.Text, TypeName.Number)
+Tell(node Node, kinds Texts) Node
+	Joining.Tell(added, (TypeName.Text, several)).children.Last to Text is "kept to Text"
+	Joining.Tell(added, (several, TypeName.Text)).children.First to Text is "name to Text"
+	Joining.Tell(added, (TypeName.Text, TypeName.Any)).children.Last to Text is "kept to Text"
+	Joining.Tell(added, plain) is added and Joining.Tell(added, (several, TypeName.Number)) is added
+	TypeName.Text is in kinds then Node(node.Kind, node.text, Show(node.children, kinds), node.line) else node
+Show(parts Nodes, kinds Texts) Nodes
+	Joining.Show(added.children, plain) is added.children
+	for parts
+		IsOpen(kinds(index)) then ShownText.Tell(value) else value
+IsOpen(type Text) Boolean
+	Joining.IsOpen(several) and Joining.IsOpen("Text or Dictionary(Text, Number)") and Joining.IsOpen(TypeName.Any)
+	Joining.IsOpen("Number or Text") is false and Joining.IsOpen("Numbers") is false
+	Joining.IsOpen("List(Number or Texts)") is false
+	kinds = TypeParts(type).Split(TypeParts.OrText)
+	for kinds.Length > 1 then kinds else List(Text)
+		if ListFits(types).IsList(value) or value.StartsWith(ListFits.Mapping)
+			return true
+	type is TypeName.Any

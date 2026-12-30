@@ -86,14 +86,17 @@ Substitute(node Node, name Text, literal Node) Node
 Merge(node Node, block CodeBlock) Node
 	Plain.Merge(Joining, CodeBlock.Empty) to Text is "(1, 2, 3, 4)"
 	Plain.Merge(Converting, CodeBlock.Empty) is Converting
+	constant told = FileCheck.Parse("name + kept")
+	constant open = CodeBlock.Empty.Declare("name", TypeName.Text).Declare("kept", "Number or Numbers")
+	Plain.Merge(told, open).children.Last to Text is "kept to Text"
 	if node.Kind is not NodeKind.Binary or node.text is not "+" or node.children.Length is not 2
 		return node
 	left = node.children(0)
 	right = node.children(1)
+	kinds = (values.TypeOf(left, block), values.TypeOf(right, block))
 	if left.Kind is not NodeKind.List or right.Kind is not NodeKind.List
-		return node
-	isSame = values.TypeOf(left, block) is values.TypeOf(right, block)
-	isSame then Node(NodeKind.List, "", left.children + right.children, node.line) else node
+		return JoinedText(values.inference.types).Tell(node, kinds)
+	kinds.First is kinds.Last then Node(NodeKind.List, "", left.children + right.children, node.line) else node
 Tell(node Node, wanted Text, block CodeBlock) Node
 	Plain.Tell(ValueCodegen.One, "Texts", CodeBlock.Empty) is ValueCodegen.One
 	Plain.Tell(ValueCodegen.Ones, "Texts", CodeBlock.Empty).text is "to"
