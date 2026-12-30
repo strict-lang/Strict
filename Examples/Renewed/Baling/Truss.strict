@@ -1,0 +1,8 @@
+has corner Vector2
+has straw = "hay"
+Straw Text
+	Truss(straw = "rye").Straw is "rye"
+	straw
+Laid(other Sheaf) Number
+	Truss(Vector2(1, 2)).Laid(Sheaf(Numbers, "a")) is 2
+	other.Count + corner.X
