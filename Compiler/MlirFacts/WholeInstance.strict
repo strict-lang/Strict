@@ -116,9 +116,13 @@ OwnKind(name Text) Text
 	WholeInstance(ParameterSlots.ByteMembered.function).OwnKind("numbers") is "p"
 	WholeInstance(ParameterSlots.Membered.function).OwnKind("numbers") is "-"
 	WholeInstance(EmitFunction(Types + mixedGrid, mixedGrid, Fitting)).OwnKind("raw") is "-"
+	constant loaded = InstructionEntry(Bounds.First, texts = "raw")
+	constant reading = MethodEntry(Fitting, instructions = (loaded, InstructionEntry.Return(0)))
+	WholeInstance(EmitFunction(Types + mixedGrid, mixedGrid, reading)).OwnKind("raw") is "-"
 	isOwn = UsesSelf and name is in Members(function.method.parameters.Length)
 	kind = WholeKinds(function).IsText(name) then "t" else (Layout(function).IsBytes(name) then "p" else "-")
-	isOwn then MemberKind(function.type.Name, name) else kind
+	own = isOwn then MemberKind(function.type.Name, name) else kind
+	own is "" then "-" else own
 IsReadable(entry InstructionEntry) Boolean
 	Sized.IsReadable(Sizing.instructions(1))
 	coupled.IsReadable(WholeNative.Widths)
