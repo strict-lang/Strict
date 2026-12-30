@@ -38,12 +38,25 @@ IsHidden(source Text, target Text) Boolean
 	FileScope.IsHidden("./Engine/Core.strict", "./Games/B/Page.strict")
 	FileScope.IsHidden("./Games/A/Menu.strict", "./Games/A/Ui/Page.strict") is false
 	FileScope.IsHidden("./Games/A/Menu.strict", "./Engine/Page.strict") is false
+	IsForeign(source, target) and Path(target).PathOnly.text is not in SourceFiles(".").Packages(source)
+IsForeign(source Text, target Text) Boolean
+	FileScope.IsForeign("./Games/A/Menu.strict", "./Games/B/Page.strict")
+	FileScope.IsForeign("./Games/A/Menu.strict", "./Games/A/Ui/Page.strict") is false
+	FileScope.IsForeign("./Games/A/Menu.strict", "./Games/Page.strict") is false
 	parts = target.Split("/")
 	if target.StartsWith(games) is false or parts.Length <= 3
 		return false
 	own = source.Split("/")
-	isSameGame = source.StartsWith(games) and own.Length > 3 and own(2) is parts(2)
-	isSameGame is false and Path(target).PathOnly.text is not in SourceFiles(".").Packages(source)
+	source.StartsWith(games) is false or own.Length <= 3 or own(2) is not parts(2)
+Visible(source Text, targets Texts) Texts
+	constant both = ("./Games/B/Page.strict", "./Engine/Page.strict")
+	FileScope.Visible("./Games/A/Menu.strict", both) is ("./Engine/Page.strict")
+	FileScope.Visible("./Games/B/Menu.strict", both) is both
+	FileScope.Visible("./Games/A/Menu.strict", List(Text)).Length is 0
+	packages = targets.Length > 0 then SourceFiles(".").Packages(source) else List(Text)
+	for targets
+		if IsForeign(source, value) is false or Path(value).PathOnly.text is in packages
+			value
 IsSameScope(origin Text, target Text, recorded Texts) Boolean
 	Clashing.IsSameScope("./A/Main.strict", "./A/Choice.strict", List(Text))
 	Clashing.IsSameScope("./obj/output/NamedProbing.strict", "./A/Choice.strict", List(Text) + "./A/Other.strict")

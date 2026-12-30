@@ -12,6 +12,7 @@ constant isSupplied = FileUse.Single.Header.Length > 0 and FileUse.Single.IsWrit
 constant isLogged = isSupplied and Directory.Create(FileUse.Folder + "/obj") is not Error and Logging.cache.Save(packed) is not Error and Logging.Renew is not Error
 constant edited = BinarySources(List(Text) + FileUse.Single.cache.source, List(Number) + 1)
 constant unknownHash = "0"
+constant provenKind = "proven"
 constant Deciding = VerdictLog(Logging, isDeciding = true)
 constant spare = "Give Number\n	1\nSpare Number\n	"
 Of(source Text) VerdictLog
@@ -40,7 +41,7 @@ Note(failed Number)
 		File(FailedPath).Write("")
 	if File(cache.Path).Exists
 		File(cache.Path).Delete
-IsKept Boolean
+IsKept(known = Dictionary(Text, Number)) Boolean
 	isLogged and Logging.cache.Save(packed) is not Error
 	Logging.Renew is not Error and Deciding.IsKept and Logging.IsKept is false
 	FileUse.Single.IsWritten(spare + "7") and Deciding.IsKept
@@ -52,10 +53,19 @@ IsKept Boolean
 	if isDeciding is false or File(Path).Exists is false
 		return false
 	stored = File(Path).ReadLines
-	if stored.Length < headLength or stored(1) is not BinarySources.Digest(cache.source)
+	isSame = stored.Length >= headLength and stored(1) is BinarySources.Digest(cache.source)
+	if isSame is false or stored(2) is unknownHash or stored.First is not FrontendStamp.VmCurrent to Text
 		return false
-	head = Head(stored(3))
-	head.Last is not unknownHash and stored.Slice(0, head.Length) is head
+	stamps = Stamps(stored(3), known)
+	isKept = Memo.Texts(Path, provenKind) is stamps or FileUse(cache).Digest(stored(3)) is stored(2)
+	isKept and Memo.Keep(Path, provenKind, stamps).Length > 0
+Stamps(uses Text, known = Dictionary(Text, Number)) Texts
+	constant one = Dictionary(("./Any.strict", 5))
+	Logging.Stamps("./Any.strict|./Any.strict\tAny|Go", one) is Logging.Stamps("./Any.strict|./Any.strict", one)
+	Logging.Stamps("./Any.strict", one) is not Logging.Stamps("./Any.strict", Dictionary(("./Any.strict", 6)))
+	Logging.Stamps("./Any.strict") is Logging.Stamps("./Any.strict")
+	stamped = BinarySources(uses.Split("\t").First.Split("|")).Stamped(known, false)
+	List(Text) + Digest128(Text.Combine(stamped.stamps, " ")).Hex
 IsPassed(named NamedFiles, isRerun = false) Boolean
 	constant marker = File(NamedFiles.Rerun(Logging.cache.source))
 	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew is not Error
@@ -63,7 +73,7 @@ IsPassed(named NamedFiles, isRerun = false) Boolean
 	FileUse.Single.IsWritten(spare + "8") and Deciding.IsPassed(NamedFiles.None)
 	Logging.IsPassed(NamedFiles.None) is false and Logging.IsPassed(NamedFiles.None, true) is false
 	marker.Write("") is not Error and Deciding.IsPassed(NamedFiles.None, true) and marker.Delete is not Error
-	named.IsPassed(cache.source, isRerun) or IsKept and named.IsPassed(cache.source, isRerun, true)
+	named.IsPassed(cache.source, isRerun) or IsKept(named.stamps) and named.IsPassed(cache.source, isRerun, true)
 Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored

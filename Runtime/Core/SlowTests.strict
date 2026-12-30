@@ -59,6 +59,9 @@ CountAll(paths Texts) Numbers slow
 		CountStored(value)
 CountStored(path Text, isWhole = false) Number slow
 	SlowTests.CountStored("Missing.strict") is -1
+	stored = Memo.Texts(BinaryFile(FileCompiler.Normalize(path)).Path, countKind)
+	if stored.Length > 1 and isWhole is false
+		return stored(1) to Number
 	entries = path.EndsWith(RunnerText.StrictExtension) then ReadEntries(path) else List(ZipEntry)
 	if entries.Length is 0
 		return Number.NotFound

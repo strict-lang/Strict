@@ -943,20 +943,22 @@ static int is_folder(const char* path)
 	double (*text)(const char*) = (double (*)(const char*))runtime_of("strict_text_from");
 	return asked && text && asked(0, text(path)) == 1;
 }
-/* what the test made itself, or what is missing below a folder it deleted */
-static int is_own_path(const char* path)
+static int is_below_deleted(const char* path)
 {
-	if (is_noted('o', path))
-		return 1;
 	char above[4100];
 	snprintf(above, sizeof above, "%s", path);
 	for (char* at = strrchr(above, '/'); at && at > above; at = strrchr(above, '/'))
 	{
 		*at = 0;
 		if (is_noted('z', above))
-			return !is_there(path) && !is_folder(path);
+			return 1;
 	}
 	return 0;
+}
+/* what the test made itself, or what is missing below a folder it deleted */
+static int is_own_path(const char* path)
+{
+	return is_noted('o', path) || (is_below_deleted(path) && !is_there(path) && !is_folder(path));
 }
 /* files up to this size are compared by their bytes when only their time is another one, a test may write them again */
 #define COMPARED 262144
@@ -1194,9 +1196,95 @@ static BOOL WINAPI seen_write(HANDLE file, const void* bytes, DWORD size, DWORD*
 		unknown_input = "WriteFile";
 	return WriteFile(file, bytes, size, written, later);
 }
-static const struct { const char* name; void* place; } seen[] = { { "GetEnvironmentVariableA", (void*)seen_variable },
-	{ "GetProcAddress", (void*)seen_address }, { "LoadLibraryA", (void*)seen_module },
-	{ "LoadLibraryExW", (void*)seen_library }, { "WriteFile", (void*)seen_write } };
+/* whether a file or folder is there. This can come from any thread of the C code, so no function of the runtime is used.
+   False for a state that says more, or when it is not told why nothing was found */
+static int note_presence(const char* name, DWORD state)
+{
+	char path[4100];
+	DWORD usual = FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_NORMAL |
+		FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, error = GetLastError();
+	int isMissing = state == INVALID_FILE_ATTRIBUTES, isFolder = !isMissing && (state & FILE_ATTRIBUTE_DIRECTORY);
+	if (isMissing ? error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND : (state & ~usual) != 0)
+		return 0;
+	if (!*name || strpbrk(name, "\t\r\n") || !whole_path(name, path, sizeof path))
+		return 0;
+	if (is_noted('o', path) || (isMissing && is_below_deleted(path)))
+		return 1;
+	if (note_once('e', path))
+		NOTED("e\t%s\t%d", path, !isMissing && !isFolder);
+	if (note_once('d', path))
+		NOTED("d\t%s\t%d", path, isFolder);
+	return 1;
+}
+static void note_wide(const wchar_t* name, DWORD state, const char* asked)
+{
+	char narrow[4100];
+	DWORD error = GetLastError();
+	int isShort = !isNoting || WideCharToMultiByte(CP_UTF8, 0, name, -1, narrow, sizeof narrow, 0, 0);
+	SetLastError(error);
+	if (isNoting && (!isShort || !note_presence(narrow, state)))
+		unknown_input = asked;
+	SetLastError(error);
+}
+static DWORD WINAPI seen_state(const wchar_t* name)
+{
+	DWORD state = GetFileAttributesW(name);
+	note_wide(name, state, "GetFileAttributesW");
+	return state;
+}
+/* the times and the size of a file that is there are more than its presence */
+static BOOL WINAPI seen_details(const wchar_t* name, GET_FILEEX_INFO_LEVELS level, void* told)
+{
+	BOOL isFound = GetFileAttributesExW(name, level, told);
+	if (isFound)
+		unknown_input = "GetFileAttributesExW";
+	else
+		note_wide(name, INVALID_FILE_ATTRIBUTES, "GetFileAttributesExW");
+	return isFound;
+}
+/* only that a file to be read is missing can be compared later, what is read from it or written is not followed */
+static HANDLE WINAPI seen_wide_open(const wchar_t* name, DWORD access, DWORD share, SECURITY_ATTRIBUTES* security, DWORD way,
+	DWORD flags, HANDLE like)
+{
+	HANDLE file = CreateFileW(name, access, share, security, way, flags, like);
+	if (file == INVALID_HANDLE_VALUE && way == OPEN_EXISTING)
+		note_wide(name, INVALID_FILE_ATTRIBUTES, "CreateFileW");
+	else
+		unknown_input = "CreateFileW";
+	return file;
+}
+static HANDLE WINAPI seen_open(const char* name, DWORD access, DWORD share, SECURITY_ATTRIBUTES* security, DWORD way,
+	DWORD flags, HANDLE like)
+{
+	HANDLE file = CreateFileA(name, access, share, security, way, flags, like);
+	wchar_t wide[4100];
+	DWORD error = GetLastError();
+	int isShort = file == INVALID_HANDLE_VALUE && way == OPEN_EXISTING && MultiByteToWideChar(CP_ACP, 0, name, -1, wide, 4100);
+	SetLastError(error);
+	if (isShort)
+		note_wide(wide, INVALID_FILE_ATTRIBUTES, "CreateFileA");
+	else
+		unknown_input = "CreateFileA";
+	SetLastError(error);
+	return file;
+}
+/* where the program is, the library of a project has another name in each build */
+static DWORD WINAPI seen_program(HMODULE module, wchar_t* path, DWORD limit)
+{
+	char narrow[4100];
+	DWORD size = GetModuleFileNameW(module, path, limit), error = GetLastError();
+	if (module || !size || size >= limit || !WideCharToMultiByte(CP_UTF8, 0, path, -1, narrow, sizeof narrow, 0, 0))
+		unknown_input = "GetModuleFileNameW";
+	else if (isNoting && note_once('p', ""))
+		NOTED("p\t%s", narrow);
+	SetLastError(error);
+	return size;
+}
+static const struct { const char* name; void* place; } seen[] = { { "CreateFileA", (void*)seen_open },
+	{ "CreateFileW", (void*)seen_wide_open }, { "GetEnvironmentVariableA", (void*)seen_variable },
+	{ "GetFileAttributesExW", (void*)seen_details }, { "GetFileAttributesW", (void*)seen_state },
+	{ "GetModuleFileNameW", (void*)seen_program }, { "GetProcAddress", (void*)seen_address },
+	{ "LoadLibraryA", (void*)seen_module }, { "LoadLibraryExW", (void*)seen_library }, { "WriteFile", (void*)seen_write } };
 static void* seen_instead(const char* name, void* entry)
 {
 	for (size_t index = 0; index < sizeof seen / sizeof *seen; index++)
@@ -1256,15 +1344,19 @@ static char watch_library(int at) { return 0; }
 /* what the C code came to until now */
 static void note_passages(void)
 {
+	static char reached[512];
+	size_t size = 0;
 	for (int at = 0; at <= LIBRARIES; at++)
 		for (int64_t index = 0; index < passages[at].count; index++)
 		{
 			const passage* from = passages[at].first + index;
 			if (from->isReached && LISTED(from->name, spoken))
 				note_locale();
-			else if (from->isReached && !unknown_input)
-				unknown_input = from->name;
+			else if (from->isReached && size + strlen(from->name) + 2 < sizeof reached)
+				size += (size_t)sprintf(reached + size, size ? " %s" : "%s", from->name);
 		}
+	if (size && !unknown_input)
+		unknown_input = reached;
 }
 static NOT_INLINE void note_look(const method* named, cell first, cell second)
 {

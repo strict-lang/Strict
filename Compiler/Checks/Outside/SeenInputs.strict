@@ -25,7 +25,9 @@ constant changing = (
 	"Moved|Moved.Inside is \"one\"\n" + entering,
 	"Looped|Looped.Sum is 6\nSum Number\n\tfor 4\n\t\tFile(\"Seen/Looped\" + value + \".txt\").Exists then 9 else value",
 	"Wanted|Process.Variable(\"SEEN_NAME\") is \"\"",
-	"Asked|Asked.Name is 0\nName Number native"
+	"Asked|Asked.Name is 0\nName Number native",
+	"Opened|Opened.Count is 0\nCount Number native",
+	"Placed|Placed.Count is 0\nCount Number native"
 )
 constant always = (
 	"Timed|Time.Now > 5",
@@ -39,8 +41,20 @@ constant cases = changing + always + beside + never
 constant exported = "STRICT_EXPORT double "
 constant code = (
 	"#include \"strict.h\"",
+	"#include <stdio.h>",
 	"#include <time.h>",
+	"#ifndef _WIN32",
+	"#include <unistd.h>",
+	"#endif",
 	exported + "Asked_Name(double self) { return getenv(\"SEEN_NAME\") != 0; }",
+	exported + "Opened_Count(double self)",
+	"{ FILE* file = fopen(\"Seen/Opened.txt\", \"rb\"); return file && !fclose(file); }",
+	"#ifdef _WIN32",
+	"#include <windows.h>",
+	exported + "Placed_Count(double self) { return GetFileAttributesW(L\"Seen/Placed.txt\") != INVALID_FILE_ATTRIBUTES; }",
+	"#else",
+	exported + "Placed_Count(double self) { return !access(\"Seen/Placed.txt\", F_OK); }",
+	"#endif",
 	exported + "Clocked_Clock(double self) { return (double)time(0); }",
 	exported + "Plain_Add(double self, double number) { return number + 1; }"
 )
@@ -65,7 +79,7 @@ Write slow
 		type = Name(value)
 		body = value.Substring(type.Length + 1)
 		File(place + "/" + type + ending).Write("Get Boolean\n\t" + type + ".Get\n\t" + body)
-		if type is not in ("Missed", "Broken", "Listed", "Foldered", "Parted", "Looped")
+		if type is not in ("Missed", "Broken", "Listed", "Foldered", "Parted", "Looped", "Opened", "Placed")
 			File(place + "/" + type + texted).Write("one")
 	Process.Wait(apart)
 	File(place + "/Seen.later").Write("later")
