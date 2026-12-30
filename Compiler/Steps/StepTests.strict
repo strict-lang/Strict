@@ -10,6 +10,8 @@ constant inside = (
 	"GpuMemory.Finish", "Logger.Capture"
 )
 constant sample = StepTests("obj/output/StepTested")
+constant claimed = "obj/output/StepClaimed/obj/Noted"
+constant listing = "obj/output/StepClaimed/obj/" + StoredFile.WrittenList
 constant gone = "module {\n  func.func @main() -> i32 {\n    cf.br ^gone\n  }\n}"
 Place Text
 	sample.Place is "obj/output/StepTested.steps"
@@ -26,7 +28,9 @@ Claim(owner = "" + Process.Id) StepTests native
 	own
 Settle native
 	StepTests("obj/output/NoShared.7").Settle is not Error
-	ignore(File(Place).Rename(Settled))
+	Process.ChangeVariable(StoredFile.Switch, "") is not Error and File(claimed + ".7.steps").Write("a") is not Error
+	StepTests(claimed + ".7").Settle is not Error and File(listing).ReadText.EndsWith("\tNoted.steps\n")
+	StoredFile(Settled).NoteWritten(File(Place).Rename(Settled) is not Error)
 Settled Text
 	StepTests("obj/output/NoShared.7").Settled is "obj/output/NoShared.steps"
 	StepTests(Path(base).RemoveExtension.text).Place

@@ -53,8 +53,9 @@ SaveProject(cache LinkCache, sourced BinarySources, known Dictionary(Text, TypeE
 	started = Process.Elapsed
 	files = sourced.sources
 	stored = cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps)
-	selected = LinkSignature(files).Select(known, cache.Base(files), excluded, true)
-	needProj = stored < known.Length and stored < selected.Length
+	base = cache.Base(files)
+	selected = LinkSignature(files).Select(known, base, excluded, true)
+	needProj = files.Length - base.Length is not 1 and stored < known.Length and stored < selected.Length
 	needShared = selected.Length > 0 and ShouldWrite(files.Length, selected.Length)
 	if needProj or needShared
 		encoded = EntryNames.EncodeTypes(selected)

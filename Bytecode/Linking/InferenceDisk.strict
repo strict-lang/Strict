@@ -22,6 +22,8 @@ constant v1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + v
 constant sharedPair = ("./A/Body.strict", "./B/Body.strict")
 constant namingFile = "./obj/output/NamingBody.strict"
 constant Sized = List(Text) + "./Math/Size.strict"
+constant alone = BinarySources(TenFiles + "./Math/Size.strict").Stamped
+constant aloneFile = "./obj/Alone.inference"
 Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
 	File(Sample.CachePath(TenFiles)).Write(v1Bytes) is not Error
@@ -207,7 +209,11 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Sample.Read(SampleFile, ("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).types.names.Length is 0
 	WholeFile(oldFile).Seal(oldText) is not Error
 	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	File(aloneFile).Delete is not Error and Sample.Write(aloneFile, alone.sources, alone.stamps, Logged) is not Error and (
+		File(aloneFile).Exists is false
+	)
 	Directory.Create(root + "/obj")
 	formatted = SharedInference(root).Format(files, stamps, inference)
-	WholeFile(path).Seal(formatted)
+	if files.Length - LinkCache(root).Base(files).Length is not 1
+		WholeFile(path).Seal(formatted)
 	SharedInference(root).Save(files, formatted)

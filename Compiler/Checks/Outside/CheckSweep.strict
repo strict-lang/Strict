@@ -47,7 +47,7 @@ Values Texts
 		Process.Variable(value)
 Prepare(folder Text) slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
-	Process.ChangeVariable(StoredFile.Switch, "1")
+	Process.ChangeVariable(StoredFile.Switch, "")
 	Directory.Create(folder)
 	Directory.Change(folder)
 	ignore(Process.RunTool("git", "init -q"))
@@ -63,7 +63,7 @@ Commands(points Number) List(Texts)
 	CheckSweep.Commands(5).Length is 6 and CheckSweep.Commands(5).First is ("build Game.strict", "")
 	(
 		("build Game.strict", ""), ("Twin.strict", "other " + points), ("test Engine", "passed"),
-		("Slow.strict", "slow " + points), (sweep, ""), (sweep, "")
+		("Slow.strict", "slow " + points), (sweep, removed), (sweep, removed)
 	)
 Judge(start Number) slow
 	for Range(start, start + rounds)

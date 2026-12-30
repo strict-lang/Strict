@@ -66,10 +66,11 @@ Listed Text
 	isPlaced = parts.Length is 1 or parts.Length is 2 and parts.First.EndsWith(".parts")
 	isPlaced and name.StartsWith("Builds.") is false then name else ""
 Line(source Text) Text slow
-	Process.ChangeVariable(Switch, "1") is not Error and File(paid).Write("paid") is not Error
+	Process.ChangeVariable(Switch, "") is not Error and File(paid).Write("paid") is not Error
 	StoredFile("obj/A.o").Line(paid) is "4\t" + File(paid).Modified + "\tA.o\n" and StoredFile("A.o").Line(paid) is ""
-	Process.ChangeVariable(Switch, "") is not Error and StoredFile("obj/A.o").Line(paid) is ""
-	name = Process.Variable(Switch) is "1" then Listed else ""
+	Process.ChangeVariable(Switch, "0") is not Error and StoredFile("obj/A.o").Line(paid) is ""
+	Process.ChangeVariable(Switch, "") is not Error
+	name = Process.Variable(Switch) is "0" then "" else Listed
 	time = name is "" then 0 else File(source).Modified
 	time is 0 then "" else "" + File(source).Length + "\t" + time + "\t" + name + "\n"
 Note(line Text) slow
@@ -82,12 +83,11 @@ Note(line Text) slow
 	placed = path.Replace("\\", "/")
 	ignore(File(placed.Substring(0, placed.Length - Listed.Length) + WrittenList).Append(line) is Error)
 NoteWritten(isWritten = true) slow
-	Process.ChangeVariable(Switch, "") is not Error and File(home + "/Listed/obj/" + WrittenList).Delete is not Error
+	Process.ChangeVariable(Switch, "0") is not Error and File(home + "/Listed/obj/" + WrittenList).Delete is not Error
 	StoredFile(listed).NoteWritten is not Error and File(home + "/Listed/obj/" + WrittenList).Exists is false
-	Process.ChangeVariable(Switch, "1") is not Error and File(listed).Write("a") is not Error
+	Process.ChangeVariable(Switch, "") is not Error and File(listed).Write("a") is not Error
 	StoredFile(listed).NoteWritten(false) is not Error and File(home + "/Listed/obj/" + WrittenList).Exists is false
 	StoredFile(listed).NoteWritten is not Error and File(home + "/Listed/obj/" + WrittenList).Exists
-	Process.ChangeVariable(Switch, "") is not Error
 	if isWritten
 		Note(Line(path))
 IsEmpty Boolean slow

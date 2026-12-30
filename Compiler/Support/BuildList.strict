@@ -13,6 +13,15 @@ constant isEmpty = File(trial + Known).Delete is not Error and File(trial + Take
 Line(file ListedFile) Text
 	Sample.Line(ListedFile(first, 1, 5)) is "1\t5\tA.o"
 	"" + file.Size + "\t" + file.Time + "\t" + file.Place.Substring(folder.Length + 1)
+Order(places Texts) Texts slow
+	isMade and File(trial + Known).Write("") is not Error and BuildList.Order(("obj/output/BuildList", "Missing")) is (
+		"Missing", "obj/output/BuildList"
+	)
+	places.SortedBy(FindTimes(places))
+FindTimes(places Texts) Numbers slow
+	BuildList.FindTimes(List(Text) + "Missing") is (0)
+	for places
+		File(value + "/obj" + Known).Modified
 DescribeFile(place Text) Text slow
 	isMade and Sample.DescribeFile(first) is "1\t" + File(first).Modified + "\tA.o"
 	Line(ListedFile(place, File(place).Length, File(place).Modified))

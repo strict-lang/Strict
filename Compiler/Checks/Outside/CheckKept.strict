@@ -94,9 +94,9 @@ JudgeProgram(planted PlantedFolder) slow
 	inside = PlantedFolder(planted.place + PlantedFolder.Inner)
 	program = File(inside.place + "/Main" + (PlantedFolder.IsWindows then windowsEnd else ""))
 	inside.Plant
-	Process.ChangeVariable(StoredFile.Switch, "1")
-	inside.Build
 	Process.ChangeVariable(StoredFile.Switch, "")
+	inside.Build
+	Process.ChangeVariable(StoredFile.Switch, "0")
 	if program.Exists is false
 		return Error("ProgramNotBuilt: " + inside.place)
 	planted.Judge("finished program", false)
@@ -105,9 +105,9 @@ JudgeProgram(planted PlantedFolder) slow
 JudgeTest(planted PlantedFolder) slow
 	tested = planted.place + "/Twice.strict"
 	File(tested).Write("Twice(amount Number) Number\n\tTwice(2) is 4\n\tamount * 2")
-	Process.ChangeVariable(StoredFile.Switch, "1")
-	PlantedFolder.Ask(CheckTests.Tool, "test \"" + tested + "\" native")
 	Process.ChangeVariable(StoredFile.Switch, "")
+	PlantedFolder.Ask(CheckTests.Tool, "test \"" + tested + "\" native")
+	Process.ChangeVariable(StoredFile.Switch, "0")
 	noted = File(planted.place + PlantedFolder.Inner + "/" + StoredFile.WrittenList).ReadText + "\n"
 	if noted.IndexOf("\tTwice.test" + (PlantedFolder.IsWindows then windowsEnd else "") + "\n") < 0
 		return Error("TestNotNoted: " + noted)
@@ -124,13 +124,13 @@ JudgeLeft(planted PlantedFolder) slow
 		return Error("LeftFileNotReturned: " + left)
 JudgeSwitch(planted PlantedFolder) slow
 	for ("STRICT_HELD", LaterTests.Switch, StoredFile.Switch, server)
-		Process.ChangeVariable(value, index is 3 then "0" else "")
+		Process.ChangeVariable(value, index >= 2 then "0" else "")
 	planted.MakeOld
 	planted.Build
 	Process.Wait(settling)
 	if planted.ReadMark is not "kept"
 		return Error("SweptWithoutSwitch: " + planted.ReadMark)
-	Process.ChangeVariable(StoredFile.Switch, "1")
+	Process.ChangeVariable(StoredFile.Switch, "")
 	planted.Build
 	Await(planted)
 Await(planted PlantedFolder) slow

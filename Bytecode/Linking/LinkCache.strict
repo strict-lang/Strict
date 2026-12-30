@@ -111,6 +111,11 @@ KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, Type
 Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, failed Number) Number slow
 	IsSaved and Sample.StoredCount(Sample.CachePath(Many, true), Many, BinarySources(Many).Stamped.stamps) is 1
 	IsSaved and Sample.Read(Sample.CachePath(Many, true), Many, BinarySources(Many).Stamped.stamps, false).Length is 1
+	File(Sample.CachePath(userSet.sources, true)).Delete is not Error
+	Sample.Save(userSet, sampleKnown, List(Text), 0) is 0
+	File(Sample.CachePath(userSet.sources, true)).Exists is false and "Strict/Logger:" is in Sample.Load(
+		userSet.sources, userSet.stamps
+	)
 	File(Sample.CachePath(plainSet.sources)).Delete is not Error
 	Sample.Save(ownSet, sampleKnown, List(Text) + "Skip.strict", 0) is 0
 	Sample.StoredCount(Sample.CachePath(plainSet.sources), plainSet.sources, plainSet.stamps) is 0

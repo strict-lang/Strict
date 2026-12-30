@@ -4,6 +4,8 @@ constant Version = "version"
 constant Stage = "stage"
 constant Candidate = "candidate"
 constant Product = "product"
+constant Claimed = "claimed"
+constant steps = "steps"
 constant fronts = ("Inference", "Project", "Links", "Shared", "ScriptBase")
 constant versioned = ("strictbinary", "used", "failed", "rerun", "kept", "slowpassed", "mutations")
 constant test = "test"
@@ -24,9 +26,12 @@ Kind Text
 	BuildName("Inference_3_12_-34.inference").Kind is Front and BuildName("A.42.used.gate").Kind is Version
 	BuildName("Strict.stage5.release.emitted.parts/3.emitted").Kind is Stage
 	BuildName("strict.stage5.exe").Kind is Candidate and BuildName("Size.test.exe").Kind is Product
+	BuildName("A.unit.4711.steps").Kind is Claimed and BuildName("A.unit.steps").Kind is Product
 	BuildName("Size-3").Kind is Product and BuildName("Links.mlir").Kind is Product
 	if name.IndexOf("_") > 0 and name.Split("_").First is in fronts
 		return Front
+	if name.EndsWith("." + steps) and IsNumbered(Words(Words.Length - 2))
+		return Claimed
 	if Tag is not ""
 		return Version
 	StageWord is "" then Product else (Words.Last is in ("exe", "pdb") then Candidate else Stage)
@@ -53,11 +58,12 @@ Group Text
 	BuildName("A.42.used").Group is "42" and BuildName("Strict.stage5.mlir").Group is "Strict.stage5"
 	BuildName("A.test-3.o").Group is "A.test" and BuildName("A.test.exe").Group is "A.test"
 	BuildName("A.unit.steps").Group is "A.unit" and BuildName("A-3.o").Group is "A."
+	BuildName("A.unit.7.steps").Group is "A.unit.7.steps"
 	kind = Kind
-	if kind is in (Front, Version)
-		return kind is Front then name else Tag
+	if kind is in (Front, Version, Claimed)
+		return kind is Version then Tag else name
 	variant = Words(1).Split("-").First
-	Stem + "." + (kind is not Product or variant is in (test, unit, "steps") then variant else "")
+	Stem + "." + (kind is not Product or variant is in (test, unit, steps) then variant else "")
 Lock(folder Text) Text
 	BuildName("A.test.exe").Lock("C:/s/B") is "C:/s/B/obj/A.strict.lock"
 	BuildName("Strict.stage5.mlir").Lock("C:/s/B") is "C:/s/B/obj/Strict.strict5.lock"
