@@ -9,6 +9,9 @@ constant strictExtension = ".strict"
 constant colon = ":"
 constant semicolon = ";"
 constant LinksEntry = "links"
+constant earlyRoot = "obj/output/EarlyLinks"
+constant logging = List(TypeEntry) + TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
+constant early = BinarySources(LinkCache.Many, 1 + BinarySources(LinkCache.Many).Stamped.stamps.Slice(1, LinkCache.Many.Length - 1))
 constant CountedMap = Dictionary((NativeFolder.Counting.Name, NativeFolder.Counting))
 constant packed = ZipEntry(NativeFolder.Counting.Name + ".bytecode", NativeFolder.Counting.Bytes)
 constant linked = ZipEntry(LinksEntry, ByteEncoder.Empty.UnicodeBytes(NativeFolder.Counting.Name + ":Run"))
@@ -85,11 +88,14 @@ Names(paths Texts, skipped Texts) Texts
 	for paths
 		if value is not in skipped
 			Path(value).FileName.text.Replace(strictExtension, "")
-SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
-	FolderBuild(List(Text) + NativeFolder.Hellos.First).SeedLinks(NativeFolder.Greeting, ".") is NativeFolder.Greeting
-	isRelative = given.Length > 0 and given(0).StartsWith("./") is false
-	files = isRelative then SourceFiles(root).Of(FileCompiler.Normalize(given(0)), given) else given
-	if files.Length is 0 or InferenceOrder.IsSeeded(LinkCache(root), BinarySources(files).Stamped, merged)
+SeedLinks(merged List(TypeEntry), root Text, sourced BinarySources) List(TypeEntry) slow
+	constant greeter = BinarySources(SourceFiles(".").Of("./" + NativeFolder.Hellos.First)).Stamped
+	FolderBuild.SeedLinks(NativeFolder.Greeting, ".", greeter) is NativeFolder.Greeting
+	Directory.Delete(earlyRoot) is not Error and FolderBuild.SeedLinks(logging, earlyRoot, early) is logging
+	early.stamps is not BinarySources(LinkCache.Many).Stamped.stamps
+	LinkCache(earlyRoot).StoredCount(LinkCache(earlyRoot).CachePath(early.sources, true), early.sources, early.stamps) is 1
+	files = sourced.sources
+	if files.Length is 0 or InferenceOrder.IsSeeded(LinkCache(root), sourced, merged)
 		return merged
 	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
 	types = InferenceDisk(root).Load(files).types
@@ -99,7 +105,7 @@ SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 		if value.Name is in valid or value.Name.IndexOf("(") >= 0
 			cleaned = TypeEntry(value, methods = Clean(value.methods))
 			known(InferenceOrder.SeedKey(cleaned, types, ambiguous)) = cleaned
-	ignore(LinkCache(root).Save(BinarySources(files).Stamped, known, List(Text), 0))
+	ignore(LinkCache(root).Save(sourced, known, List(Text), 0))
 	merged
 Clean(methods List(MethodEntry)) List(MethodEntry)
 	FolderBuild.Clean(NativeFolder.Counting.methods).Length is 1
