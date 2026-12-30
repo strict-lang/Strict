@@ -1,0 +1,9 @@
+has Sheaf
+Count Number
+	Stook(Sheaf).Count is 0
+	Stook(Sheaf((1, 2), "a")).Count is 3
+	Sheaf.Count
+Weigh(more Number) Number
+	Stook(Sheaf).Weigh(2) is 2
+	Stook(Sheaf(Weights = (4, 5))).Weigh(2) is 4
+	Weights.Length + more

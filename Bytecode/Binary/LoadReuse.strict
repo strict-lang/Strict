@@ -48,6 +48,16 @@ EarlierLoad(load Number) Number
 		if IsBoundary(earlier) or isSameName and earlier.kind <= InstructionType.StoreRegisterToVariable
 			return earlier.kind is InstructionType.LoadVariableToRegister then position else Number.NotFound
 	Number.NotFound
+IsBuilding(register Number, after Number) Boolean
+	LoadReuse((loadA, AddCall)).IsBuilding(0, 0) is false and Twice.IsBuilding(0, 0) is false
+	LoadReuse((loadA, InstructionEntry(AddCall, texts = ("T", "from", "N", "x")))).IsBuilding(0, 0)
+	for Range((after + 1).Minimum(instructions.Length), instructions.Length)
+		later = instructions(value)
+		if register is in Reads(later)
+			return later.kind is InstructionType.Invoke and later.texts.Length > 1 and later.texts(1) is Implicit.From
+		if Write(later) is register
+			return false
+	false
 IsUnchanged(register Number, first Number, load Number) Boolean
 	Twice.IsUnchanged(0, 0, 1)
 	Twice.IsUnchanged(1, 0, 3) is false

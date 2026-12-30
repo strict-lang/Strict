@@ -179,7 +179,9 @@ MissingOwn(pool TypeEntry, main TypeCodegen, current List(MethodEntry), tried Te
 	LinkSignature.MissingOwn(partial, TestCodegen.Running.types, List(MethodEntry)) is ("Run")
 	declared = TypeShape(main.lines).MethodScope.names
 	starter = DefaultInstance.Starter
-	hasStart = tried.Length is 0 and DefaultInstance(main.Generator).HasComputed(TypeEntry.ShortName(main.fullName))
+	started = TypeEntry.ShortName(main.fullName)
+	isWritten = DefaultInstance(main.Generator).HasComputed(started) or Gaps(main.Generator.inference).HasRecord(started)
+	hasStart = tried.Length is 0 and isWritten
 	roots = tried.Length > 0 then List(Text) else List(Text) + "Run" + (hasStart then List(Text) + starter else List(Text))
 	grouped = Linker.Sample.UsedMethods(TypeEntry(main.fullName, List(MemberEntry), current).Invoked)
 	wanted = MethodGroups.UniqueTexts(roots + (main.fullName is in grouped then grouped(main.fullName) else List(Text)))

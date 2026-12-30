@@ -225,6 +225,9 @@ Initial(member MemberEntry) VmValue
 	Shapes.Initial(MemberEntry("t", strictText, List(InstructionEntry), false)).kind is "Text"
 	Natives(List(TypeEntry) + Byted).Initial(MemberEntry("red", "Strict/Byte", List(InstructionEntry), false)).number is 0
 	Shapes.Initial(MemberEntry("table", "Strict/Dictionary(Number, Number)", List(InstructionEntry), false)).kind is "List"
+	constant warm = MemberEntry("Warm", strictText, List(InstructionEntry) + InstructionEntry.Set("warm", (4, -1)), true)
+	constant hue = TypeEntry("Strict/Hue", List(MemberEntry) + warm, List(MethodEntry))
+	Natives(List(TypeEntry) + hue).Initial(MemberEntry("hue", "Strict/Hue", List(InstructionEntry), false)).text is "warm"
 	if member.IsConstant or member.initial.Length > 0
 		return member.initial.Length is 0 then VmValue.None else PayloadDecoder(member.initial.First).Value(0)
 	if member.typeName is strictNumber
@@ -234,7 +237,8 @@ Initial(member MemberEntry) VmValue
 	if member.typeName.StartsWith("Strict/List") or member.typeName.StartsWith("Strict/Dictionary")
 		return VmValue.OfList(List(VmValue))
 	type = TypeOf(member.typeName)
-	type.IsStruct or type.members.Length is 0 then VmValue.None else Initial(type.members.First)
+	isNamed = type.members.Length > 0 and type.members.First.typeName is strictText and type.Unconstant.Length is 0
+	type.members.Length is 0 or type.IsStruct and isNamed is false then VmValue.None else Initial(type.members.First)
 IsMemberCall(call Invocation, type TypeEntry, chosen MethodEntry) Boolean
 	Shapes.Convert(VmValue.OfList(VmValue.OfNumber(1)), "Strict/List(Text)") is VmValue.OfList(VmValue.OfText("1"))
 	Shapes.Convert(VmValue.OfNumber(75), strictText).text is "75"

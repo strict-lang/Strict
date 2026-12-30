@@ -52,7 +52,8 @@ Methods(type TypeEntry) List(MethodEntry)
 	Doubling.Methods(TypeEntry("Strict/Go", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)).Length is 1
 	Doubling.Methods(Machine.Doubler).First.Slots is (9)
 	for type.methods
-		method = MethodEntry(value, instructions = FailureTail(RecordCopy(types, value.instructions).Fused).Routed)
+		fused = MethodEntry(value, instructions = FailureTail(RecordCopy(types, value.instructions).Fused).Routed)
+		method = MethodEntry(fused, instructions = UnsetLoads(types, type).Mark(fused))
 		reads = Reads(type, method)
 		names = Slots(type, method, reads)
 		scratch = names.Length + LoadReuse(method.instructions).RegisterCount
@@ -114,11 +115,16 @@ Field(entry InstructionEntry) InstructionEntry
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, ("x", "Pair"), (4, 3, -1, -2))).payload is (4, 3, -1, -2)
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, "b", (4, 3, -1))).payload is (4, 3, -1)
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, ("b", "Other"), (4, 3, -1, -2))).payload.Last is -2
-	if entry.kind is not InstructionType.FieldLoad or entry.texts.Length < 2 or entry.payload.Length < 4
+	isMarked = entry.texts.Length is 3 and entry.texts.Last is UnsetLoads.Unset
+	if isMarked is false and (
+		entry.kind is not InstructionType.FieldLoad or entry.texts.Length < 2 or entry.payload.Length < 4
+	)
 		return entry
-	route = Position(Natives(types).TypeOf(entry.texts.Last))
+	route = Position(Natives(types).TypeOf(entry.texts(1)))
 	for route < 0 then List(MemberEntry) else types(route).members
 		if value.Name is entry.texts.First
+			if isMarked
+				return UnsetLoads.Load(entry, route, index)
 			return InstructionEntry(entry, payload = (entry.payload(0), entry.payload(1), route, index))
 	entry
 Change(method MethodEntry, names Texts) Numbers

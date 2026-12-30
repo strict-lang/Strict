@@ -41,7 +41,9 @@ Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
 	generator = types.Generator
-	scope = generator.target.shape.MemberScope.With(failedText, TypeName.Number).With(startedText, TypeName.Number)
+	scope = Gaps(generator.inference).SkipBare(
+		generator.target.TypeName, generator.target.shape.MemberScope
+	).With(failedText, TypeName.Number).With(startedText, TypeName.Number)
 	marked = StepRounding(generator).HasStep then scope else scope.With(unstepped, TypeName.Number)
 	start = CodeBlock(List(InstructionEntry), 0, 0, marked.With(elapsedText, TypeName.Number))
 	stored = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), failedText))

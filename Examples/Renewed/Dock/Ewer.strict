@@ -2,3 +2,7 @@ has size Number
 has glaze
 has timbre
 has timbres = List(Timbre)
+Told Text
+	Ewer(3).Told is "3 0 dark 0"
+	Ewer(3, Glaze.Salted, Timbre.Pale).Told is "3 7 pale 0"
+	size + " " + glaze + " " + timbre + " " + timbres.Length

@@ -160,17 +160,18 @@ Refuse(leaving InstructionEntry) Texts
 		return List(Text)
 	made = bbText + position + "made"
 	Check(leaving, register, made) + ("  " + made + ":")
-Unset(loaded Text) Texts
-	Checks(Failures.Unsettable, 0).Unset("%t0").Last is "  ^bb0set:"
-	Checks(Failures.Unsettable, 0).Unset("%t0").First is "    %t0n = arith.cmpf oeq, %t0, %zero : f64"
+Unset(loaded Text, name Text) Texts
+	Checks(Failures.Unsettable, 0).Unset("%t0", "@dChain_next").Last is "  ^bb0set:"
+	Checks(Failures.Unsettable, 0).Unset("%t0", "@dChain_next")(3).EndsWith("addressof @dChain_next : !llvm.ptr")
 	temp = "%t" + position
 	missing = "^bb" + position + "unset"
 	compared = IrText.Indent + temp + "n = arith.cmpf oeq, " + loaded + ", %zero : f64"
 	branch = cfCondBr + temp + "n, " + missing + ", ^bb" + position + "set"
-	error = IrText.Indent + temp + "e = func.call @strict_member_unset() : () -> f64"
+	named = IrText.Indent + temp + "g = llvm.mlir.addressof " + name + " : !llvm.ptr"
+	error = IrText.Indent + temp + "e = func.call @strict_member_missing(" + temp + "g) : (!llvm.ptr) -> f64"
 	traced = MemoryEmission(function, position).Trace(temp + "e", temp + "tr", traceChecked)
 	left = Left(InstructionEntry.Return(0), temp + "tr")
-	(compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
+	(compared, branch, "  " + missing + ":", named, error) + traced + left + ("  ^bb" + position + "set:")
 Tell(entry InstructionEntry) Texts
 	Told.Tell(found).First is "    %t1uv = llvm.load %r1 : !llvm.ptr -> f64"
 	Told.Tell(found)(1) is "    %t1ut = func.call @strict_error_untold(%t1uv) : (f64) -> f64"

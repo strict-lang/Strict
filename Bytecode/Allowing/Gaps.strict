@@ -3,9 +3,22 @@ constant Closed = -1
 constant Unset = Node(NodeKind.Missing, "unset")
 constant Shut = Scope("#shut", "Shut")
 constant Sample = Gaps(TypeInference(KnownTypes.Sample, TypeInference.Limits))
+constant Holding = Gaps(
+	TypeInference(
+		KnownTypes(
+			("Text", "Count"),
+			(Scope("count", "Count"), Scope("number", TypeName.Number)),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
 constant made = Node(NodeKind.Call, "Count", Node(NodeKind.Number, "1"), 7)
 constant naming = Parser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
 constant Making = ("Strict/Part", Implicit.From, "Part", "buffer", "light", "mask")
+constant roomless = (TypeName.Number, "Byte", TypeName.Character, "Logger")
+constant filling = (TypeName.Any, TypeName.Boolean, TypeName.Text)
 constant plain = ("", "None", TypeName.Number, TypeName.Boolean, TypeName.Text, "Byte", "Character", "Name")
 Close(node Node) Node
 	Gaps.Close(made).line is Closed and Gaps.Close(Node(NodeKind.Identifier, "a", List(Node), 7)).line is 7
@@ -36,9 +49,46 @@ IsUnset(owner Text, type Text) Boolean
 	Sample.IsUnset("Text", "Count") and Sample.IsUnset("Text", TypeName.Number) is false
 	Sample.IsUnset("Text", "Generic") and Sample.IsUnset("Text", "") is false
 	Sample.IsUnset("Text", "Texts") is false and Sample.IsUnset("Text", "Dictionary(Text, Number)") is false
-	isListed = inference.types.IsPlural(type) or type.StartsWith("List(") or type.StartsWith("Dictionary(")
 	isOwn = inference.types.MethodsOf(owner).TypeOf(Implicit.From) is not ""
-	(type is in plain or isListed or isOwn) is false
+	(type is in plain or IsListed(type) or isOwn) is false
+IsListed(type Text) Boolean
+	Sample.IsListed("Texts") and Sample.IsListed("Count") is false
+	inference.types.IsPlural(type) or type.StartsWith("List(") or type.StartsWith("Dictionary(")
+HasRecord(type Text) Boolean
+	Holding.HasRecord("Text") and Sample.HasRecord("Text") is false
+	Bare(type).Length > 0
+Bare(type Text) Texts
+	Holding.Bare("Text") is ("count") and Holding.Bare("Count").Length is 0
+	members = inference.types.MembersOf(type)
+	for members.names
+		kind = members.types(index)
+		isBare = inference.types.ParameterScope(type).TypeOf(value + " default") is ""
+		isRecord = kind is not in ("Logger", "Iterator") and inference.types.MembersOf(kind).names.Length > 0
+		if isBare and isRecord and IsUnset(type, kind)
+			value
+Given(type Text) List(Node)
+	Holding.Given("Text").First.children is (Node(NodeKind.Identifier, "count"), Node(NodeKind.Type, "Count"))
+	Holding.Given("Count").Length is 0
+	for Bare(type)
+		kind = inference.types.MembersOf(type).TypeOf(value)
+		if HasRoom(kind) is false
+			Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, value), Node(NodeKind.Type, kind)))
+SkipBare(type Text, members Scope) Scope
+	Holding.SkipBare("Text", Scope(("count", "text"), ("Count", "Text"))).names is ("text")
+	Sample.SkipBare("Text", CallTarget.NoScope) is CallTarget.NoScope
+	left = Bare(type)
+	mutable tested = Scope(List(Text), List(Text))
+	for members.names
+		if value is not in left
+			tested = tested.With(value, members.types(index))
+	left.Length is 0 then members else tested
+HasRoom(type Text) Boolean
+	Holding.HasRoom("Text") and Holding.HasRoom("Count") is false
+	for inference.types.MembersOf(type).types
+		parts = inference.types.MembersOf(value).names.Length + inference.types.MethodsOf(value).names.Length
+		if value is not in roomless and (IsListed(value) or parts > 0 or value is in filling)
+			return true
+	false
 Invoke(register Number, signature Texts, arguments Numbers, instance Number) InstructionEntry
 	Gaps.Invoke(0, Making, (4, Closed, 5), -1).texts is ("Strict/Part", Implicit.From, "Part", "buffer", "mask")
 	PayloadDecoder(Gaps.Invoke(0, Making, (4, Closed, 5), -1)).Arguments is (4, 5)

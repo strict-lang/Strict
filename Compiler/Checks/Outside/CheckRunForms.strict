@@ -16,6 +16,7 @@ constant part = "has number\nDoubled Number\n\tPart(2).Doubled is 4\n\tnumber * 
 constant line = "\tlogger.Log(Title + \" \" + shared.Points + \" \" + Part(3).Doubled + \" \" + arguments.Length + \" in \" + Directory.Current)"
 constant main = "has logger\nhas shared\nconstant Title = \"small\"\nRun(arguments Texts)\n" + line
 constant plain = "has logger\nRun\n\tlogger.Log(\"alone\")"
+constant starting = "has logger\nhas flare\nRun\n\tlogger.Log(\"size \" + flare.size)"
 constant beside = (small + "|run", small + "|run .", small + "|run Small", small + "|run Small.strict", small + "|Small.strict")
 constant outside = (".|run Games/Small", ".|run Games/Small/", ".|run " + smallFile, ".|" + smallFile, "Shared|run ../Games/Small")
 constant judged = "strict run finds the program of a folder like strict build, with and without its name"
@@ -53,6 +54,8 @@ Prepare(folder Text) slow
 	File("Shared/Shared.strict").Write(shared)
 	File("Games/Two/One.strict").Write(plain)
 	File("Games/Two/Other.strict").Write(plain)
+	File("Games/Unset/Unset.strict").Write(starting)
+	File("Games/Unset/Flare.strict").Write("has size = 2\nhas name = \"f\"")
 JudgeAll(folder Text) slow
 	for beside + outside
 		Expect(folder, value, true, bare)
@@ -61,6 +64,7 @@ JudgeAll(folder Text) slow
 	Expect(folder, small + "|run . one two", true, given)
 	Expect(folder, small + "|build", true, "")
 	Expect(folder, "Games/Two|run", false, several)
+	Expect(folder, "Games/Unset|run", false, "MemberNeedsInstance: flare")
 	Expect(folder, "Shared/Empty|run", false, "NothingToRun: no file")
 Expect(folder Text, form Text, isGood Boolean, wanted Text) slow
 	place = TypeSource.Absolute(folder + "/" + form.Split(parted).First)

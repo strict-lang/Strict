@@ -257,9 +257,11 @@ Starts(types TypeCodegen, names Texts) List(MethodEntry)
 	started(2).texts is ("Strict/Bag", Implicit.From, "Bag", "items")
 	started.Last.kind is InstructionType.Return
 	type = values.target.TypeName
-	if (names.Length is 0 or Starter is in names) is false or HasComputed(type) is false
+	gaps = Gaps(values.inference)
+	isWritten = HasComputed(type) or gaps.HasRecord(type)
+	if (names.Length is 0 or Starter is in names) is false or isWritten is false
 		return List(MethodEntry)
 	scope = types.MethodScope(HeaderTokens(Starter), values.target)
-	made = Node(NodeKind.MethodCall, type, Node(NodeKind.Type, type))
+	made = Node(NodeKind.MethodCall, type, List(Node) + Node(NodeKind.Type, type) + gaps.Given(type), Gaps.Closed)
 	code = Construct(made, CodeBlock(List(InstructionEntry), 0, 0, scope))
 	List(MethodEntry) + MethodEntry(Starter, List(MemberEntry), types.fullName, code.Ended(type).instructions)
