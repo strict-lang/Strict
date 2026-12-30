@@ -10,7 +10,7 @@ constant gigabyteBytes = 1073741824
 constant childShare = 0.75
 constant processesPerCore = 8
 constant leastProcesses = 64
-constant heldText = "STRICT_HELD"
+constant HeldText = "STRICT_HELD"
 constant namedArguments = 2
 constant processesWord = 3
 constant missing = "Missing/none.exe"
@@ -69,19 +69,19 @@ Begin(command Text) slow
 	Phases.Choose(command)
 	ignore(Held)
 Held Number native
-	Unit.Held is (Process.OperatingSystem is "Web" then 0 else 1) and Process.Variable(heldText) is Unit.Holding
-	CommandLimit.Lifted is Unit.Held and CommandLimit.Lifted >= 0 and Process.Variable(heldText) is ""
+	Unit.Held is (Process.OperatingSystem is "Web" then 0 else 1) and Process.Variable(HeldText) is Unit.Holding
+	CommandLimit.Lifted is Unit.Held and CommandLimit.Lifted >= 0 and Process.Variable(HeldText) is ""
 	limit = Gigabytes
-	Process.ChangeVariable(heldText, limit > 0 then Holding else "")
+	Process.ChangeVariable(HeldText, limit > 0 then Holding else "")
 	TestBudget.Hold(limit * gigabyteBytes, Processes(Process.Executed.First))
 Lifted Number native
 	Unit.Held is CommandLimit.Lifted
-	Process.ChangeVariable(heldText, "")
+	Process.ChangeVariable(HeldText, "")
 	TestBudget.Hold(0, 0)
 Detach(program Process, command Text) Number native
-	Unit.Held >= 0 and Unit.Detach(Process(missing), "") is Error and Process.Variable(heldText) is Unit.Holding
-	Unit.Lifted >= 0 and Unit.Detach(Process(missing), "") is Error and Process.Variable(heldText) is ""
-	holding = Process.Variable(heldText)
+	Unit.Held >= 0 and Unit.Detach(Process(missing), "") is Error and Process.Variable(HeldText) is Unit.Holding
+	Unit.Lifted >= 0 and Unit.Detach(Process(missing), "") is Error and Process.Variable(HeldText) is ""
+	holding = Process.Variable(HeldText)
 	if holding is ""
 		return program.Launch(command)
 	isOwn = Lifted > 0
@@ -89,9 +89,9 @@ Detach(program Process, command Text) Number native
 	Restore(holding, isOwn)
 	launched
 Restore(holding Text, isOwn Boolean) native
-	CommandLimit.Restore("3 GB or 9 processes", false) is not Error and Process.Variable(heldText) is "3 GB or 9 processes"
-	CommandLimit.Lifted >= 0 and Process.Variable(heldText) is ""
-	Process.ChangeVariable(heldText, holding)
+	CommandLimit.Restore("3 GB or 9 processes", false) is not Error and Process.Variable(HeldText) is "3 GB or 9 processes"
+	CommandLimit.Lifted >= 0 and Process.Variable(HeldText) is ""
+	Process.ChangeVariable(HeldText, holding)
 	sizes = holding.Split(" ")
 	if isOwn
 		ignore(TestBudget.Hold((sizes(0) to Number) * gigabyteBytes, sizes(processesWord) to Number))

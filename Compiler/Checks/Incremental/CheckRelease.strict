@@ -1,7 +1,7 @@
 has logger
 constant seconds = CommandLimit.Scale(120)
 constant way = "STRICT_RUN"
-constant variables = ("STRICT_SERVER", "STRICT_SLOT", "CI", LaterTests.Switch, way)
+constant variables = ("STRICT_SERVER", "STRICT_SLOT", "CI", CommandLimit.HeldText, LaterTests.Switch, way)
 constant home = Directory.Temporary + "/ReleaseTests_" + Process.Id
 constant build = "build Main.strict"
 constant release = build + " " + Process.OperatingSystem.Lower
@@ -9,12 +9,22 @@ constant types = ("Low", "Reader", "User")
 constant mainFile = "Main.strict"
 constant lowFile = "Low.strict"
 constant dataFile = "data.txt"
+constant readerFile = "Reader.strict"
+constant unitTests = "test . unit"
 constant main = "has logger\nRun\n\tMain.Top is 5\n\tlogger.Log(Top)\nTop Number\n\tMain.Top is 5\n\tUser(1).Four"
 constant low = "has number\nFour Number\n\tLow(1).Four is 5\n\tnumber + 4\nSpare Number\n\t1"
 constant user = "has number\nFour Number\n\tUser(1).Four is 5\n\tLow(number).Four"
 constant reader = "has number\nRead Number\n\tFile(\"data.txt\").ReadText is \"7\"\n\tnumber"
 constant wrongLine = "Test failed: Low(1).Four is 5"
 constant wrongData = "Test failed: File(\"data.txt\").ReadText is \"7\""
+constant wrongRule = "CharacterCountMustBeWithinLimit"
+constant cycle = "PackageDependenciesMustNotCycle"
+constant turnFile = "Marks/Turn.strict"
+constant unknown = "NameNotFound: numbr"
+constant digits = "01234567890123456789012345678901234567890123456789"
+constant longLine = "\nLong Text\n\t\"" + digits + digits + digits + "\""
+constant aim = "Zero Number\n\tAim.Zero is 0\n\tMark.One - 1"
+constant mark = "One Number\n\tMark.One is 1\n\t1"
 constant refused = "Release build refused"
 constant judged = "A release build runs the tests without a remembered green result, a red one refuses it"
 Run Number slow
@@ -35,10 +45,10 @@ Values Texts
 Judge slow
 	before = Directory.Current
 	Prepare
-	JudgeWay
-	JudgeKept
-	JudgeLine
-	JudgeInput
+	JudgeTests
+	JudgeRule
+	JudgeCycle
+	JudgeOutside
 	JudgeLater
 	Directory.Change(before)
 	Directory.Delete(home)
@@ -48,11 +58,16 @@ Prepare slow
 	File(mainFile).Write(main)
 	File(lowFile).Write(low)
 	File("User.strict").Write(user)
-	File("Reader.strict").Write(reader)
+	File(readerFile).Write(reader)
 	File(dataFile).Write("7")
+JudgeTests slow
+	JudgeWay
+	JudgeKept
+	JudgeLine
+	JudgeInput
 JudgeWay slow
 	Process.ChangeVariable(way, "vm")
-	Expect("test . unit", true, "All tests passed")
+	Expect(unitTests, true, "All tests passed")
 	Process.ChangeVariable(way, "")
 	ExpectRan("Low Reader User ")
 JudgeKept slow
@@ -72,6 +87,32 @@ JudgeInput slow
 	Expect(release, false, wrongData)
 	File(dataFile).Write("7")
 	Expect(release, true, "")
+JudgeRule slow
+	File(readerFile).Write(reader + longLine)
+	Expect(release, false, wrongRule)
+	Expect(release, false, wrongRule)
+	Expect(unitTests, true, "")
+	Expect(release, false, wrongRule)
+	File(readerFile).Write(reader)
+	Expect(release, true, "")
+JudgeCycle slow
+	Directory.Create("Aims")
+	Directory.Create("Marks")
+	File("Aims/Aim.strict").Write(aim)
+	File("Aims/Base.strict").Write(mark.Replace("Mark", "Base"))
+	File("Marks/Mark.strict").Write(mark)
+	Expect(release, true, "")
+	File(turnFile).Write("Two Number\n\tTurn.Two is 2\n\tBase.One + 1")
+	Expect(release, false, cycle)
+	Expect(release, false, cycle)
+	File(turnFile).Delete
+JudgeOutside slow
+	File(lowFile).Write(low + "\nBroken Number\n\tnumbr")
+	Directory.Create("Games")
+	File("Games/Player.strict").Write(user.Replace("User", "Player"))
+	Expect("check Games", false, unknown)
+	Expect("test Games unit", false, unknown)
+	Directory.Delete("Games")
 JudgeLater slow
 	Process.ChangeVariable(LaterTests.Switch, "")
 	File(lowFile).Write(low.Replace("+ 4", "+ 2"))
