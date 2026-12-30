@@ -25,7 +25,6 @@ constant Tinted = CallTarget(
 	"Strict/Tint",
 	List(Text)
 )
-constant counted = "$failed"
 constant BareError = Node(NodeKind.Identifier, "Error")
 constant Plain = CallTarget(NoTypes, Greeter, "Strict/Examples/Greeter", ("Strict/Logger", "Strict/Examples/Helper"))
 constant Counting = CallTarget(KnownTypes.Sample, Greeter, "Strict/C", List(Text))
@@ -228,14 +227,14 @@ ImplicitOwner(name Text, scope Scope) Text
 	Iterated.ImplicitOwner("Length", inNumbers) is ""
 	CallTarget(NoTypes, TypeShape("has a A"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is "a"
 	CallTarget(NoTypes, TypeShape("has a A", "x Number"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is ""
-	Boxed.ImplicitOwner("Width", NoScope) is "Size" and Boxed.ImplicitOwner("Width", Scope(counted, "Number")) is ""
+	Boxed.ImplicitOwner("Width", NoScope) is "Size" and Boxed.ImplicitOwner("Width", Scope(Gaps.Counted, "Number")) is ""
 	Boxed.ImplicitOwner("Area", Scope((Implicit.Value, "outer"), ("Box", "Box"))) is "Size"
 	element = scope.TypeOf(Implicit.Value)
 	isOwn = Header(name).tokens.Length > 0
 	held = isOwn then "" else Holding(TypeName, name)
 	isLooped = scope.TypeOf("outer") is not "" and IsLoopMember(element, name)
 	isElement = isLooped and (held is "" and isOwn is false or Indexing(types).IsDirect(element, name))
-	isUnset = scope.TypeOf(counted) is not "" and scope.TypeOf(held) is ""
+	isUnset = scope.TypeOf(Gaps.Counted) is not "" and scope.TypeOf(held) is ""
 	isElement then Implicit.Value else isUnset then "" else held
 IsLoopMember(type Text, name Text) Boolean
 	Iterated.IsLoopMember("Number", "Floor")
