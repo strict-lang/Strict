@@ -28,8 +28,8 @@ constant Getting = Accessor(
 )
 constant DirectCall = Resolver.Doubling.Construct(Resolver.Doubling.Target(Resolver.Twice.entry))
 constant FirstResolved = Resolver(Getting.machine.types).Target(firstCall)
-constant tripled = Accessor(Machine(RecordCopy.Sample.types))
-constant tripleCopy = Resolver(RecordCopy.Sample.types).Construct(Resolver.CopyingTriple)
+constant Tripled = Accessor(Machine(RecordCopy.Sample.types))
+constant TripleCopy = Resolver(RecordCopy.Sample.types).Construct(Resolver.CopyingTriple)
 constant triple = VmValue("Strict/Triple", 0, "", (VmValue.OfNumber(1), VmValue.OfNumber(2), VmValue.OfNumber(3)))
 constant Held = VmValue("Strict/Holder", 0, "", (VmValue.None, VmValue.OfList(VmValue.OfNumber(3), VmValue.OfNumber(5))))
 Mark(target Numbers, count Number) Numbers
@@ -113,8 +113,8 @@ Chain(route Number, first InstructionEntry, middle InstructionEntry, depth Numbe
 	inner.Length is 0 then inner else loaded + inner
 Start(entry InstructionEntry, instance VmValue) VmValue
 	Accessor(Machine.Pairing).Start(Resolver.Pairs.Construct(Resolver.Built), VmValue.None).items.Length is 2
-	tripled.Start(tripleCopy, triple) is triple
-	tripled.Start(tripleCopy, VmValue.Failed).items is (VmValue.Failed, VmValue.Failed, VmValue.Failed)
+	Tripled.Start(TripleCopy, triple) is triple
+	Tripled.Start(TripleCopy, VmValue.Failed).items is (VmValue.Failed, VmValue.Failed, VmValue.Failed)
 	route = entry.payload.Last
 	type = machine.types(route)
 	prototype = machine.prototypes.OrNone(route)
@@ -127,9 +127,9 @@ Start(entry InstructionEntry, instance VmValue) VmValue
 		return instance
 	VmValue(type.Name, 0, fresh.text, Keep(type, instance, fresh, isCopied))
 Keep(type TypeEntry, instance VmValue, fresh VmValue, isCopied Boolean) List(VmValue)
-	tripled.Keep(RecordCopy.Triple, triple, VmValue.None, true) is triple.items
-	tripled.Keep(RecordCopy.Triple, VmValue.Failed, VmValue.None, false).Last is VmValue.Failed
-	tripled.Keep(TypeEntry.Kept, triple, triple, false).Length is TypeEntry.Kept.members.Length
+	Tripled.Keep(RecordCopy.Triple, triple, VmValue.None, true) is triple.items
+	Tripled.Keep(RecordCopy.Triple, VmValue.Failed, VmValue.None, false).Last is VmValue.Failed
+	Tripled.Keep(TypeEntry.Kept, triple, triple, false).Length is TypeEntry.Kept.members.Length
 	for type.members
 		if value.IsConstant
 			fresh.items(index)

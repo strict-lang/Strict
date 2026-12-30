@@ -69,7 +69,9 @@ Finish(arguments List(VmValue)) List(VmValue)
 				position = Looping.Next(slots(IndexSlot), position, last)
 		else
 			result = Value(entry, position, slots)
-			isRefused = kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2 and Looping.IsFailed(result)
+			isStored = kind is InstructionType.StoreRegisterToVariable and entry.payload.Length > 2
+			isRead = kind is InstructionType.FieldLoad and slots(entry.payload(1)).kind is TypeName.None
+			isRefused = (isStored or isRead) and Looping.IsFailed(result)
 			slots(isRefused then LoopSlot else entry.Target) = isRefused then Trace(result, position, slots) else result
 			if isRefused
 				position = count
@@ -298,9 +300,13 @@ Ending(entry InstructionEntry, slots List(VmValue)) VmValue
 	entry.payload(1) is 1 then slots(entry.payload(2)) else VmValue.None
 Build(entry InstructionEntry, slots List(VmValue)) VmValue
 	Frame(Machine.Pairing, Twice.method).Build(Resolver.Pairs.Construct(Resolver.Built), Listed).items.Last is Zero
+	constant copying = InstructionEntry(Accessor.TripleCopy, payload = (4, -1, -1, 2, 0))
+	Frame(Accessor.Tripled.machine, Twice.method).Build(copying, Listed) is Accessor.Unset
 	Frame(Machine.Pairing, Twice.method).Other(Resolver.Pairs.Construct(Resolver.Built), Listed, 0).Length is 2
 	route = entry.payload.Last
 	source = entry.payload(-2)
+	if source >= 0 then slots(source).kind is TypeName.None else false
+		return Accessor.Unset
 	start = Accessor(machine).Start(entry, source < 0 then VmValue.None else slots(source))
 	mutable items = start.items
 	for start.items.Length

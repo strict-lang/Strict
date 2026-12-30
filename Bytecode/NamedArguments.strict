@@ -82,7 +82,7 @@ Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
 	curved.Arrange(
 		Parser(Tokenizer("Part()").Tokens).Parse,
-		CodeBlock.Empty.Declare("buffer", TypeName.Number)).children(0).Kind is NodeKind.Identifier
+		CodeBlock.Empty.Declare("buffer", TypeName.Number)).children(0).Kind is NodeKind.Number
 	positional = Positional(call)
 	isType = isForced or IsConstructor(call)
 	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""
@@ -106,7 +106,9 @@ Fill(call Node, names Texts, positional Number, scope Scope) Node
 	Parts.Fill(Masked, ("buffer", "light", "mask"), 1, CallTarget.NoScope) to Text is "Part(1, 0, 3)"
 	mutable arguments = List(Mutable(Node))
 	for Range(0, Last(call, names) + 1)
-		arguments.Add(value < positional then call.children(value) else Argument(call, call.text, names(value), scope))
+		later = names.Slice(value, names.Length - value)
+		reached = Gaps(outer.values.inference).Reach(call, later, outer.values.target.TypeName, scope)
+		arguments.Add(value < positional then call.children(value) else Argument(call, call.text, names(value), reached))
 	Node(NodeKind.Call, call.text, arguments, call.line)
 Positional(call Node) Number
 	Parts.Last(Node(NodeKind.Call, "Part"), ("light", "mask")) is 1
@@ -158,7 +160,7 @@ Capture(owner Text, key Text, scope Scope) Node
 	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
 	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + TypeName.Number)).Kind is NodeKind.Identifier
 	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is NodeKind.Identifier
-	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
+	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) is Gaps.Unset
 	atlased.Capture("Font", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
 	Parts.Capture("Part", "outer", Scope(List(Text) + "outer", List(Text) + TypeName.Number)).Kind is NodeKind.Identifier
 	Parts.Capture("Part", "buffer", Scope(List(Text) + "buffer", List(Text) + TypeName.Text)) to Text is "0"
@@ -166,13 +168,14 @@ Capture(owner Text, key Text, scope Scope) Node
 	name = key.Split(" ").Last
 	found = scope.TypeOf(name)
 	expected = ParameterType(owner, key)
+	gaps = Gaps(values.inference)
+	left = gaps.IsUnset(owner, expected) then Gaps.Unset else DefaultNode(expected, 0)
 	if found is ""
-		isOwn = values.target.IsMember(values.target.TypeName, name)
+		isOwn = values.target.IsMember(values.target.TypeName, name) and gaps.IsShut(scope) is false
 		isHidden = MemberConstants(values.inference).IsHidden(values.target.TypeName, name)
-		return isOwn and isHidden is false then Node(NodeKind.Identifier, name) else DefaultNode(expected, 0)
-	overloads = Overloads(values.inference.types)
-	mismatches = expected is not "" and overloads.IsAssignable(found, expected, false) is false
-	mismatches then DefaultNode(expected, 0) else Node(NodeKind.Identifier, name)
+		return isOwn and isHidden is false then Node(NodeKind.Identifier, name) else left
+	mismatches = expected is not "" and Overloads(values.inference.types).IsAssignable(found, expected, false) is false
+	mismatches then left else Node(NodeKind.Identifier, name)
 ParameterType(owner Text, key Text) Text
 	atlased.ParameterType("Font", "atlas") is "Size"
 	atlased.ParameterType("Font", "volume") is TypeName.Number
@@ -307,7 +310,7 @@ Qualify(owner Text, fallback Text) Node
 	Hiding.Qualify("Other", "Part(1)").children(0).Kind is NodeKind.Type
 	Hiding.Qualify("Plain", "Part").Kind is NodeKind.Identifier
 	Parts.Qualify("Other", "Number").Kind is NodeKind.Identifier
-	node = Parse(fallback)
+	node = Gaps.Close(Parse(fallback))
 	if node.Kind is NodeKind.Identifier and values.inference.ConstantOf(owner, node.text) is not ""
 		return Parse(TypeEntry.ShortName(owner) + "." + fallback)
 	isOwner = TypeEntry.ShortName(owner) is TypeEntry.ShortName(values.target.TypeName)

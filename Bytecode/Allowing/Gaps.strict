@@ -1,0 +1,52 @@
+has inference TypeInference
+constant Closed = -1
+constant Unset = Node(NodeKind.Missing, "unset")
+constant Shut = Scope("#shut", "Shut")
+constant Sample = Gaps(TypeInference(KnownTypes.Sample, TypeInference.Limits))
+constant made = Node(NodeKind.Call, "Count", Node(NodeKind.Number, "1"), 7)
+constant naming = Parser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
+constant Making = ("Strict/Part", Implicit.From, "Part", "buffer", "light", "mask")
+constant plain = ("", "None", "Generic", TypeName.Number, TypeName.Boolean, TypeName.Text, "Byte", "Character", "Name")
+Close(node Node) Node
+	Gaps.Close(made).line is Closed and Gaps.Close(Node(NodeKind.Identifier, "a", List(Node), 7)).line is 7
+	Gaps.Close(Node(NodeKind.List, "", (made, made))).children.Last.line is Closed
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Close(value))
+	Node(node.Kind, node.text, children, node.Kind is in (NodeKind.Call, NodeKind.MethodCall) then Closed else node.line)
+Own(statement Node) Node
+	Gaps.Own(Node(NodeKind.Declaration, "constant a", made)).children.First.line is Closed
+	Gaps.Own(Node(NodeKind.Declaration, "let a", made)).children.First.line is 7
+	statement.Kind is NodeKind.Declaration and statement.text.StartsWith("constant ") then Close(statement) else statement
+Reach(call Node, names Texts, type Text, scope Scope) Scope
+	Sample.Reach(naming, ("light", "mask"), "Count", CallTarget.NoScope) is CallTarget.NoScope
+	Sample.Reach(naming, "buffer", "Count", CallTarget.NoScope) is Shut
+	Sample.Reach(Gaps.Close(naming), ("light", "mask"), "Count", CallTarget.NoScope) is Shut
+	Sample.Reach(naming, ("light", "mask"), "Count", Scope(CodeBlock.MethodMarker, "Limit")) is Shut
+	if call.line is Closed or inference.ConstantOf(type, scope.TypeOf(CodeBlock.MethodMarker)) is not ""
+		return Shut
+	for call.children
+		if value.Kind is NodeKind.Reassignment and value.children.First.text is in names
+			return scope
+	Shut
+IsShut(scope Scope) Boolean
+	Gaps.IsShut(Shut) and Gaps.IsShut(CallTarget.NoScope) is false
+	scope.TypeOf(Shut.names.First) is not ""
+IsUnset(owner Text, type Text) Boolean
+	Sample.IsUnset("Text", "Count") and Sample.IsUnset("Text", TypeName.Number) is false
+	Sample.IsUnset("Text", "Texts") is false and Sample.IsUnset("Text", "Dictionary(Text, Number)") is false
+	isListed = inference.types.IsPlural(type) or type.StartsWith("List(") or type.StartsWith("Dictionary(")
+	isOwn = inference.types.MethodsOf(owner).TypeOf(Implicit.From) is not ""
+	(type is in plain or isListed or isOwn) is false
+Invoke(register Number, signature Texts, arguments Numbers, instance Number) InstructionEntry
+	Gaps.Invoke(0, Making, (4, Closed, 5), -1).texts is ("Strict/Part", Implicit.From, "Part", "buffer", "mask")
+	PayloadDecoder(Gaps.Invoke(0, Making, (4, Closed, 5), -1)).Arguments is (4, 5)
+	if Closed is not in arguments
+		return InstructionEntry.Invoke(register, signature, arguments, instance)
+	mutable names = signature.Slice(0, 3)
+	mutable given = List(Mutable(Number))
+	for arguments
+		if value is not Closed
+			names = names + signature(index + 3)
+			given.Add(value)
+	InstructionEntry.Invoke(register, names, given, instance)

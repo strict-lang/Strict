@@ -20,6 +20,16 @@ constant Listed = EmitFunction(
 		(Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
 	)
 )
+constant Reading = EmitFunction(
+	List(TypeEntry) + Chained,
+	Chained,
+	MethodEntry(
+		"Reading",
+		List(MemberEntry),
+		"Strict/Chain",
+		(Passing.First, InstructionEntry(InstructionType.FieldLoad, "next", (0, 0, -1)), Passing(1), Passing.Last)
+	)
+)
 constant Refused = EmitFunction(
 	List(TypeEntry) + EmitFunction.Shape,
 	EmitFunction.Shape,
@@ -154,20 +164,23 @@ IsFillable(type TypeEntry) Boolean
 	traits = Traits(function.types)
 	for type.Unconstant
 		held = function.TypeOf(value.typeName)
-		isValue = held.members.Length > 0 or TypeEntry.ShortName(held.Name) is in (TypeName.Any, TypeName.Boolean)
-		if isValue or traits.Candidates(held).Length > 0
+		isListed = value.typeName.StartsWith("Strict/List(") or value.typeName.StartsWith("Strict/Dictionary(")
+		isPlain = isListed or TypeEntry.ShortName(held.Name) is in (TypeName.Any, TypeName.Boolean, TypeName.Text)
+		if isPlain or held.members.Length > 0 or traits.Candidates(held).Length > 0
 			return true
 	false
 IsCreating(register Number) Boolean
 	Failures(Passed, 0).IsCreating(0)
 	Failures(Unsettable, 0).IsCreating(0) is false
 	Failures(Listed, 0).IsCreating(0) is false
+	Failures(Reading, 0).IsCreating(0) is false and Failures(Reading, 1).IsCreating(0)
+	reuse = LoadReuse(function.method.instructions)
 	length = function.method.instructions.Length
 	for Range((position + 1).Minimum(length), length)
 		later = function.method.instructions(value)
 		if later.kind is InstructionType.Invoke and register is in PayloadDecoder(later).Arguments
 			return later.texts.Length > 1 and later.texts(1) is "from"
-		if later.kind is in Writers and later.payload(0) is register
+		if register is in reuse.Reads(later) or reuse.Write(later) is register
 			return false
 	false
 IsRefusing(register Number) Boolean

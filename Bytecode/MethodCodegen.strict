@@ -183,7 +183,7 @@ Assignment(node Node, block CodeBlock) CodeBlock
 	if ListCodegen(values).IsAppend(node, block)
 		return ListCodegen(values).Add(Node(NodeKind.MethodCall, "Add", node.children.Last.children), block)
 	name = AssignedName(node)
-	assigned = ConversionCodegen(values).Assign(node, block)
+	assigned = ConversionCodegen(values).Assign(Gaps.Own(node), block)
 	stored = Store(assigned, name, block, node.Kind is NodeKind.Declaration)
 	if node.Kind is not NodeKind.Declaration
 		return stored

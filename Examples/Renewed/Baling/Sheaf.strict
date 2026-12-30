@@ -1,0 +1,10 @@
+has marks Numbers
+has Names Texts
+has Weights Numbers
+has Tags Texts
+Count Number
+	Sheaf((1, 2), "a").Count is 3
+	marks.Length + Names.Length
+Total(others Sheaf) Number
+	Sheaf((1, 2), "a").Total(Sheaf((3, 4, 5), ("b", "c"))) is 8
+	Count + others.Count
