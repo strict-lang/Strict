@@ -85,14 +85,17 @@ IsRefused(root Text) Boolean slow
 	used = needFolder then stale - checked else stale
 	if folderDue and used.Length > 0
 		SetDue(true)
-	if folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
-		return true
-	failed = used.Length > 0 and HasBatchProblem(
+	stampFile = folderDue or used.Length > 0 then SharedStamps.Begin(
+		(usedPaths + checked).Unique, Checked + objFolder
+	) else ""
+	hasProblem = folderDue and HasProblem(Checked, List(Text) + Checked, used.Length > 0 then "1" else "")
+	failed = hasProblem or used.Length > 0 and HasBatchProblem(
 		root,
 		folderDue then Checked + " and used files" else "used files of other folders",
 		used,
 		folderDue then Checked else ""
 	)
+	SharedStamps.End(stampFile)
 	if failed is false and folderDue
 		SetDue(false)
 	failed
