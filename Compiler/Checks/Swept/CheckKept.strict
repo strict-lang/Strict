@@ -1,6 +1,6 @@
 has logger
 constant folder = Directory.Temporary + "/Kept_" + Process.Id
-constant foreign = ("/obj/Game.strict", "/obj/Game-copy.mlir", "/obj/Game.notes", "/obj/strict.stage401kept.exe", "/obj/Report.2024.used", "/obj/Game.emitted.parts/7.notes")
+constant foreign = ("/obj/Game.strict", "/obj/Game-copy.mlir", "/obj/Game.notes", "/obj/strict.stage401kept.exe", "/obj/strict.old.exe", "/strict.old.exe", "/obj/Replies.json", "/obj/Report.2024.used", "/obj/Game.emitted.parts/7.notes")
 constant words = ("LIST", "--list", "liste", "dry", "full", "remove-all more")
 constant variables = ("PATH", "GIT_DIR")
 constant adding = "add -f obj/Game.mlir"
@@ -31,9 +31,7 @@ JudgeAround slow
 	JudgeLeft(Prepare("Left"))
 	JudgeTest(Prepare("Tested"))
 Prepare(name Text) PlantedFolder slow
-	planted = PlantedFolder(folder + "/" + name)
-	planted.PlantRepository
-	planted
+	PlantedFolder(folder + "/" + name).Made
 JudgeWords(planted PlantedFolder) slow
 	if planted.CountFailed("") > 0
 		return Error("SweepFailed: list")

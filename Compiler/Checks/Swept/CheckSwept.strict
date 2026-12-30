@@ -1,0 +1,80 @@
+has logger
+constant folder = Directory.Temporary + "/InUse_" + Process.Id
+constant list = PlantedFolder.Inner + "/" + StoredFile.WrittenList
+constant parts = "/obj/Game.emitted.parts"
+constant far = "/obj/Far.parts"
+constant farFile = "Far.parts/3.emitted"
+constant stage = "strict.stage5.exe"
+constant pausing = " -n 5 127.0.0.1"
+constant outside = ("../../Other/obj/Game.mlir", "A.parts/../../../Other/obj/Game.mlir", "..", "A.parts/..", ".")
+constant empty = ("\"\"", "\" \"")
+constant changer = PlantedFolder.IsWindows then "attrib" else "chmod"
+constant judged = "Strict removes no build file that is in use, read-only, young or outside of the folder it was asked for"
+Run Number slow
+	Process.ChangeVariable(LaterTests.Switch, "0")
+	JudgeHeld(PlantedFolder(folder + "/Held").Made)
+	JudgeOutside(PlantedFolder(folder + "/Inside").Made, PlantedFolder(folder + "/Other").Made)
+	JudgeFixed(PlantedFolder(folder + "/Fixed").Made)
+	JudgeEmpty(PlantedFolder(folder + "/Empty").Made)
+	JudgeYoung(PlantedFolder(folder + "/Young").Made)
+	if PlantedFolder.IsWindows
+		JudgeRunning(PlantedFolder(folder + "/Running").Made)
+	Directory.Delete(folder)
+	logger.Log(judged)
+	0
+Note(planted PlantedFolder, line Text) slow
+	File(planted.place + list).Append("\n" + line)
+JudgeHeld(planted PlantedFolder) slow
+	held = File(planted.place + PlantedFolder.Main)
+	isHeld = held.IsLocked
+	ignore(planted.CountFailed(PlantedFolder.Removing))
+	if isHeld is false or held.Exists is false
+		return Error("HeldFileRemoved: " + planted.place)
+	held.Delete
+	planted.Expect("file in use", false)
+JudgeOutside(planted PlantedFolder, other PlantedFolder) slow
+	described = BuildList(other.place + PlantedFolder.Inner).DescribeFile(other.place + PlantedFolder.Main)
+	for outside + (other.place + PlantedFolder.Main)
+		Note(planted, described.Replace("Game.mlir", value))
+	planted.Link(far, other.place + parts)
+	own = planted.place + PlantedFolder.Inner
+	Note(planted, BuildList(own).DescribeFile(own + "/" + farFile))
+	planted.Judge("names outside", false)
+	other.Expect("files outside", true)
+	if Directory.Exists(planted.place + far) is false
+		return Error("LinkRemoved: " + planted.place + far)
+JudgeFixed(planted PlantedFolder) slow
+	program = planted.place + PlantedFolder.Main
+	PlantedFolder.Ask(changer, (PlantedFolder.IsWindows then "+r \"" else "444 \"") + program + "\"")
+	ignore(planted.CountFailed(PlantedFolder.Removing))
+	isLeft = File(program).Exists
+	PlantedFolder.Ask(changer, (PlantedFolder.IsWindows then "-r \"" else "644 \"") + program + "\"")
+	if isLeft is false
+		return Error("ReadOnlyFileRemoved: " + program)
+JudgeEmpty(planted PlantedFolder) slow
+	home = Directory.Current
+	Directory.Change(planted.place)
+	for empty
+		if Process.RunTool(CheckTests.Tool, "sweep " + value + " " + PlantedFolder.Removing).exitCode is 0
+			return Error("EmptyFolderSwept: " + value)
+	Directory.Change(home)
+	planted.Expect("empty folder name", true)
+JudgeYoung(planted PlantedFolder) slow
+	if planted.CountFailed("remove") > 0
+		return Error("SweepFailed: young")
+	planted.Expect("young files", true)
+JudgeRunning(planted PlantedFolder) slow
+	program = planted.place + PlantedFolder.Inner + "/" + stage
+	File(program).Write(File(Process.Variable("SystemRoot") + "/System32/PING.EXE").ReadBytes)
+	Note(planted, BuildList(planted.place + PlantedFolder.Inner).DescribeFile(program))
+	sweeping = CheckTests.Tool + "\" sweep \"" + planted.place + "\" " + PlantedFolder.Removing + "\""
+	commands = ("/c \"\"" + program + "\"" + pausing + "\"", "/c \"ping -n 2 127.0.0.1 >nul & \"" + sweeping)
+	ran = Process.RunTools("cmd", commands)
+	isLeft = File(program).Exists
+	if ran.First.exitCode is not 0 or isLeft is false
+		return Error("RunningProgramRemoved: " + program + ": " + ran.Last.Output + ran.Last.error)
+	JudgeEnded(planted, program)
+JudgeEnded(planted PlantedFolder, program Text) slow
+	planted.Judge("program ended", false)
+	if File(program).Exists
+		return Error("EndedProgramLeft: " + program)

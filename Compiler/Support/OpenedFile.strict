@@ -2,3 +2,4 @@ IsLink(path Text) Boolean
 IsSame(path Text, size Number, time Number) Boolean
 IsRemoved(path Text, size Number, time Number) Boolean
 IsFolderRemoved(path Text) Boolean
+IsQuiet(isOn Boolean) Boolean

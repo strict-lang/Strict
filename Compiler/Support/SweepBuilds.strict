@@ -25,9 +25,11 @@ Of(arguments Texts, root Text) SweepBuilds
 	SweepBuilds.Of(List(Text) + Command, trial) is SweepBuilds(Logger, trial, trial)
 	SweepBuilds.Of((Command, trial, Emptying), trial) is Sample
 	SweepBuilds.Of((Command, trial, removing, "x"), trial).mode is "remove x"
+	SweepBuilds.Of((Command, " ", removing), trial).folder is ""
+	asked = arguments.Length > 1 then arguments(1).Trim else root
 	SweepBuilds(
 		Logger,
-		TypeSource.Absolute(arguments.Length > 1 then arguments(1) else root),
+		asked is "" then "" else TypeSource.Absolute(asked),
 		root,
 		arguments.Length > 2 then Text.Combine(arguments.Slice(2, arguments.Length - 2), " ") else telling
 	)
@@ -74,7 +76,7 @@ Start(now = Time.Now) slow
 Run slow
 	Sample.IsMade and SweepBuilds(Logger, trial, trial, "LIST").Run is Error
 	SweepBuilds(Logger, trial, trial).Run is not Error and File(ours).Exists
-	SweepBuilds(Logger, trial + "/Missing", trial).Run is Error
+	SweepBuilds(Logger, trial + "/Missing", trial).Run is Error and SweepBuilds(Logger, "", trial).Run is Error
 	Sample.Run is not Error and File(ours).Exists is false and File(foreign).Exists
 	File(trial + mark).ReadText.StartsWith("Removed 1 files")
 	if mode is not in modes or Directory.Exists(folder) is false
@@ -82,13 +84,22 @@ Run slow
 	lock = File(folder + mark + ".lock")
 	if Directory.Exists(folder + objFolder) is false or mode is not telling and lock.IsLocked is false
 		return
-	ignore(Process.Lower(true))
-	told = "Removed " + Sweep(longest) + " files of old builds in " + folder
+	told = Clear
 	if mode is telling
 		return
 	File(folder + mark).Write(told)
 	logger.Log(told)
 	lock.Delete
+Clear Text slow
+	Sample.IsMade and Sample.Clear is "Removed 1 files of old builds in " + trial
+	ignore(IsQuiet(true))
+	removed = Sweep(longest)
+	ignore(IsQuiet(false))
+	"Removed " + removed + " files of old builds in " + folder
+IsQuiet(isOn Boolean) Boolean slow
+	Sample.IsQuiet(true) and Sample.IsQuiet(false)
+	ignore(Process.Lower(isOn))
+	OpenedFile.IsQuiet(isOn)
 Sweep(seconds Number) Number slow
 	Directory.Delete(trial) is not Error and Sample.Sweep(9) is 0
 	files = Files(SweepPlaces(folder).Places)

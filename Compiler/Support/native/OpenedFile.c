@@ -14,6 +14,7 @@
 #include <windows.h>
 #elif !defined(__wasm__)
 #include <errno.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #if defined(__linux__)
@@ -150,6 +151,21 @@ static int is_behind_link(const char* path)
 	return is_link(folder);
 }
 
+/* The disk is used only when nobody else wants it while this is on. Linux: only by a scheduler that knows priorities */
+static int is_quiet(int isOn)
+{
+#if defined(_WIN32)
+	return SetPriorityClass(GetCurrentProcess(), isOn ? PROCESS_MODE_BACKGROUND_BEGIN : PROCESS_MODE_BACKGROUND_END) != 0;
+#elif defined(__APPLE__)
+	return setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, isOn ? IOPOL_THROTTLE : IOPOL_DEFAULT) == 0;
+#elif defined(__linux__) && defined(SYS_ioprio_set)
+	return syscall(SYS_ioprio_set, 1, 0, isOn ? 3 << 13 : 0) == 0;
+#else
+	return 0;
+#endif
+}
+
+STRICT_EXPORT double OpenedFile_IsQuiet(double self, double isOn) { return is_quiet(isOn != 0); }
 STRICT_EXPORT double OpenedFile_IsLink(double self, double path) { return is_link(strict_text(path)); }
 STRICT_EXPORT double OpenedFile_IsSame(double self, double path, double size, double time)
 {

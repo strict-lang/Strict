@@ -38,6 +38,9 @@ PlantRepository slow
 	Directory.Create(place)
 	AskGit("init -q")
 	Plant
+Made PlantedFolder slow
+	PlantRepository
+	value
 AskGit(command Text) slow
 	Ask("git", "-C \"" + place + gap + command)
 CountFailed(word Text) Number slow
