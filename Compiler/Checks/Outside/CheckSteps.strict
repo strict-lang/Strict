@@ -51,6 +51,7 @@ Outer slow
 	SeenNatives.Judge
 	KeptGroup.Judge
 	KeptGate.Judge
+	HeldFiles("Held").Judge
 	ReadingCode.Judge
 Expect(program Text) slow
 	old = Output(program, older)

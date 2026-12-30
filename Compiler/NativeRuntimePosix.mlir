@@ -649,7 +649,8 @@
   ^done:
     return
   }
-  // holds an exclusive lock on the file until File.Delete or the end of this process, a file that was left gets the time of now
+  // holds an exclusive lock on the file until File.Delete or the end of this process, an empty file that was left gets
+  // the time of now, one with content keeps its time
   func.func private @strict_file_islocked(%path: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %flags = arith.constant 524354 : i32
@@ -670,8 +671,15 @@
     %no = arith.constant 0.0 : f64
     return %no : f64
   ^held:
+    %noBytes = arith.constant 0 : i64
+    %bytes = func.call @strict_file_size(%name) : (!llvm.ptr) -> i64
+    %isEmpty = arith.cmpi eq, %bytes, %noBytes : i64
+    cf.cond_br %isEmpty, ^renew, ^keep
+  ^renew:
     %now = llvm.mlir.zero : !llvm.ptr
     %renewed = llvm.call @futimens(%descriptor, %now) : (i32, !llvm.ptr) -> i32
+    cf.br ^keep
+  ^keep:
     %stored = arith.extsi %descriptor : i32 to i64
     %one = arith.constant 1 : i64
     %kept = arith.addi %stored, %one : i64

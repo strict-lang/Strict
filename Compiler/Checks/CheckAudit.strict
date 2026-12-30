@@ -4,20 +4,24 @@ constant chainLength = 70
 constant chainLast = 69
 constant mlirLockHeadA = ("module {", "  llvm.func @test_open(!llvm.ptr, i32, ...) -> i32", "  llvm.func @test_flock(i32, i32) -> i32", "  llvm.func @test_close(i32) -> i32", "  llvm.func @futimens(i32, !llvm.ptr) -> i32")
 constant mlirLockHeadB = ("  func.func private @strict_named(%value: f64) -> !llvm.ptr {", "    %bits = arith.bitcast %value : f64 to i64", "    %pointer = llvm.inttoptr %bits : i64 to !llvm.ptr", "    return %pointer : !llvm.ptr", "  }")
+constant mlirLockSize = "  func.func private @strict_file_size(!llvm.ptr) -> i64"
 constant locksC = (
 	"#include <assert.h>",
 	"#include <stdio.h>",
 	"extern double lock_Posix(double), lock_Darwin(double);",
-	"static int descriptors, blocked, invalid;",
+	"static int descriptors, blocked, invalid, renewed; static long long bytes;",
+	"long long strict_file_size(void* name) { return bytes; }",
 	"int test_open(void* name, int flags, ...) { return invalid || descriptors == 64 ? -1 : ++descriptors; }",
-	"int futimens(int descriptor, const void* times) { assert(descriptor >= 0 && !times); return 0; }",
+	"int futimens(int descriptor, const void* times) { assert(descriptor >= 0 && !times); return renewed++ * 0; }",
 	"int test_flock(int descriptor, int flags) { assert(descriptor >= 0); return blocked ? -1 : 0; }",
 	"int test_close(int descriptor) { assert(descriptor > 0); --descriptors; return 0; }",
 	"int main(void) { double (*locks[])(double) = {lock_Posix, lock_Darwin};",
 	"  for (int p = 0; p < 2; p++) { descriptors = 0; blocked = 1;",
 	"    for (int a = 0; a < 3000; a++) assert(locks[p](0) == 0); assert(descriptors == 0);",
 	"    blocked = 0; assert(locks[p](0) == 1 && descriptors == 1); invalid = 1;",
-	"    assert(locks[p](0) == 0 && descriptors == 1); invalid = 0; }",
+	"    assert(locks[p](0) == 0 && descriptors == 1); invalid = 0;",
+	"    renewed = 0; assert(locks[p](0) == 1 && renewed == 1); bytes = 5;",
+	"    assert(locks[p](0) == 1 && renewed == 1); bytes = 0; }",
 	"  puts(\"Failed lock attempts close descriptors; successful locks stay held\"); return 0; }"
 )
 constant holdC = ("#include <stdio.h>", "#include <stdlib.h>", "int main(int c, char** v) { FILE* f = fopen(v[1], \"rb\"); int r = system(v[2]); if (f) fclose(f); return r; }")
@@ -77,7 +81,7 @@ RanName(folder Text, name Text) slow
 CheckLocks(folder Text) slow
 	posix = LockedMlir("Posix")
 	darwin = LockedMlir("Darwin")
-	kept = List(Text) + "  func.func private @strict_file_lock_kept(%p: f64, %k: i64) { return }"
+	kept = List(Text) + mlirLockSize + "  func.func private @strict_file_lock_kept(%p: f64, %k: i64) { return }"
 	File(folder + "/locks.mlir").Write(mlirLockHeadA + mlirLockHeadB + kept + posix + darwin + (List(Text) + "}"))
 	File(folder + "/locks.c").Write(locksC)
 	BuiltLocks(folder)

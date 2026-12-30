@@ -2163,14 +2163,20 @@
     %text = func.call @strict_tool_stream_text(%streams, %index) : (!llvm.ptr, i64) -> f64
     return %text : f64
   }
-  // holds the file exclusively until File.Delete or the end of this process, Windows deletes it then; a file just
-  // deleted stays pending (access denied) while another process (a scanner) still has it open, that is retried
+  // holds the file exclusively until File.Delete or the end of this process, Windows deletes it then, but never one that
+  // had content before; a file just deleted stays pending (access denied) while another process (a scanner) still has it
+  // open, that is retried
   func.func private @strict_file_islocked(%path: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %access = arith.constant 1073807360 : i32
     %share = arith.constant 0 : i32
     %always = arith.constant 4 : i32
-    %deleting = arith.constant 67108992 : i32
+    %deletedOnClose = arith.constant 67108992 : i32
+    %normal = arith.constant 128 : i32
+    %noBytes = arith.constant 0 : i64
+    %bytes = func.call @strict_file_size(%name) : (!llvm.ptr) -> i64
+    %isEmpty = arith.cmpi eq, %bytes, %noBytes : i64
+    %deleting = arith.select %isEmpty, %deletedOnClose, %normal : i32
     %null = llvm.mlir.zero : !llvm.ptr
     %invalid = arith.constant -1 : i64
     %first = arith.constant 0 : i32
@@ -2193,7 +2199,7 @@
     %result = arith.uitofp %held : i1 to f64
     return %result : f64
   }
-  // closes the handle of a file this process holds with File.IsLocked, Windows deletes the file then
+  // closes the handle of a file this process holds with File.IsLocked for File.Delete, Windows deletes the file then
   func.func private @strict_file_unlocked(%path: f64) {
     %zero = arith.constant 0 : i64
     %held = func.call @strict_file_lock_taken(%path) : (f64) -> i64
@@ -2201,6 +2207,13 @@
     cf.cond_br %found, ^close, ^done
   ^close:
     %handle = llvm.inttoptr %held : i64 to !llvm.ptr
+    %one = arith.constant 1 : i64
+    %isDeleted = arith.constant 1 : i32
+    %dispositionInfo = arith.constant 4 : i32
+    %dispositionBytes = arith.constant 4 : i32
+    %disposition = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    llvm.store %isDeleted, %disposition : i32, !llvm.ptr
+    %marked = llvm.call @SetFileInformationByHandle(%handle, %dispositionInfo, %disposition, %dispositionBytes) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
     %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
     cf.br ^done
   ^done:

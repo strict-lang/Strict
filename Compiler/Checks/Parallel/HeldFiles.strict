@@ -1,0 +1,52 @@
+has name Text
+constant seconds = CommandLimit.Scale(60)
+constant kept = "kept.txt"
+constant free = "free.lock"
+constant content = "content"
+constant mode = "STRICT_RUN"
+constant built = "built"
+constant windows = "Windows"
+constant attrib = "attrib"
+constant refused = "false true"
+constant asking = "(File(\"" + kept + "\").IsLocked to Text) + \" \" + (File(\"" + free + "\").IsLocked to Text)"
+constant holding = "has logger\nRun\n\tlogger.Log(" + asking + ")\n\tignore(File(\"" + free + "\").Write(\"7\"))"
+Judge slow
+	home = Directory.Current
+	Directory.Create(name + "/.git")
+	Directory.Change(name)
+	File(Program).Write(holding)
+	ignore(Process.RunTool(CheckTests.Tool, "build " + Program, seconds))
+	for ("vm", built, "")
+		JudgeWay(value)
+		JudgeFixed(value)
+	Directory.Change(home)
+	Directory.Delete(name)
+Program = name + ".strict"
+JudgeWay(way Text) slow
+	File(kept).Write(content)
+	written = File(kept).Modified
+	for 2
+		Expect(way, "true true")
+	isSame = File(kept).ReadText is content and File(kept).Modified is written
+	isLeft = Process.OperatingSystem is windows and File(free).Exists
+	isHeld = File(kept).IsLocked
+	Expect(way, refused)
+	if isSame is false or isLeft or isHeld is false or File(kept).Delete is Error or File(kept).Exists
+		return Error("HeldFileChanged: " + way + ": same " + isSame + ", lock left " + isLeft + ", held " + isHeld)
+JudgeFixed(way Text) slow
+	if Process.OperatingSystem is windows
+		File(kept).Write(content)
+		ignore(Process.RunTool(attrib, "+r " + kept, seconds))
+		Expect(way, refused)
+		ignore(Process.RunTool(attrib, "-r " + kept, seconds))
+		if File(kept).ReadText is not content or File(kept).Delete is Error
+			return Error("FixedFileChanged: " + way)
+Expect(way Text, wanted Text) slow
+	ran = Ask(way)
+	if ran.exitCode is not 0 or ran.Output.Trim is not wanted
+		return Error("HeldFileJudgedWrong: " + way + " gives " + ran.Output + ran.error + " and not " + wanted)
+Ask(way Text) ProcessResult slow
+	if way is built
+		return Process.RunTool("./" + name + Toolchain(Platform.Current, ".").Extension, "", seconds)
+	Process.ChangeVariable(mode, way)
+	Process.RunTool(CheckTests.Tool, "run " + Program, seconds)
