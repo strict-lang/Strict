@@ -1,5 +1,6 @@
 has inference TypeInference
 constant Closed = -1
+constant Counted = "$failed"
 constant Unset = Node(NodeKind.Missing, "unset")
 constant Shut = Scope("#shut", "Shut")
 constant Sample = Gaps(TypeInference(KnownTypes.Sample, TypeInference.Limits))
@@ -44,7 +45,8 @@ Reach(call Node, names Texts, type Text, scope Scope) Scope
 	Shut
 IsShut(scope Scope) Boolean
 	Gaps.IsShut(Shut) and Gaps.IsShut(CallTarget.NoScope) is false
-	scope.TypeOf(Shut.names.First) is not ""
+	Gaps.IsShut(Scope(Gaps.Counted, TypeName.Number))
+	scope.TypeOf(Shut.names.First) + scope.TypeOf(Counted) is not ""
 IsUnset(owner Text, type Text) Boolean
 	Sample.IsUnset("Text", "Count") and Sample.IsUnset("Text", TypeName.Number) is false
 	Sample.IsUnset("Text", "Generic") and Sample.IsUnset("Text", "") is false
