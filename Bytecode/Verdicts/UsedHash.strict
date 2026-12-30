@@ -48,6 +48,22 @@ constant staticPlusPart = UsedPart(
 		"	x + 1"
 	))
 )
+constant chainChangedHolder = UsedPart("Holder", UsedFile.Summarize(("has size = 5", "constant Kept = Dot.far")))
+constant chainAddedHolder = UsedPart(
+	"Holder", UsedFile.Summarize(("has size = 2", "has other = 3", "constant Kept = Dot.far"))
+)
+constant chainUser = ("Shown Text", "\tHolder.Kept + Middle.Go")
+constant chainTail = (
+	UsedPart("Rack", UsedFile.Summarize("constant Back = Holder")),
+	UsedPart("Shelf", UsedFile.Summarize("constant Front = Rack.Back")),
+	UsedPart(
+		"Outer", UsedFile.Summarize(("has room = Shelf.Front", "constant Fixed = Dot.far")), ("to", "Fixed"), true
+	),
+	UsedPart("Middle", UsedFile.Summarize(("Go Text", "\tOuter.Fixed + (Outer to Text)")), List(Text) + "Go", true)
+)
+constant chainBase = (
+	List(UsedPart) + UsedPart("Holder", UsedFile.Summarize(("has size = 2", "constant Kept = Dot.far"))) + chainTail
+)
 constant instanceUser = ("Run Number", "	Hud.Sample")
 Digest Text
 	UsedHash("a", List(UsedPart)).Digest is "" and Plain.Digest is UsedHash(Plain, parts = spared).Digest
@@ -60,14 +76,21 @@ Digest Text
 	UsedHash(instanceUser, List(UsedPart) + staticPart).Digest is not UsedHash(
 		instanceUser, List(UsedPart) + addedMember
 	).Digest
+	UsedHash(chainUser, chainBase).Digest is not UsedHash(
+		chainUser, List(UsedPart) + chainChangedHolder + chainTail
+	).Digest
+	UsedHash(chainUser, chainBase).Digest is not UsedHash(
+		chainUser, List(UsedPart) + chainAddedHolder + chainTail
+	).Digest
 	if parts.Length is 0
 		return ""
 	words = Words
 	isTracing = IsTracing
+	needed = Need(words, isTracing)
 	mutable entries = List(Mutable(Text))
 	for parts
 		named = value.typeName + (isTracing then value.kept(1) else "")
-		entries.Add(named + ":" + value.Digest(words, NeedsValue(value, words, isTracing)))
+		entries.Add(named + ":" + value.Digest(words, value.typeName is in needed))
 	Digest128.Hash(Text.Combine(entries, "\n"))
 NeedsValue(part UsedPart, words Dictionary(Text, Boolean), isTracing Boolean) Boolean
 	UsedHash(staticUser, List(UsedPart) + staticPart).NeedsValue(staticPart, Dictionary(Text, Boolean), false) is false
@@ -75,14 +98,39 @@ NeedsValue(part UsedPart, words Dictionary(Text, Boolean), isTracing Boolean) Bo
 	constant helperUse = List(Text) + "	Helper.Shown"
 	constant helperPart = UsedPart("Helper", UsedFile.Summarize(("Shown Text", "	Hud(1)")), List(Text) + "Shown", true)
 	UsedHash(helperUse, (staticPart, UsedPart(helperPart, isLinked = false))).NeedsValue(
-		staticPart, Dictionary(("Shown", true)), false
+		staticPart, Dictionary(Text, Boolean), false
 	) is false
+	UsedHash(helperUse, (staticPart, UsedPart(helperPart, isLinked = false))).NeedsValue(
+		staticPart, Dictionary(("Shown", true)), false
+	)
 	UsedHash(helperUse, (staticPart, helperPart)).NeedsValue(staticPart, Dictionary(("Shown", true)), false)
-	if UsesOwnValue(part, isTracing)
-		return true
+	part.typeName is in Need(words, isTracing)
+Need(words Dictionary(Text, Boolean), isTracing Boolean) Dictionary(Text, Boolean)
+	UsedHash(staticUser, List(UsedPart) + staticPart).Need(Dictionary(Text, Boolean), false).Length is 0
+	"Hud" is in UsedHash(instanceUser, List(UsedPart) + staticPart).Need(Dictionary(Text, Boolean), false)
+	mutable needed = Dictionary(Text, Boolean)
 	for parts
-		if value.typeName is not part.typeName and value.isLinked and value.UsesBlockTarget(
-			part.typeName, value.linked, words
+		if UsesOwnValue(value, isTracing)
+			needed(value.typeName) = true
+	mutable growth = ExpandNeeded(words, needed)
+	for as long as growth.Length > 0
+		needed = MergedParts(needed, growth)
+		growth = ExpandNeeded(words, needed)
+	needed
+ExpandNeeded(words Dictionary(Text, Boolean), needed Dictionary(Text, Boolean)) List(UsedPart)
+	UsedHash(staticUser, List(UsedPart) + staticPart).ExpandNeeded(
+		Dictionary(Text, Boolean), Dictionary(Text, Boolean)
+	).Length is 0
+	for parts
+		if value.typeName is not in needed and IsUsedAsValue(value.typeName, words, needed)
+			value
+IsUsedAsValue(typeName Text, words Dictionary(Text, Boolean), needed Dictionary(Text, Boolean)) Boolean
+	UsedHash(staticUser, List(UsedPart) + staticPart).IsUsedAsValue(
+		"Hud", Dictionary(Text, Boolean), Dictionary(Text, Boolean)
+	) is false
+	for parts
+		if value.typeName is not typeName and value.UsesBlockTarget(
+			typeName, value.linked, words, value.typeName is in needed
 		)
 			return true
 	false
@@ -149,22 +197,47 @@ IsTracing Boolean
 	false
 Words Dictionary(Text, Boolean)
 	"Base" is in Plain.Words and "from" is in Plain.Words and "Spare" is not in Plain.Words
+	"" is not in UsedHash(List(Text) + "Run\n	1", List(UsedPart) + UsedPart.Plain).Words
 	mutable words = Dictionary(Text, Boolean)
-	mutable found = SourceBlock("", "", own).Words + implicit
-	tracing = IsTracing
-	for parts
-		found = found + value.Direct(UsesOwnValue(value, tracing))
+	mutable needed = Need(words, IsTracing)
+	mutable found = SeedWords(needed)
 	for as long as found.Length > 0
 		fresh = Fresh(found, words)
-		for fresh.keysAndValues
-			words(value.Key) = true
-		found = Follow(fresh)
+		words = MergedWords(words, fresh)
+		expanded = ExpandNeeded(words, needed)
+		needed = MergedParts(needed, expanded)
+		found = Follow(fresh) + DirectAll(expanded)
+	words
+SeedWords(needed Dictionary(Text, Boolean)) Texts
+	"Derived" is in Plain.SeedWords(Dictionary(Text, Boolean))
+	mutable seed = SourceBlock("", "", own).Words + implicit
+	for parts
+		seed = seed + value.Direct(value.typeName is in needed)
+	seed
+MergedWords(prior Dictionary(Text, Boolean), fresh Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	"Base" is in Plain.MergedWords(Dictionary(Text, Boolean), Dictionary(("Base", true)))
+	mutable next = prior
+	for fresh.keysAndValues
+		next(value.Key) = true
+	next
+MergedParts(prior Dictionary(Text, Boolean), added List(UsedPart)) Dictionary(Text, Boolean)
+	"Supply" is in Plain.MergedParts(Dictionary(Text, Boolean), List(UsedPart) + UsedPart.Plain)
+	mutable next = prior
+	for added
+		next(value.typeName) = true
+	next
+DirectAll(added List(UsedPart)) Texts
+	Plain.DirectAll(List(UsedPart) + UsedPart.Supply) is UsedPart.Supply.Direct
+	mutable words = List(Text)
+	for added
+		words = words + value.Direct(true)
 	words
 Fresh(found Texts, words Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	Plain.Fresh(("Base", "Derived", "Base"), Dictionary(("Derived", true))).keysAndValues.Length is 1
+	Plain.Fresh(List(Text) + "", Dictionary(Text, Boolean)).Length is 0
 	mutable fresh = Dictionary(Text, Boolean)
 	for found
-		if value is not in words
+		if value is not "" and value is not in words
 			fresh(value) = true
 	fresh
 Follow(fresh Dictionary(Text, Boolean)) Texts

@@ -45,15 +45,17 @@ Starts Numbers
 Direct(needValue = true) Texts
 	Supply.Direct is ("has", "number", "Give", "other", "Number", "Derived")
 	Supply.Direct(false) is ("Give", "other", "Number", "number", "Derived")
-	Plain.Direct.Length is 0
+	Plain.Direct.Length is 0 or Plain.Direct is ("has", "number")
 	mutable words = List(Text)
-	for isLinked then Starts else List(Number)
-		if needValue and kept(value + 1) is SourceBlock.Declared or kept(value) is in linked
+	for Starts
+		if needValue and kept(value + 1) is SourceBlock.Declared or isLinked and kept(value) is in linked
 			words = words + WordsAt(value)
 	words.Unique
 WordsAt(start Number) Texts
 	Supply.WordsAt(7) is ("constant", "Base")
-	kept(start + SourceBlock.Size - 1).Split(" ")
+	UsedPart("A", UsedFile.Summarize("Run\n	1")).WordsAt(2).Length is 0
+	wordText = kept(start + SourceBlock.Size - 1)
+	wordText is "" then List(Text) else wordText.Split(" ")
 DeclaredWords Texts
 	"number" is in Supply.DeclaredWords and "has" is not in Supply.DeclaredWords
 	"Scale" is not in staticPart.DeclaredWords and "Clip" is not in staticPart.DeclaredWords
@@ -123,19 +125,26 @@ HasName(name Text) Boolean
 		if kept(value) is name
 			return true
 	false
-UsesBlockTarget(target Text, linkedNames Texts, words Dictionary(Text, Boolean)) Boolean
+UsesBlockTarget(target Text, linkedNames Texts, words Dictionary(Text, Boolean), isNeeded = false) Boolean
 	Supply.UsesBlockTarget("Base", List(Text), Dictionary(("Derived", true)))
 	Supply.UsesBlockTarget("Spare", List(Text), Dictionary(("Derived", true))) is false
+	constant hudName = "Hud"
+	constant unnamedPart = UsedPart("Outer", UsedFile.Summarize(("has " + hudName, "Go Number", "\t1")))
 	UsedPart("Holder", UsedFile.Summarize(("has huds", "Use Text", "\thuds"))).UsesBlockTarget(
-		"Hud", List(Text), Dictionary(("Use", true))
+		hudName, List(Text), Dictionary(("Use", true))
 	)
+	unnamedPart.UsesBlockTarget(hudName, List(Text), Dictionary(Text, Boolean), false) is false
+	unnamedPart.UsesBlockTarget(hudName, List(Text), Dictionary(Text, Boolean), true) is true
 	lower = target.Lower
 	targets = lower is target then (target, target + pluralSuffix) else (
 		target, target + pluralSuffix, lower, lower + pluralSuffix
 	)
 	for Starts
 		name = kept(value)
-		if name is in linkedNames or name is in words
+		isActive = kept(value + 1) is SourceBlock.Declared then isNeeded else name is not "" and (
+			isLinked and name is in linkedNames or name is in words
+		)
+		if isActive
 			for WordsAt(value)
 				if value is in targets
 					return true
@@ -143,9 +152,10 @@ UsesBlockTarget(target Text, linkedNames Texts, words Dictionary(Text, Boolean))
 Follow(words Dictionary(Text, Boolean)) Texts
 	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Derived", "Base")
 	Plain.Follow(Dictionary(("Give", true))).Length is 0 and Plain.Follow(none).Length is 0
+	Plain.Follow(Dictionary(("", true))).Length is 0
 	mutable found = List(Text)
 	for Starts
-		if kept(value + 1) is SourceBlock.Constant and kept(value) is in words
+		if kept(value + 1) is SourceBlock.Constant and kept(value) is not "" and kept(value) is in words
 			found = found + WordsAt(value)
 	found.Unique
 Digest(words Dictionary(Text, Boolean), needValue = true) Text
@@ -153,9 +163,9 @@ Digest(words Dictionary(Text, Boolean), needValue = true) Text
 	Plain.Digest(named) is not Plain.Digest(none) and Supply.Digest(none) is not Plain.Digest(none)
 	Plain.Digest(named) is UsedPart(Plain, kept = respared).Digest(named)
 	UsedPart("Metric", metric).Digest(none) is not UsedPart("Metric", UsedFile.Summarize("Value Number")).Digest(none)
-	Supply.Digest(Dictionary(("", true)), false) is UsedPart(
+	Supply.Digest(none, false) is UsedPart(
 		Supply, kept = UsedFile.Summarize(List(Text) + "has extra = 1" + SupplyLines)
-	).Digest(Dictionary(("", true)), false)
+	).Digest(none, false)
 	mutable counts = Dictionary(Text, Number)
 	mutable parts = List(Mutable(Text)) + kept.First
 	isTrait = kept.First is in traits

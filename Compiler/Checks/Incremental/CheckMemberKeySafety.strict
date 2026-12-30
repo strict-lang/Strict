@@ -27,14 +27,32 @@ constant fieldCall = "memberLeafs.First to Text"
 constant itemsFirst = "\n\titems.First to Text"
 constant mainCalls = "DirectUser.Shown + SampleUser.Shown + IndirectUser.Shown + MethodUser.Shown + NestedUser.Shown + ValueUser.Shown + EqualUser.Shown"
 constant pluralMainCalls = " + PluralUser.Shown(MemberHolder.Pair) + PluralFieldUser.Shown"
-constant mainCode = "has logger\nRun\n\tlogger.Log(StaticUser.Scaled + " + mainCalls + pluralMainCalls + ")"
+constant chainUserFile = "Sub/ChainUser.strict"
+constant holderTypeFile = "Sub/Holder.strict"
+constant chainRed = "ChainUser.strict:line 2"
+constant holderBase = "has size = 2\nconstant Kept = Dot.far\nSpare Number\n\tHolder.Spare is 3\n\t3"
+constant holderChanged = "has size = 5\nconstant Kept = Dot.far\nSpare Number\n\tHolder.Spare is 3\n\t3"
+constant holderAdded = "has size = 2\nhas other = 3\nconstant Kept = Dot.far\nSpare Number\n\tHolder.Spare is 3\n\t3"
+constant checkChainCommand = "check " + chainUserFile
+constant mainCode = "has logger\nRun\n\tlogger.Log(StaticUser.Scaled + " + mainCalls + ")\n\tlogger.Log(ChainUser.Shown" + pluralMainCalls + ")"
 Check slow
 	Setup
 	CheckAdded
 	CheckChanged
+	CheckChains
+CheckChains slow
+	ExpectCheck(true, "")
+	File(holderTypeFile).Write(holderChanged)
+	ExpectCheck(false, chainRed)
+	File(holderTypeFile).Write(holderAdded)
+	ExpectCheck(false, chainRed)
+	File(holderTypeFile).Write(holderBase)
+	ExpectCheck(true, "")
+ExpectCheck(isGood Boolean, wanted Text) slow
+	CheckDueSafety(logger).Expect(checkChainCommand, isGood, wanted)
 CheckAdded slow
 	File(leafFile).Write(addedLeaf)
-	if Execute.Stale(List(Text) + staticFile, true).Length > 0
+	if IsStaticStale
 		return Error("StaticUserUnexpectedlyStale")
 	for allUsers
 		VerifyUser(value, addedTwo, allCalls(index))
@@ -44,12 +62,20 @@ CheckAdded slow
 	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
 CheckChanged slow
 	File(leafFile).Write(changedLeaf)
-	if Execute.Stale(List(Text) + staticFile, true).Length > 0
+	if IsStaticStale
 		return Error("StaticUserStaleOnDefaultChange")
 	VerifyUser(valueUser, changedTwo, valueCall)
 	VerifyUser(equalUser, "\"false\"", equalCall)
 	CheckDueSafety(logger).Expect(buildMember, true, "")
 	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
+IsStaticStale Boolean slow
+	CheckTests.Tool is "" or File(staticFile).Exists is false
+	ran = Process.RunTool(
+		CheckTests.Tool,
+		"-c \"logger.Log(Execute.Stale(List(Text) + \\\"" + staticFile + "\\\", true).Length)\"",
+		CheckTests.ToolSeconds
+	)
+	ran.exitCode is not 0 or ran.Output.Trim is not "0"
 VerifyUser(user Text, wanted Text, call Text) slow
 	CheckDueSafety(logger).Expect(buildMember, true, "")
 	CheckDueSafety(logger).Expect(LastTests.Asking, false, user + ".Shown")
@@ -65,6 +91,7 @@ PluralText(wanted Text) Text
 	CheckMemberKeySafety(Logger).PluralText(greenTwo).EndsWith(itemsFirst)
 	"Shown(items MemberLeafs)" + pluralCodeTail + wanted + itemsFirst
 Setup slow
+	SetupChains
 	File(leafFile).Write(greenLeaf)
 	File(staticFile).Write(staticCode)
 	File(holderFile).Write(holderCode)
@@ -78,6 +105,26 @@ Setup slow
 	CheckDueSafety(logger).MustGit("commit -q -m memberkey")
 	CheckDueSafety(logger).Expect(buildMember, true, "")
 	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
+SetupChains slow
+	File("Sub/Dot.strict").Write("has far = 7\nTwice Number\n\tDot(2).Twice is 4\n\tfar * 2")
+	File(holderTypeFile).Write(holderBase)
+	File("Sub/Rack.strict").Write("constant Back = Holder\nPlus Number\n\tRack.Plus is 2\n\t2")
+	File("Sub/Shelf.strict").Write("constant Front = Rack.Back\nPlus Number\n\tShelf.Plus is 2\n\t2")
+	File("Sub/ListedShelf.strict").Write("constant Front = (Holder, Holder)\nPlus Number\n\tListedShelf.Plus is 2\n\t2")
+	File("Sub/Outer.strict").Write(
+		Text.Combine((
+			"has Room = Front",
+			"constant Front = Holder",
+			"has Deep = Shelf.Front",
+			"has Listed = ListedShelf.Front",
+			"constant Fixed = Dot.far",
+			"Spare Number",
+			"\tOuter.Spare is 3",
+			"\t3"
+		), "\n")
+	)
+	File("Sub/Middle.strict").Write("Go Text\n\tMiddle.Go.Length > 0\n\tOuter.Fixed + (Outer to Text)")
+	File(chainUserFile).Write("Shown Text\n\tChainUser.Shown is \"77(2, 2, (2, 2))\"\n\tHolder.Kept + Middle.Go")
 UserFile(user Text) Text
 	CheckMemberKeySafety(Logger).UserFile("A") is "Sub/A.strict"
 	"Sub/" + user + ".strict"
