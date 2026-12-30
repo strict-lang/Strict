@@ -64,15 +64,13 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	cached = changed < 0 then Memo.Texts(path, memoKind) else List(Text)
 	if cached.Length > 0
 		return cached(0) to Number
-	shared = changed < 0 then SharedStamps.FindStamp(path) else 0
-	if shared > 0
-		return shared
 	modified = changed < 0 then File(path).Modified else changed
 	length = File(path).Length
 	if modified is 0 and length > 0
 		return Mark(HashCode(File(path).ReadText).Absolute, length)
-	isRead = modified > 0 and (path.EndsWith(strictExtension) or path.IndexOf("/native/") >= 0)
-	mark = Mark((modified * 1000).Floor + (isRead then Digest128.Words(Digest(path)).First else 0), length)
+	isRead = path.EndsWith(strictExtension) or path.IndexOf("/native/") >= 0
+	content = modified > 0 and isRead then Digest128.Words(Digest(path)).First else 0
+	mark = Mark((modified * 1000).Floor + content, length)
 	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
@@ -133,8 +131,8 @@ Digest(path Text) Text
 	BinarySources.Digest("./Missing.strict") is ""
 	BinarySources.Digest("./Any.strict").Length is 32
 	kept = Memo.Texts(path, digestText)
-	if kept.Length > 0 or SharedStamps.FindDigest(path) is not ""
-		return kept.Length > 0 then kept.First else SharedStamps.FindDigest(path)
+	if kept.Length > 0
+		return kept.First
 	if path.EndsWith(".exe") or File(path).Exists is false or File(path).Length > lengthWrap
 		return missing
 	mutable text = File(path).ReadText

@@ -8,6 +8,13 @@ constant release = build + " " + Process.OperatingSystem.Lower
 constant types = ("Low", "Reader", "User")
 constant mainFile = "Main.strict"
 constant lowFile = "Low.strict"
+constant farFile = "Far/" + lowFile
+constant games = "Games"
+constant played = "build Games/Play.strict " + Process.OperatingSystem.Lower
+constant playFile = games + "/Play.strict"
+constant play = "has logger\nRun\n\tlogger.Log(Low(1).Four"
+constant addedFile = "Far/Added.strict"
+constant added = "has number\nFive Number\n\tAdded(1).Five is 7\n\tnumber + 5"
 constant dataFile = "data.txt"
 constant readerFile = "Reader.strict"
 constant unitTests = "test . unit"
@@ -64,6 +71,8 @@ JudgeTests slow
 	JudgeWay
 	JudgeKept
 	JudgeLine
+	JudgeMoved
+	JudgeAdded
 	JudgeInput
 JudgeWay slow
 	Process.ChangeVariable(way, "vm")
@@ -82,6 +91,22 @@ JudgeLine slow
 	Expect(release, false, wrongLine)
 	File(lowFile).Write(low)
 	Expect(release, true, "")
+JudgeMoved slow
+	Directory.Create("Far")
+	Directory.Create(games)
+	File(lowFile).Rename(farFile)
+	File(playFile).Write(play + ")")
+	Expect(played, true, "")
+	File(farFile).Rename(lowFile)
+	Expect(played, true, "")
+JudgeAdded slow
+	File(addedFile).Write(added)
+	File(playFile).Write(play + " + Added(1).Five)")
+	Expect(played, false, "Test failed: Added(1).Five is 7")
+	File(addedFile).Write(added.Replace("is 7", "is 6"))
+	Expect(played, true, "")
+	Directory.Delete(games)
+	File(addedFile).Delete
 JudgeInput slow
 	File(dataFile).Write("8")
 	Expect(release, false, wrongData)
@@ -108,11 +133,11 @@ JudgeCycle slow
 	File(turnFile).Delete
 JudgeOutside slow
 	File(lowFile).Write(low + "\nBroken Number\n\tnumbr")
-	Directory.Create("Games")
+	Directory.Create(games)
 	File("Games/Player.strict").Write(user.Replace("User", "Player"))
 	Expect("check Games", false, unknown)
 	Expect("test Games unit", false, unknown)
-	Directory.Delete("Games")
+	Directory.Delete(games)
 JudgeLater slow
 	Process.ChangeVariable(LaterTests.Switch, "")
 	File(lowFile).Write(low.Replace("+ 4", "+ 2"))
