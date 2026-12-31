@@ -364,20 +364,28 @@
   llvm.func @getpid() -> i32
   llvm.func @read(i32, !llvm.ptr, i64) -> i64
   llvm.func @ftruncate(i32, i64) -> i32
-  llvm.mlir.global internal constant @strict_gpu_lock_path("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00/tmp/StrictGpu.lock\00") : !llvm.array<36 x i8>
+  llvm.mlir.global internal constant @strict_gpu_lock_folder("/tmp/\00") : !llvm.array<6 x i8>
   llvm.mlir.global internal constant @strict_gpu_lock_executable("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00/proc/self/exe\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_gpu_lock_owner("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00 pid %d\00") : !llvm.array<24 x i8>
-  // the GPU lock (strict_gpu_lock_take) is a flock on /tmp/StrictGpu.lock, its holder writes its executable and process
+  // the GPU lock (strict_gpu_lock_take) is a flock on /tmp/StrictGpu.lock (one of strict_gpu_load_begin on another
+  // name), its path is in buffer then, its holder writes its executable and process
   // id into it, the descriptor + 1 is the handle (closed by the system when the holder ends); 0 when another process
   // holds it, -1 when the file can not be opened (no lock then)
-  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr) -> i64 {
+  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr, %name: !llvm.ptr) -> i64 {
     %none = arith.constant 0 : i64
     %unlocked = arith.constant -1 : i64
-    %pathLengths = llvm.mlir.addressof @strict_gpu_lock_path : !llvm.ptr
-    %path = llvm.getelementptr %pathLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %folder = llvm.mlir.addressof @strict_gpu_lock_folder : !llvm.ptr
+    %folderBytes = arith.constant 5 : i64
+    %ending = arith.constant 1 : i64
+    %isVolatile = arith.constant false
+    llvm.call_intrinsic "llvm.memcpy.p0.p0.i64"(%buffer, %folder, %folderBytes, %isVolatile) : (!llvm.ptr, !llvm.ptr, i64, i1) -> ()
+    %nameLength = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
+    %nameBytes = arith.addi %nameLength, %ending : i64
+    %nameAt = llvm.getelementptr %buffer[%folderBytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.call_intrinsic "llvm.memcpy.p0.p0.i64"(%nameAt, %name, %nameBytes, %isVolatile) : (!llvm.ptr, !llvm.ptr, i64, i1) -> ()
     %flags = arith.constant 524354 : i32
     %mode = arith.constant 438 : i32
-    %descriptor = llvm.call @open(%path, %flags, %mode) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32, i32) -> i32
+    %descriptor = llvm.call @open(%buffer, %flags, %mode) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32, i32) -> i32
     %zero = arith.constant 0 : i32
     %opened = arith.cmpi sge, %descriptor, %zero : i32
     cf.cond_br %opened, ^lock, ^failed
@@ -419,11 +427,9 @@
     %end = arith.constant 0 : i8
     %text = llvm.getelementptr %buffer[300] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %end, %text : i8, !llvm.ptr
-    %pathLengths = llvm.mlir.addressof @strict_gpu_lock_path : !llvm.ptr
-    %path = llvm.getelementptr %pathLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %reading = arith.constant 524288 : i32
     %mode = arith.constant 0 : i32
-    %descriptor = llvm.call @open(%path, %reading, %mode) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32, i32) -> i32
+    %descriptor = llvm.call @open(%buffer, %reading, %mode) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32, i32) -> i32
     %zero = arith.constant 0 : i32
     %opened = arith.cmpi sge, %descriptor, %zero : i32
     cf.cond_br %opened, ^read, ^done

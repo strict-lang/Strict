@@ -390,7 +390,7 @@
   }
   // only Windows needs more than the driver to know what other programs hold on the GPU
   // no CUDA here, the GPU lock (strict_gpu_lock_take) is always free
-  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr) -> i64 {
+  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr, %name: !llvm.ptr) -> i64 {
     %free = arith.constant -1 : i64
     return %free : i64
   }
