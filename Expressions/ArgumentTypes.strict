@@ -115,7 +115,7 @@ constant ofText = " of "
 constant parsable = "Parsable"
 constant bare = (TypeName.Number, TypeName.Boolean)
 constant dictionary = "Dictionary("
-Check(node Node, scope Scope, current Scope) Text
+Check(node Node, scope Scope, current Scope, receiver = "") Text
 	Sizing.Check(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
 	Sizing.Check(Listed, Counted, Counted).StartsWith("LogicalOperandIsAList")
 	Sizing.Check(Limited, Counted, Counted).StartsWith("ConstantNeedsTypeName")
@@ -132,9 +132,9 @@ Check(node Node, scope Scope, current Scope) Text
 	joined = TextJoins(inference).Issue(node, scope, current) + branches.Condition(node, scope, current) + lone
 	branched = branches.Issue(node, scope, current) + joined
 	indexed = IndexedValues(inference).Issue(node, scope, current) + MemberConstants(inference).Pair(node, scope, current)
-	operands = Operands(node) + ConstantAccess(node, scope, current) + branched + indexed
-	operands is "" then Issue(node, scope, current) + OwnCall(node, scope, current) else operands
-ConstantAccess(node Node, scope Scope, current Scope) Text
+	operands = Operands(node) + ConstantAccess(node, scope, current, receiver) + branched + indexed
+	operands is "" then Issue(node, scope, current, receiver) + OwnCall(node, scope, current) else operands
+ConstantAccess(node Node, scope Scope, current Scope, receiver = "") Text
 	Sizing.ConstantAccess(Parser(Tokenizer("count.Grow").Tokens).Parse, Counted, Counted) is ""
 	Sizing.ConstantAccess(Limited, Counted, Counted).EndsWith(": Limit is read from an instance, write Count.Limit")
 	Sizing.ConstantAccess(Limited, Counted, Counted).StartsWith("ConstantNeedsTypeName")
@@ -149,7 +149,9 @@ ConstantAccess(node Node, scope Scope, current Scope) Text
 	isDirect = first.Kind is NodeKind.Identifier and inference.ConstantOf(first.text, node.text) is not ""
 	declared = isOuter or isDirect then "" else scope.TypeOf(first.text)
 	isTypeName = first.Kind is "Type" or (declared is "" or declared is first.text) and inference.types.IsKnown(first.text)
-	owner = isMember and isTypeName is false then inference.TypeOf(first, scope, current) else ""
+	owner = isMember and isTypeName is false then (
+		receiver is "" then inference.TypeOf(first, scope, current) else receiver
+	) else ""
 	if inference.ConstantOf(owner, node.text) is ""
 		return ""
 	"ConstantNeedsTypeName: " + node.text + " is read from an instance, write " + owner + "." + node.text
@@ -166,7 +168,7 @@ Operands(node Node) Text
 		if value.Kind is NodeKind.List and value.children.Length is 1
 			return "LogicalOperandIsAList: " + value + " is a list of one element, remove the parentheses"
 	""
-Issue(call Node, scope Scope, current Scope) Text
+Issue(call Node, scope Scope, current Scope, receiver = "") Text
 	ArgumentTypes(MemberConstants.Mapping.inference).Issue(FileCheck.Parse("Number(\"5\")"), Counted, Counted) is not ""
 	Sizing.Issue(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
 	Sizing.Issue(Parser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ""
@@ -181,7 +183,9 @@ Issue(call Node, scope Scope, current Scope) Text
 	isCall = call.Kind is NodeKind.MethodCall and call.children.Length > 1 and isTyped is false
 	if (isCall or isConstructor) is false
 		return ""
-	target = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
+	target = isCall then (
+		receiver is "" then inference.TypeOf(call.children(0), scope, current) else receiver
+	) else call.text
 	instance = isTyped then call.children(0).text else target
 	method = isCall then call.text else Implicit.From
 	compared = Compare(call, instance, method, Arguments(call, scope, current))

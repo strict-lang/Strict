@@ -6,7 +6,14 @@ constant plain = Dictionary(("Tune.Step", 0), ("Look.Step", 1))
 constant Tuned = NamedConstants.Of(Dictionary(("Tune.Step", 1), ("Look.Step", 1)), List(Text) + "Tune.Step")
 Of(known Dictionary(Text, Number), keys Texts) NamedConstants
 	NamedConstants.Of(Dictionary(Text, Number), List(Text) + "Tune.Step").shorts is List(Text) + "Step"
-	NamedConstants(known, keys, NamedConstants.Shorten(keys))
+	NamedConstants.Of(Dictionary(Text, Number), List(Text) + "Tune.step").shorts.Length is 0
+	NamedConstants(known, keys, Shorten(Public(keys)))
+Public(keys Texts) Texts
+	Tuned.Public(("Tune.Step", "Tune.step")) is List(Text) + "Tune.Step"
+	for keys
+		short = value.Split(dot).Last
+		if short.Length > 0 and short.First >= "A" and short.First <= "Z"
+			value
 Shorten(keys Texts) Texts
 	Tuned.Shorten(("Tune.Step", "Use.Grown")) is ("Step", "Grown")
 	for keys
@@ -15,6 +22,17 @@ Qualify(owner Text, given Texts) Texts
 	Tuned.Qualify("Tune", ("Step", ConstantReach.Everything)) is ("Tune.Step", ConstantReach.Everything)
 	for given
 		value is ConstantReach.Everything then value else owner + dot + value
+Active(owner Text) Texts
+	Tuned.Active("Use") is List(Text) + "Step"
+	NamedConstants.Of(Dictionary(Text, Number), ("Look.other", "Tune.Step")).Active("Look") is ("Step", "other")
+	NamedConstants.Of(Dictionary(Text, Number), ("Look.other", "Tune.Step")).Active("Use") is List(Text) + "Step"
+	mutable own = List(Text)
+	for names
+		if value.StartsWith(owner + dot)
+			short = value.Substring(owner.Length + 1)
+			if short.Length > 0 and short.First >= "a" and short.First <= "z"
+				own = own + short
+	own.Length is 0 then shorts else (shorts + own).Unique
 FindBuilt(owner Text, text Text) Texts
 	Tuned.FindBuilt("Use", "constant A = Tune.Step\nconstant B = 2") is List(Text) + "Use.A"
 	Tuned.FindBuilt("Use", "constant A = Look.Step\nconstant Step = 2").Length is 0
@@ -27,25 +45,66 @@ IsNamed(owner Text, text Text) Boolean
 	Tuned.IsNamed("Use", "\tLook.Step + 1") is false and Tuned.IsNamed("Look", "\tStep + 1") is false
 	Tuned.IsNamed("Look", "\tlook.Step") and Tuned.IsNamed("Look", "\tFar(1).Step")
 	Tuned.IsNamed("Use", "\tLook.Step + Tune.Step")
-	if ConstantReach.HasAny(text, shorts) is false
+	Tuned.IsNamed("Showcase", "Step(width Number)\n\t1") is false
+	Tuned.IsNamed("Showcase", "\tLook.Step(1)") is false
+	NamedConstants.Of(Dictionary(Text, Number), List(Text) + "Tune.other").IsNamed("Use", "\tother + 1") is false
+	NamedConstants.Of(Dictionary(Text, Number), List(Text) + "Tune.other").IsNamed("Tune", "\tother + 1")
+	active = Active(owner)
+	if ConstantReach.HasAny(text, active) is false
 		return false
-	tokens = Tokenizer(text.Replace("\n", " ").Replace("\t", " ").Trim).Tokens
+	for text.Split("\n")
+		if ConstantReach.HasAny(value, active) and IsLineReached(owner, value, active)
+			return true
+	false
+IsLineReached(owner Text, line Text, active Texts) Boolean
+	Tuned.IsLineReached("Use", "\tStep + 1", List(Text) + "Step")
+	Tuned.IsLineReached("Use", "Step(count Number)", List(Text) + "Step") is false
+	header = line.StartsWith("\t") is false and line.StartsWith("constant ") is false
+	isHeader = header and line.StartsWith("has ") is false
+	tokens = Tokenizer(line.Trim).Tokens
+	isDecl = isHeader and tokens.Length > 1 and tokens(1) is "("
 	for tokens
-		if value is in shorts and IsReached(owner, tokens, index)
+		if (isDecl and index is 0) is false and value is in active and IsReached(owner, tokens, index)
 			return true
 	false
 IsReached(owner Text, tokens Texts, at Number) Boolean
 	Tuned.IsReached("Look", ("look", dot, "Step", "(", "0", ")"), 2)
 	NamedConstants(Tuned, declared = plain).IsReached("Look", ("look", dot, "Step", "(", "0", ")"), 2) is false
 	Tuned.IsReached("Look", ("Tune", dot, "Step"), 2) and Tuned.IsReached("Look", List(Text) + "Step", 0) is false
+	Tuned.IsReached("Use", ("Showcase", dot, "Step", "(", "0", ")"), 2) is false
+	short = tokens(at)
 	isDotted = at > 1 and tokens(at - 1) is dot
-	key = (isDotted then tokens(at - 2) else owner) + dot + tokens(at)
+	prefix = isDotted then tokens(at - 2) else ""
+	key = (isDotted then prefix else owner) + dot + short
+	if short.Length > 0 and short.First >= "a" and short.First <= "z"
+		return (isDotted is false or prefix is owner) and owner + dot + short is in names
+	if isDotted and prefix.Length > 0 and prefix.First >= "A" and prefix.First <= "Z"
+		return key is in names
 	isCalled = at + 1 < tokens.Length and tokens(at + 1) is "("
-	key is in declared then key is in names else isCalled is false or CanCall(tokens(at))
+	key is in declared then key is in names else isCalled is false or CanCall(short)
 CanCall(short Text) Boolean
 	Tuned.CanCall("Step") and NamedConstants(Tuned, declared = plain).CanCall("Step") is false
 	for names
 		if value.EndsWith(dot + short) and (value is in declared then declared(value) > 0 else true)
+			return true
+	false
+Owners(sources Texts) Texts
+	Tuned.Owners(("Tune.strict", "Look.strict")) is List(Text) + "Tune.strict"
+	for sources
+		if IsOwner(ResolveCheck.TypeName(value))
+			value
+CanSee(origin Text, owners Texts) Boolean
+	Tuned.CanSee("Look.strict", List(Text))
+	Tuned.CanSee("./Games/A/Ui.strict", List(Text) + "./Games/B/Tune.strict") is false
+	if owners.Length is 0
+		return true
+	baseRoot = TypeSource.Root + "/"
+	hasAny = File("Any.strict").Exists
+	place = FileCompiler.Normalize(origin)
+	for owners
+		target = FileCompiler.Normalize(value)
+		isBase = hasAny is false and origin.StartsWith(baseRoot) and value.StartsWith(baseRoot) is false
+		if isBase is false and FileScope(owners).IsHidden(place, target) is false
 			return true
 	false
 IsOwner(type Text) Boolean

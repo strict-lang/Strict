@@ -34,12 +34,12 @@ OfMain LinkRound slow
 	completed = MethodAlignment(
 		priorMain, linker.Complete(entries, LinkRound(linker, entries, signatures).Targets.Unique).First
 	).Align
-	if Fits(priorMain, completed) is false
-		return Empty
-	given = (List(TypeEntry) + completed) + entries.Slice(1, entries.Length - 1)
-	round = BodyReuse(value, entries = given, priorMain = completed).Linked
+	linked = Fits(priorMain, completed) then BodyReuse(
+		value, entries = (List(TypeEntry) + completed) + entries.Slice(1, entries.Length - 1), priorMain = completed
+	).Linked else Empty
+	round = linked.entries.Length > 0 or priorMain.members is not completed.members then linked else OfAffected
 	Phases.Report("Frontend / kept link with main file (" + round.entries.Length + typesText, started)
-	round
+	LinkRound(round, checked = round.entries.Length > 0 then (round.checked + edited).Unique else List(Text))
 OfAffected LinkRound slow
 	Sample.OfAffected.entries.Length is 0
 	BodyReuse(Sample, edited = List(Text) + "A.strict").OfAffected.entries.Length is 0

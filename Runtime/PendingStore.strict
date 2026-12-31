@@ -91,10 +91,10 @@ Withdraw slow
 SaveMain slow
 	PendingStore.Empty.SaveMain is not Error
 	if linked.entries.Length > 0 and IsUnchanged
-		if TestReads.HasApplied(file.source) is false
-			Baseline(Mutants(file.source)).Mark(linked.entries)
-		Trace.Note(file.source)
 		if NeedsTests is false or file.IsCurrent(file.Head(WholeFile(file.Path).SealedBytes), stamped.Indexed) is false
+			if TestReads.HasApplied(file.source) is false
+				Baseline(Mutants(file.source)).Mark(linked.entries)
+			Trace.Note(file.source)
 			Execute("Go", isDeferringTests = NeedsTests).Store(file, stamped, linked, times)
 		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
 SaveRounds slow

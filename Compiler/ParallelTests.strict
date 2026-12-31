@@ -39,9 +39,9 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 		CacheReason(NativeCache("build", rest)).FindChanged(gate.files)
 	) else List(Text)
 	if isLater
-		return ParallelTests(value, due = DueTests(logger, path, root, gate, recorded, GitLook.Start).Prepare(
-			ChangedFiles(gate, oldStamps, root, recorded), oldTypes, oldStamps
-		))
+		return ParallelTests(value, due = DueTests(
+			logger, path, root, gate, recorded, GitLook.Start, isServed = isServed
+		).Prepare(ChangedFiles(gate, oldStamps, root, recorded), oldTypes, oldStamps))
 	child = gate.pending.NeedsTests and NativeCompiler.Configure(
 		NativeCompiler.Options(rest)
 	).isFull and TestChild(logger).IsApart(gate.Types.First, GpuMemory.HostTotal) then TestChild(

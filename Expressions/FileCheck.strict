@@ -171,7 +171,7 @@ MethodIssue(node Node, scope Scope, current Scope) Text
 	hidden = hiding.Ambiguous(node, scope, current) + hiding.Issue(node, scope, current) + forwarded
 	instance = IsCall(node) then ConstantCalls(inference).Receiver(node, scope, current) else ""
 	called = IsCall(node) then CallIssue(node, scope, current, instance) else ""
-	typed = called is "" then ArgumentTypes(inference).Check(node, scope, current) else called
+	typed = called is "" then ArgumentTypes(inference).Check(node, scope, current, instance) else called
 	hidden is "" then typed else hidden
 CallIssue(call Node, scope Scope, current Scope, receiver = "") Text
 	Counting.CallIssue(missingCall.statement, Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"
