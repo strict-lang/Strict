@@ -156,6 +156,7 @@ constant bridgeFile = "native/Bridge.c"
 constant bridge = "#include \"strict.h\"\nSTRICT_EXPORT double Bridge_Points(double self) { return 17; }"
 constant Bridged = (
 	("17", "Bridge.strict", "Points Number", bridgeFile, bridge, main, "has logger\nRun\n\tlogger.Log(Bridge.Points)"),
+	("17", "Main.exe", "-"),
 	("18", bridgeFile, RandomEdits.SameTime + bridge.Replace("17", "18")),
 	("!Bridge_Points", bridgeFile, "-")
 )

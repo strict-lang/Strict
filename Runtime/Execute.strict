@@ -220,7 +220,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	)
 	isWarm = isSameSet and AnswerCache.IsSameStamps(sourceStamps, indexed) and AnswerCache.CanWarm(seeded, path, true)
 	joined = isWarm then inferred else AnswerCache.Infer(value, files, path, isSameSet)
-	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(
+	current = isWarm then InferenceDisk.Empty else AnswerCache.LoadType(
 		joined, files, root, indexed, checked.stamps
 	)
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times, isWarm)
@@ -249,7 +249,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		) else answer,
 		isWarm or isLate then answer.code else FolderServe.Keep(answer, root, path, checked),
 		indexed,
-		joined.Keep(
+		isWarm then joined else joined.Keep(
 			files,
 			checked.stamps,
 			current.types.names.Length > 0 then current else InferenceDisk(root).Load(files, indexed)
@@ -258,10 +258,14 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number), canWarm = true) Answer native
 	isLost and AnswerCache.CanWarm(Execute, lost.source) and AnswerCache.Load(lost.source).Length is 0
 	Execute.Failures(List(Text) + lost.source, List(Text) + lost.source, linkRoot, true, linkFiles + lost.source).code is 0
+	lost.Save(lostPacked) is not Error and File(NamedFiles.Rerun(lost.source)).Write("") is not Error
+	Execute.Verify(lost.source, linkRoot, linkFiles + lost.source, InferenceDisk.Empty, true).code is 0
 	begun = Process.Elapsed
 	warm = isTested and canWarm then AnswerCache.RunWarm(value, files, path, isQuiet, types) else Answer(1, known)
-	if warm.Types.Length > 0
-		return warm
+	if warm.Types.Length > 0 or isTested and canWarm and types.types.names.Length is 0
+		return warm.Types.Length > 0 then warm else Verify(
+			path, root, files, InferenceDisk(root).Load(files, sourceStamps), isQuiet, isTested, checkedTimes, false
+		)
 	compiler = FileCompiler(
 		isQuiet,
 		selection,
