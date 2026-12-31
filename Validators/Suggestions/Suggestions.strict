@@ -42,9 +42,12 @@ Search(header HeaderTokens) SuggestionCalls
 	members = TypeShape(lines).MemberScope
 	parameters = Scope(header.ParameterNames, header.ParameterTypes)
 	values = header.tokens.First is Implicit.From then parameters else parameters.WithAll(members.names, members.types)
-	SuggestionCalls(Path(path).FileName.RemoveExtension.text, header, values, inference.types)
+	SuggestionCalls(TypeName, header, values, inference.types)
+TypeName Text
+	Doubling.TypeName is "A"
+	Path(path).FileName.RemoveExtension.text
 Tests(header Number) Texts
-	code = TypeCodegen(FileCompiler.FullName(path, root), lines, inference, List(Text))
+	code = TypeCodegen(TypeName, lines, inference, List(Text))
 	extended = Node(NodeKind.Body, "", BodyParser(lines).Method(header + 1).children + MethodCodegen.One)
 	Node(NodeKind.Body, "", TestLines(code.Generator).Tests(extended, CodeBlock.Empty)).Lines("\t")
 WithBody(header Number) Texts

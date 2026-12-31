@@ -11,6 +11,7 @@ constant SampleFile = "./obj/Test.links"
 constant oldFile = "./obj/OldCompiler.links"
 constant strictPrefix = "Strict/"
 constant sampleLogger = TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
+constant sampleShorts = Mentions.MarkNames(("Logger", "TextWriter", "Text", "None"))
 constant sampleKnown = Dictionary(("Strict/Logger:", sampleLogger), ("Strict/Skip:", TypeEntry(TypeEntry.CharacterEntry, Name = "Strict/Skip")))
 constant subEntry = TypeEntry(TypeEntry.CharacterEntry, Name = "App/Other/Supply")
 constant Meta = (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3, 0, 0, 0)
@@ -153,15 +154,16 @@ KeptCount(known Dictionary(Text, TypeEntry), files Texts, exclude Texts, isProje
 	Sample.KeptCount(textList, FileCompiler.Logging + "./List.strict", List(Text), true) is 1
 	LinkSignature(files).Select(known, Base(files), exclude, isProject).Length
 IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = TypeSource.Root) Boolean
-	Sample.IsBaseEntry(sampleLogger, Mentions.MarkNames(("Logger", "TextWriter", "Text", "None")))
+	Sample.IsBaseEntry(sampleLogger, sampleShorts)
 	Sample.IsBaseEntry(textListEntry, Mentions.MarkNames(("List", "Text")))
 	Sample.IsBaseEntry(textsListEntry, LinkSignature.MarkOwned(("List", "Text")))
 	Sample.IsBaseEntry(textsListEntry, LinkSignature.MarkOwned(("List", "Text"), List(Text) + "Text")) is false
 	Sample.IsBaseEntry(subEntry, Mentions.MarkNames(("Supply", "Number"))) is false
+	Sample.IsBaseEntry(TypeEntry(sampleLogger, Name = "Strict/Project/Logger"), sampleShorts, "C:/s") is false
 	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
 		trimmed = part.Trim
 		isRoot = baseRoot is not "." or trimmed.LastIndexOf("/") < strictPrefix.Length
-		isStrict = trimmed.StartsWith(strictPrefix) and isRoot
+		isStrict = trimmed.StartsWith(strictPrefix) and isRoot and trimmed.StartsWith(TypeEntry.OwnFolder) is false
 		isAllowed = (trimmed.IndexOf("/") < 0 or isStrict) and TypeEntry.ShortName(trimmed) is in allowed
 		if trimmed is not "" and isAllowed is false
 			return false

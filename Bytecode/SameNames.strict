@@ -14,6 +14,7 @@ constant Reader = TypeEntry("Strict/../Two/B/Reader", (listed, chosen), List(Met
 constant Keeper = TypeEntry("Strict/A/Keeper", List(MemberEntry) + listed, List(MethodEntry) + reading)
 constant Choices = TypeEntry("Strict/List(Choice)", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
 constant Lettered = TypeEntry("Strict/List(Text)", List(MemberEntry), List(MethodEntry) + reading)
+constant Alone = SameNames((TypeEntry(Own, Name = "Strict/B/Tone", members = List(MemberEntry) + MemberEntry(listed, typeName = "Strict/List(B/Tone)")), TypeEntry(Choices, Name = "Strict/List(B/Tone)")))
 constant Sample = SameNames((Keeper, Own, Reader, Far, Choices))
 constant near = MemberEntry(chosen, typeName = "Strict/B/Choice")
 constant Split = SameNames((Own, TypeEntry(Far, Name = near.typeName), TypeEntry("Strict/C/Reader", List(MemberEntry) + near, List(MethodEntry))))
@@ -27,18 +28,12 @@ Unique List(TypeEntry)
 	Sample.Unique(0).methods.First.instructions.First is reading.instructions.First
 	Sample.Unique.Length is 6 and Sample.Unique(4) is Choices
 	Sample.Unique.Last is TypeEntry(Choices, Name = "Strict/List(Two_B_Choice)")
+	Alone.Unique.Last.Name is "Strict/List(Tone)" and Alone.Unique.First.members.First.typeName is "Strict/List(Tone)"
 	clashing = Clashes
 	clashing.Length is 0 then types else SameNames(types, path, Renames(clashing)).Renamed
 Clashes Texts
 	Sample.Clashes is ("Choice")
-	mutable seen = Dictionary(Text, Number)
-	for types
-		short = value.Name.IndexOf("(") < 0 then TypeEntry.ShortName(value.Name) else ""
-		if short is not ""
-			seen(short) = 1 + (short is in seen then seen(short) else 0)
-	for seen
-		if value.Value > 1
-			value.Key
+	LinkedNames(types).Repeated
 Renames(clashing Texts) Dictionary(Text, Text)
 	Sample.Renames(List(Text) + "Choice")(Own.Name) is "Choice"
 	Sample.Renames(List(Text) + "Choice")(Far.Name) is "Two_B_Choice"
@@ -146,8 +141,12 @@ Nearest(user Text, same Texts, short Text) Text
 Places(names Texts) Texts
 	Sample.Places((Own.Name, Far.Name)) is ("./A/Choice.strict", "../Two/B/Choice.strict")
 	SameNames(Sample.types, "A/Keeper.strict").Places(List(Text) + Keeper.Name) is ("./A/Keeper.strict")
+	SameNames(Sample.types, TypeSource.Absolute("A/K.strict")).Places(List(Text) + Keeper.Name) is ("./A/K.strict")
+	SameNames(Sample.types, "Examples/HelloLogger.strict").Places(List(Text) + "Sum") is ("./Examples/Sum.strict")
+	main = path is "" then "" else TypeSource.Relative(path)
 	for names
-		file = value is types.First.Name and path is not "" then path else TypeSource.Resolve(value, "")
+		beside = value.IndexOf("/") < 0 then Path(main).PathOnly.text else ""
+		file = value is types.First.Name and main is not "" then main else TypeSource.Resolve(value, beside)
 		file.StartsWith(".") or file.StartsWith("/") or file.IndexOf(":") > 0 then file else "./" + file
 Targets(targets List(TypeEntry), renamed List(TypeEntry)) List(TypeEntry)
 	SameNames(Sample.types).Targets(List(TypeEntry) + Far, Sample.Unique).First.Name is "Strict/../Two/B/Two_B_Choice"

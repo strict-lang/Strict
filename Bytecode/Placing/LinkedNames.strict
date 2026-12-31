@@ -1,0 +1,29 @@
+has types List(TypeEntry)
+constant Paired = LinkedNames((
+	TypeEntry("Strict/B/Tone", List(MemberEntry), List(MethodEntry)),
+	TypeEntry("Strict/List(B/Tone)", List(MemberEntry), List(MethodEntry))
+))
+constant tone = "Tone"
+Repeated Texts
+	Paired.Repeated is (tone) and LinkedNames(Paired.types.Slice(0, 1)).Repeated.Length is 0
+	shorts = Shorts
+	mutable seen = Dictionary(Text, Number)
+	for shorts + CollectPlaced(shorts)
+		seen(value) = 1 + (value is in seen then seen(value) else 0)
+	for seen
+		if value.Value > 1
+			value.Key
+Shorts Texts
+	Paired.Shorts is (tone)
+	for types
+		if value.Name.IndexOf("(") < 0
+			TypeEntry.ShortName(value.Name)
+CollectPlaced(shorts Texts) Texts
+	Paired.CollectPlaced(List(Text) + tone) is (tone) and Paired.CollectPlaced(List(Text) + "Own").Length is 0
+	mutable placed = List(Mutable(Text))
+	for types
+		if value.Name.LastIndexOf("/") > value.Name.IndexOf("(") and value.Name.IndexOf("(") > 0
+			placed = placed + FolderName(value.Name).Placed
+	for placed
+		if TypeEntry.ShortName(value) is in shorts
+			TypeEntry.ShortName(value)
