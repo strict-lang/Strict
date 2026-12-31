@@ -25,9 +25,8 @@ Hint(count Number) Text
 	count + " committed files were not tested" + advice + "them"
 Describe(isFirst Boolean) Text slow
 	File(fresh).Write("Go Number\n\t3") is not Error and Sample.Describe(false) is ""
-	UntestedFiles(Sample, files = List(Text) + fresh).Describe(
-		true
-	) is "1 committed file was not tested, strict check tests it"
+	constant added = OwnChanges(List(Text) + fresh).Current.Told
+	UntestedFiles(Sample, files = List(Text) + fresh).Describe(true) is Sample.Hint(1) + added
 	hint = isFirst then Hint(Find.Length) else ""
 	hint is "" then "" else hint + OwnChanges(files, root).Current.Told
 Tell(isFirst Boolean) slow
