@@ -97,7 +97,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		linked.entries,
 		source,
 		current,
-		reused.entries.Length > 0 then edited else List(Text)
+		reused.entries.Length > 0 then edited else linked.checked
 	)
 	FrontProfile.Finish(linked, checked, isSaving and vault.isSavingHomes and (withTests or isChecked))
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference, onlyEdited = List(Text)) List(TypeEntry)

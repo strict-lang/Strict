@@ -86,9 +86,9 @@ ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Nu
 	candidates = (
 		near + changed + all + UserTests.Reach(users) + Red(gate.files, tests) + FileCompiler.Normalize(path)
 	).Unique
-	named = candidates.Length <= 1 then NamedFiles.None else NamedFiles.Project(candidates).Stamped(
-		gate.files, gate.stamps
-	)
+	named = candidates.Length <= 1 then NamedFiles.None else (
+		gate.files.Length > 0 then NamedFiles.Of(gate.files) else NamedFiles.Project(candidates)
+	).Stamped(gate.files, gate.stamps)
 	nearStale = near.Length is 0 then List(Text) else Execute.Stale(near, false, named)
 	rest = candidates - nearStale
 	(nearStale + (rest.Length is 0 then List(Text) else Execute.Stale(rest, true, named))).Unique

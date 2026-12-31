@@ -155,3 +155,16 @@ Reach(stale Dictionary(Text, Boolean), uses Dictionary(Text, Texts)) Dictionary(
 		if value.Key is not in next and IsAny(value.Value, next)
 			next(value.Key) = true
 	next.Length is stale.Length then stale else Reach(next, uses)
+ReuseRound(round LinkRound, affected Dictionary(Text, Boolean), edited Texts) LinkRound
+	ChangedTypes.ReuseRound(LinkRound.Single, widthChange, List(Text)).checked.Length is 0
+	ChangedTypes.ReuseRound(LinkRound.Texting, Dictionary(("Strict/Point", true)), List(Text)).entries.Length is 0
+	known = Mentions.MarkNames((List(Text) + round.entries.First.Name) + round.TypeNames)
+	for round.linker.UsedTypes(round.entries)
+		if value is not in known and round.linker.IsLinkable(value)
+			return LinkRound(round.linker, List(TypeEntry), List(Text))
+	mutable paths = List(Mutable(Text)) + edited
+	for affected
+		path = FileCompiler.Normalize(round.linker.SourcePath(value.Key))
+		if File(path).Exists
+			paths.Add(path)
+	LinkRound(round, checked = paths.Unique)

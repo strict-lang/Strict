@@ -58,3 +58,10 @@ Save(signature Text, entry TypeEntry, bytes Bytes) slow
 	current = isOlder then bytes else homes.Grew(signature, entry, stamps)
 	if current.Length > 0
 		home.Save(current)
+CompleteMain(round LinkRound, depth = 0) LinkRound slow
+	HomeGrowth.CompleteMain(LinkRound.Single).entries.Length is 1
+	next = round.linker.Complete(round.entries, round.Targets.Unique)
+	nextRound = LinkRound(round.linker, next, round.signatures)
+	if next.First.methods.Length > round.entries.First.methods.Length and depth < 8
+		return CompleteMain(nextRound, depth + 1)
+	nextRound
