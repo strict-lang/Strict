@@ -7,6 +7,7 @@ constant Paint = ("Paint(ticker Ticker, count Number) Number", "\tPaint(a, 1) is
 constant Keep = ("Copy(ticker Ticker) Number", "\tmutable own = ticker", "\town.Next", "Set(ticker Ticker)", "\tticker = other.ticker")
 constant Read = ("Status Text", "\tStatus is \"0\"", "\tqueue.Length + size.Floor", "Fill", "\tcount = 1", "\tqueue(0) = Task", "Both", "\tFill + Show(ticker)")
 constant Tested = ChangedParameters(("Is Boolean", "	a is 1", "Next", "	b = 1", "	b is 1", "	2", "Last Boolean", "	b is 1"))
+constant spread = ChangedParameters(("Fill(a Number) Number", "\tFill(1) is 5", "\ta > 9 then 0 else Bank(", "\t\ta", "\t) + 1", "Free Number", "\t1"))
 constant painting = ChangedParameters(Paint + Keep)
 constant Painted = painting.Add(KnownTypes.NoMembers)
 constant Reading = ChangedParameters(Owned + Read)
@@ -151,11 +152,19 @@ Body(at Number) Texts
 	painting.Body(0) is ("\tticker.Next + count.Floor") and painting.Body(5).Length is 2
 	painting.Body(8) is ("\tticker = other.ticker")
 	Tested.Body(0) is ("\ta is 1") and Tested.Body(2).Length is 3 and Tested.Body(6) is ("\tb is 1")
+	spread.Body(0).Length is 3
 	mutable body = List(Mutable(Text))
 	for Range(at + 1, lines.Length)
 		if lines(value).StartsWith("\t") is false
 			return body
-		isLast = value + 1 < lines.Length then lines(value + 1).StartsWith("\t") is false else true
-		if isLast or body.Length > 0 or TokenUses(Tokenizer(lines(value).TrimStart).Tokens).IsTest is false
+		if IsLast(value) or body.Length > 0 or TokenUses(Tokenizer(lines(value).TrimStart).Tokens).IsTest is false
 			body.Add(lines(value))
 	body
+IsLast(at Number) Boolean
+	spread.IsLast(2) and spread.IsLast(1) is false and spread.IsLast(0) is false
+	for Range(at + 1, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return true
+		if lines(value).StartsWith("\t\t") is false and lines(value).StartsWith("\t)") is false
+			return false
+	true
