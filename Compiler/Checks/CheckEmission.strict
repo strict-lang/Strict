@@ -35,7 +35,7 @@ Check(folder Text) slow
 	if comp.exitCode is not 0
 		return Error("CompileFailed: " + comp.Output + comp.error)
 	started = Process.Elapsed
-	cmd = "\"" + Process.Find("strict").executable + "\" test Math/Matrix.strict . native"
+	cmd = "\"" + CheckTests.Tool + "\" test Math/Matrix.strict . native"
 	Report(Process.RunTool(exe, isWin then "\"" + cmd + "\"" else cmd, ToolSeconds), Process.Elapsed - started)
 Report(res ProcessResult, elapsed Number)
 	Report(ProcessResult(1, "", ""), 0) is Error and Report(ProcessResult(0, "PEAK:1", ""), 0) is not Error

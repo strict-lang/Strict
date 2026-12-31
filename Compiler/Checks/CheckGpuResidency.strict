@@ -97,7 +97,7 @@ CheckSimpleAndOrbit(folder Text) slow
 CheckViewingAndPending(folder Text) slow
 	File(folder + "/Pair.strict").Write(UpdatedPair.Split("\n"))
 	File(folder + "/Viewing.strict").Write((viewA + viewB).Split("\n"))
-	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/Viewing.strict", ToolSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/Viewing.strict", ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildViewingFailed: " + built.Output + built.error)
 	ext = Process.OperatingSystem is windows then ".exe" else ""

@@ -16,7 +16,7 @@ Run Number
 Check(folder Text) slow
 	src = folder + "/GpuJit.strict"
 	File(src).Write(jitHead + jitMid + jitRun)
-	built = Process.RunTool(Process.Find("strict").executable, "build " + src, ToolSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + src, ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed: " + built.Output + built.error)
 	obj = folder + "/obj/GpuJit"

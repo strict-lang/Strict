@@ -83,7 +83,7 @@ Fill(text Text, number Number) Text
 		lines = lines + value.Replace("CALL", own + number + (value.StartsWith("		") then "(5 + index)" else "(5)"))
 	Text.Combine(lines, "\n").Replace("READ", Reads(number)).Replace("NUM", number to Text) + "\n"
 Check(folder Text) slow
-	strict = Process.Find("strict").executable
+	strict = CheckTests.Tool
 	onVm = Process.RunTool(strict, test + folder + " unit", ToolSeconds)
 	native = Process.RunTool(strict, test + folder + "/Cells.strict unit native", ToolSeconds)
 	judged = onVm.Output.Split(testPassedCells).Length - 1
