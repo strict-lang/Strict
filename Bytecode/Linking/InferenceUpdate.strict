@@ -87,18 +87,14 @@ ParseNumbers(line Text) Numbers
 				return List(Number)
 			result.Add(parsed)
 	result
-DeriveOrdered(inference TypeInference, chosens List(Texts), keys Texts) List(TypeInference) slow
-	updateTrials.DeriveOrdered(trialsInferred, List(Texts), List(Text)).Length is 0
+DeriveOrdered(inference TypeInference, chosens List(Texts)) List(TypeInference)
+	updateTrials.DeriveOrdered(trialsInferred, List(Texts)).Length is 0
+	updateTrials.DeriveOrdered(trialsInferred, swappedList).First is swappedInferred
 	if chosens.Length is 0
 		return List(TypeInference)
 	baseShapes = Phases.Shapes(files)
 	sigs = PrepareSignatures(chosens, baseShapes)
-	results = FanOut(chosens, sigs, DeriveReps(inference, chosens, sigs, baseShapes))
-	for chosens
-		InferenceDisk(path).Write(
-			keys(index), value, PickNumbers(stamps, InferenceOrder(path).Positions(value, files)), results(index)
-		)
-	results
+	FanOut(chosens, sigs, DeriveReps(inference, chosens, sigs, baseShapes))
 PrepareSignatures(chosens List(Texts), baseShapes List(TypeShape)) List(Texts)
 	updateTrials.PrepareSignatures(swappedList, ResolveCheck.Shapes(InferenceOrder.Trials)).First.Last.Length > 0
 	order = InferenceOrder(path)
@@ -165,10 +161,6 @@ PickShapes(base List(TypeShape), pos Numbers) List(TypeShape)
 	).First
 	for pos
 		base(value)
-PickNumbers(numbers Numbers, pos Numbers) Numbers
-	updateTrials.PickNumbers((10, 20, 30), swapPos) is (20, 10, 30)
-	for pos
-		numbers(value)
 Unpermute(names Texts, pos Numbers) Texts
 	updateTrials.Unpermute(swappedSig, swapPos) is ("Arena/Trial", "Trial", "Ghost")
 	mutable mapped = Dictionary(Number, Text)

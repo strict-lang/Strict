@@ -4,7 +4,7 @@ has count = 0
 has seconds = 0
 constant hour = Duration.Hour.seconds
 constant gigabyte = 1e9
-constant fronts = Dictionary(("Project", 2), ("Inference", 0.5), ("ScriptBase", 0.5), ("Links", 0.1), ("Shared", 0.3))
+constant fronts = Dictionary(("Project", 2), ("Inference", 0.5), ("ScriptBase", 0.5), ("Links", 0.1), ("Shared", 0.3), (BuildName.Small, 0.5))
 constant Others = (BuildName.Stage, BuildName.Version, BuildName.Product, BuildName.Candidate, BuildName.Claimed)
 constant counts = Dictionary((BuildName.Stage, 4), (BuildName.Version, 2))
 constant older = 8
@@ -23,12 +23,12 @@ Of(sort Text) KeepRule
 		return KeepRule(sort, count = candidates, seconds = 3 * Duration.Day.seconds)
 	KeepRule(sort, count = sort is in counts then counts(sort) else 0, seconds = 2 * hour)
 Fronts(isOlder = false) List(KeepRule)
-	KeepRule.Fronts.Length is 5 and KeepRule.Fronts.First.bytes is 2e9 and KeepRule.Fronts(true).First.bytes is 2.5e8
+	KeepRule.Fronts.Length is 6 and KeepRule.Fronts.First.bytes is 2e9 and KeepRule.Fronts(true).First.bytes is 2.5e8
 	for fronts
 		rule = KeepRule.Of(value.Key)
 		isOlder then KeepRule(rule.kind, rule.bytes / older, 0, rule.seconds) else rule
 All(isOlder = false) List(KeepRule)
-	KeepRule.All.Length is 10 and KeepRule.All.First is KeepRule.Of(BuildName.Stage)
+	KeepRule.All.Length is 11 and KeepRule.All.First is KeepRule.Of(BuildName.Stage)
 	KeepRule.All(true).Last is KeepRule.Fronts(true).Last
 	mutable rules = List(Mutable(KeepRule))
 	for Others

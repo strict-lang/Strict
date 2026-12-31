@@ -220,7 +220,7 @@ Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference 
 	nearCopies = files.Length < 1 then Duplicates(List(Text), List(Text)) else Duplicates.FromPairs(
 		duplicates.CombinedPairs(DuplicateKey.FolderOf(files.First), cached)
 	)
-	inferences = InferenceOrder(TypeSource.Root).Each(files, reached, inference, BinarySources(reached).Stamped.Indexed)
+	inferences = InferenceOrder(TypeSource.Root).Each(files, reached, inference)
 	for files
 		issues = found(index) + nearCopies.Issues(value, File(value).ReadLines)
 		KeptWarnings(value).Keep(exceptions.WarningLines(value, issues))

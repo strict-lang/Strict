@@ -18,7 +18,8 @@ constant library = own + InstalledLibrary.Folder
 constant longest = 300
 constant placed = library + "/5/Strict"
 constant isInstalled = SweepPlaces(trial).AskGit("init -q \"" + placed + "\"").exitCode is 0
-constant looking = 10
+constant looking = 60
+constant pause = 600
 constant cmd = "cmd"
 constant Sample = SweepBuilds(Logger, trial, trial, Emptying)
 constant math = trial + "/Math"
@@ -55,10 +56,14 @@ IsDue(place Text, now = Time.Now) Boolean slow
 	Sample.IsMade and Sample.IsDue(trial + "/Missing") is false
 	Sample.IsMade and File(trial + mark).Delete is not Error
 	Sample.IsDue(trial) is false and File(trial + mark).Exists and Sample.IsDue(trial) is false
-	Sample.IsDue(trial, Time.Now + 4000)
+	Sample.IsDue(trial, Time.Now + 4000) and Sample.IsDue(trial, Time.Now + pause * 2) is false
+	Sample.IsMade and File(trial + objFolder + "/" + StoredFile.WrittenList).Write(BuildList.LongText) is not Error
+	Sample.IsDue(trial, Time.Now + pause * 2) and Sample.IsDue(trial) is false
 	marker = File(place + mark)
 	if marker.Exists
-		return now - marker.Modified > Duration.Hour.seconds
+		age = now - marker.Modified
+		lists = (BuildList(place + objFolder), BuildList(place + InstalledLibrary(Installed).Noted + objFolder))
+		return age > Duration.Hour.seconds or age > pause and (lists.First.IsLong or lists.Last.IsLong)
 	if Directory.Exists(place + objFolder)
 		marker.Write("")
 	false

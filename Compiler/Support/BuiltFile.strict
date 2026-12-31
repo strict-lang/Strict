@@ -7,14 +7,14 @@ constant Sample = BuiltFile.From(ListedFile(place + "/obj/Size.test-3.owned", 7,
 From(listed ListedFile) BuiltFile
 	Sample.kind is BuildName.Product and Sample.group is place + "/obj/Size.test"
 	BuiltFile.From(ListedFile(place + "/obj/A.42.used", 0, 0)).group is "42"
-	BuiltFile.From(ListedFile(place + "/obj/Project_3_4_5.links", 0, 0)).kind is "Project"
+	BuiltFile.From(ListedFile(place + "/obj/Project_103_4_5.links", 0, 0)).kind is "Project"
 	BuiltFile.From(ListedFile(place + "/obj/A.emitted.parts/3.emitted", 0, 0)).group is place + "/obj/A."
 	name = BuildName(StoredFile(listed.Place).Listed)
 	sort = name.Kind
 	home = listed.Place.Substring(0, listed.Place.Length - name.name.Length)
 	BuiltFile(
 		listed,
-		sort is BuildName.Front then name.name.Split("_").First else sort,
+		sort is BuildName.Front then name.Store else sort,
 		(sort is BuildName.Version then "" else home) + name.Group
 	)
 Lock Text

@@ -64,7 +64,7 @@ IsParsed(compiler FileCompiler, sources Texts) Boolean
 	problems.Length is 0
 Issues(compiler FileCompiler, sources Texts, inference TypeInference, linker = Linker.Sample) List(Texts)
 	started = Process.Elapsed
-	issues = compiler.Issues(sources, inference, linker.root, linker.Sourced.sources, linker.Sourced.Indexed)
+	issues = compiler.Issues(sources, inference, linker.root, linker.Sourced.sources)
 	Phases.Report("Frontend / name validation (" + sources.Length + filesText, started)
 	issues
 Seed(entry TypeEntry, types List(TypeEntry), signatures Texts) List(TypeEntry)
@@ -123,7 +123,7 @@ IsPrechecked(root Text, files Texts, inference TypeInference) Boolean slow
 	stamps = BinarySources(files).Stamped.Indexed
 	toCheck = Uncheck(files, stamps)
 	isClean = (FileCompiler.Problems(toCheck) - "").Length is 0 and HasValidMembers(files, inference)
-	isClean and HasNoIssues(FileCompiler.Issues(toCheck, inference, root, files, stamps))
+	isClean and HasNoIssues(FileCompiler.Issues(toCheck, inference, root, files))
 Uncheck(files Texts, stamps Dictionary(Text, Number)) Texts slow
 	FrontProfile.Uncheck(List(Text) + "./Missing.strict", Dictionary(Text, Number)) is ("./Missing.strict")
 	named = NamedFiles.Of(files)

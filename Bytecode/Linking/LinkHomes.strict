@@ -100,7 +100,7 @@ Grows List(Bytes)
 	folded = FoldedNames(round.linker.Sourced.sources).Prepared
 	verified = round.linker.Sourced.IsUnchanged
 	stale = Stale
-	compiler = stale.Length > 0 then LinkCompile(round.linker).WithInferences(stale, stamps) else LinkCompile.Sample
+	compiler = stale.Length > 0 then LinkCompile(round.linker).WithInferences(stale) else LinkCompile.Sample
 	marked = stale.Length > 0 then Mentions.MarkNames(stale) else Dictionary(Text, Boolean)
 	for round.signatures
 		entry = round.entries(index + 1)

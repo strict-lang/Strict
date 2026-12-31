@@ -12,8 +12,15 @@ constant written = "/" + StoredFile.WrittenList
 constant muchText = "1\t5\tA.o\n".Repeat(15000)
 constant much = 100000
 constant lock = "/Builds.known.lock"
+constant longest = 1000000
+constant LongText = "x".Repeat(longest + 1)
 constant isMade = Directory.Create(trial) is not Error and File(first).Write("a") is not Error and File(second).Write("b") is not Error
 constant isEmpty = File(trial + Known).Delete is not Error and File(trial + Taken).Delete is not Error
+IsLong Boolean slow
+	isMade and File(trial + written).Write("x") is not Error and Sample.IsLong is false
+	File(trial + written).Write(LongText) is not Error and Sample.IsLong
+	File(trial + written).Delete is not Error and Sample.IsLong is false
+	File(folder + written).Length > longest
 Line(file ListedFile) Text
 	Sample.Line(ListedFile(first, 1, 5)) is "1\t5\tA.o"
 	"" + file.Size + "\t" + file.Time + "\t" + file.Place.Substring(folder.Length + 1)

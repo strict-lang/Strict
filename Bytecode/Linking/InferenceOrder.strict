@@ -16,18 +16,8 @@ Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Te
 	isReordered = chosen.Length is files.Length and -1 is not in Positions(chosen, files)
 	if chosen.Length < InferenceDisk.MinimumFiles or isReordered is false
 		return InferenceDisk(root).Load(chosen, stamped)
-	Recall(chosen, files, inference, BinarySources(chosen).Read(stamped))
-Recall(chosen Texts, files Texts, inference TypeInference, stamps Numbers) TypeInference slow
-	Sample.Recall(Swapped, Trials, inferred, (0, 0, 0)) is ResolveCheck.Inference(Swapped)
-	disk = InferenceDisk(root)
-	path = disk.CachePath(chosen)
-	cached = disk.Read(path, chosen, stamps)
-	if cached.types.names.Length > 0
-		return cached
-	derived = Derive(chosen, files, inference)
-	disk.Write(path, chosen, stamps, derived)
-	derived
-Derive(chosen Texts, files Texts, inference TypeInference) TypeInference slow
+	Derive(chosen, files, inference)
+Derive(chosen Texts, files Texts, inference TypeInference) TypeInference
 	Sample.Derive(Swapped, Trials, inferred) is ResolveCheck.Inference(Swapped)
 	Sample.Derive(Kept, Trials, inferred) is ResolveCheck.Inference(Kept)
 	shapes = Phases.Shapes(chosen)
@@ -50,10 +40,10 @@ FindRenamed(names Texts, positions Numbers, renamed Texts) Numbers
 	for positions
 		if names(value) is not renamed(index)
 			index
-Each(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text, Number)) List(TypeInference)
-	Sample.Each(Trials, List(Text), inferred, Dictionary(Text, Number)) is (inferred, inferred, inferred)
-	Sample.Each(List(Text) + Trials(1), Swapped, inferred, Dictionary(Text, Number)).Length is 1
-	InferenceSignatures(root).EachOrder(sources, files, inference, stamps)
+Each(sources Texts, files Texts, inference TypeInference) List(TypeInference)
+	Sample.Each(Trials, List(Text), inferred) is (inferred, inferred, inferred)
+	Sample.Each(List(Text) + Trials(1), Swapped, inferred).Length is 1
+	InferenceSignatures(root).EachOrder(sources, files, inference)
 AreUnique(files Texts, inference TypeInference) Boolean
 	InferenceOrder.AreUnique(List(Text), TypeInference.NoInference)
 	InferenceOrder.AreUnique(Trials, inferred) is false

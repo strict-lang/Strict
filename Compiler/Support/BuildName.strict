@@ -5,6 +5,9 @@ constant Stage = "stage"
 constant Candidate = "candidate"
 constant Product = "product"
 constant Claimed = "claimed"
+constant Small = "small"
+constant counted = ("Inference", "Project", "ScriptBase")
+constant few = 100
 constant steps = "steps"
 constant fronts = ("Inference", "Project", "Links", "Shared", "ScriptBase")
 constant versioned = ("strictbinary", "used", "failed", "rerun", "kept", "slowpassed", "mutations")
@@ -35,6 +38,11 @@ Kind Text
 	if Tag is not ""
 		return Version
 	StageWord is "" then Product else (Words.Last is in ("exe", "pdb") then Candidate else Stage)
+Store Text
+	BuildName("Project_103_4_5.links").Store is "Project" and BuildName("Project_53_4_5.links").Store is Small
+	BuildName("Links_49_4_5.links").Store is "Links" and BuildName("Shared_53_5.links").Store is "Shared"
+	words = name.Split("_")
+	words.First is in counted and BuildName.IsNumbered(words(1)) and words(1) to Number < few then Small else words.First
 IsNumbered(text Text) Boolean
 	BuildName.IsNumbered("120") and BuildName.IsNumbered("12a") is false and BuildName.IsNumbered("") is false
 	for text

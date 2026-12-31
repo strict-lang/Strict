@@ -116,12 +116,11 @@ InferenceOf(type Text) TypeInference slow
 	if InferenceOrder.AreUnique(files, inference)
 		return inference
 	InferenceDisk(linker.root).ForFile(LinkCalls.Source(linker, type), files, inference, linker.Sourced.Indexed)
-WithInferences(fresh Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
+WithInferences(fresh Texts) LinkCompile slow
 	Sample.WithInferences(List(Text) + "Strict/Logger:").inferences.Length is 0
-	Sample.WithInferences(List(Text) + "Strict/Logger:", Dictionary(("./Any.strict", 1))).inferences.Length is 0
 	files = linker.Sourced.sources
-	InferenceOrder.AreUnique(files, linker.main.inference) then value else CollectInferences(fresh, files, stamps)
-CollectInferences(fresh Texts, files Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
+	InferenceOrder.AreUnique(files, linker.main.inference) then value else CollectInferences(fresh, files)
+CollectInferences(fresh Texts, files Texts) LinkCompile slow
 	Sample.CollectInferences(List(Text) + "Strict/Logger:", FileCompiler.Logging).inferences.Length is 1
 	types = FreshTypes(fresh)
 	mutable sources = List(Mutable(Text))
@@ -130,16 +129,7 @@ CollectInferences(fresh Texts, files Texts, stamps = Dictionary(Text, Number)) L
 	sig = InferenceSignatures(linker.root, linker.orders)
 	choices = sig.BuildChoices(sources, files)
 	keys = sig.CacheKeys(choices, files)
-	unique = sig.UniqueIndexes(keys)
-	usedStamps = stamps.Length > 0 then stamps else linker.Sourced.Indexed
-	read = unique.Length is 0 then List(TypeInference) else sig.ReadOrder(unique, choices, keys, usedStamps)
-	missed = sig.MissedIndexes(read)
-	computed = missed.Length is 0 then List(TypeInference) else InferenceUpdate(
-		linker.root, files, BinarySources(files).Read(usedStamps)
-	).DeriveOrdered(
-		linker.main.inference, sig.MissedChosens(missed, unique, choices), sig.MissedKeys(missed, unique, keys)
-	)
-	resolved = sig.BuildMap(keys, unique, read, computed)
+	resolved = sig.Orders(choices, keys, files, linker.main.inference)
 	mutable byType = Dictionary(Text, TypeInference)
 	for types
 		byType(value) = keys(index) is "" then linker.main.inference else resolved(keys(index))

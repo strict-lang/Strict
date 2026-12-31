@@ -6,6 +6,8 @@ constant probeFile = probeRoot + "/ProbeBody.strict"
 constant probeReady = Directory.Create(probeRoot) is not Error and File(probeFile).Write("Go Number\n\t1") is not Error
 constant trialsInferred = ResolveCheck.Inference(InferenceOrder.Trials)
 constant orderSample = InferenceSignatures(".")
+constant knownSample = InferenceSignatures(".", Dictionary(("b", trialsInferred)))
+constant swappedInferred = ResolveCheck.Inference(InferenceOrder.Swapped)
 constant zeroList = List(Number) + 0
 constant swappedList = List(Texts) + InferenceOrder.Swapped
 ReadDisk(path Text, files Texts, stamps Numbers) TypeInference slow
@@ -94,24 +96,32 @@ Positions(storedFiles Texts, meta Numbers, files Texts, stamps Numbers) Numbers 
 HasChanged(files Texts, path Text, meta Numbers, pos Number) Boolean slow
 	Sample.HasChanged(FileCompiler.Logging, "./Any.strict", (5, 1, 3, 3, 1, 2, 3, 0, 0, 0), 2)
 	meta(4 + meta(2) + pos) is 0 or LinkSignature(files).HasSigChange(path, meta.Slice(4 + meta(2), meta(2)), pos)
-EachOrder(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text, Number)) List(TypeInference)
-	orderSample.EachOrder(InferenceOrder.Trials, List(Text), trialsInferred, Dictionary(Text, Number)) is (
+EachOrder(sources Texts, files Texts, inference TypeInference) List(TypeInference)
+	orderSample.EachOrder(InferenceOrder.Trials, List(Text), trialsInferred) is (
 		trialsInferred, trialsInferred, trialsInferred
 	)
-	orderSample.EachOrder(
-		List(Text) + InferenceOrder.Trials(1), InferenceOrder.Swapped, trialsInferred, Dictionary(Text, Number)
-	).Length is 1
+	orderSample.EachOrder(List(Text) + InferenceOrder.Trials(1), InferenceOrder.Swapped, trialsInferred).Length is 1
 	choices = BuildChoices(sources, files)
 	keys = CacheKeys(choices, files)
-	unique = UniqueIndexes(keys)
-	read = unique.Length is 0 then List(TypeInference) else ReadOrder(unique, choices, keys, stamps)
-	missed = MissedIndexes(read)
-	computed = missed.Length is 0 then List(TypeInference) else InferenceUpdate(
-		root, files, BinarySources(files).Read(stamps)
-	).DeriveOrdered(inference, MissedChosens(missed, unique, choices), MissedKeys(missed, unique, keys))
-	resolved = BuildMap(keys, unique, read, computed)
+	resolved = Orders(choices, keys, files, inference)
 	for keys
 		value is "" then inference else resolved(value)
+Orders(choices List(Texts), keys Texts, files Texts, inference TypeInference) Dictionary(Text, TypeInference)
+	orderSample.Orders(List(Texts), List(Text), List(Text), trialsInferred).Length is 0
+	orderSample.Orders(swappedList, List(Text) + "k", InferenceOrder.Trials, trialsInferred)("k") is swappedInferred
+	File(InferenceDisk(".").CachePath(InferenceOrder.Swapped)).Exists is false
+	missed = UniqueIndexes(keys)
+	if missed.Length is 0
+		return prior
+	derived = InferenceUpdate(root, files, List(Number)).DeriveOrdered(inference, PickChoices(choices, missed))
+	mutable resolved = prior
+	for missed
+		resolved(keys(value)) = derived(index)
+	resolved
+PickChoices(choices List(Texts), indexes Numbers) List(Texts)
+	orderSample.PickChoices(swappedList, zeroList) is swappedList
+	for indexes
+		choices(value)
 BuildChoices(sources Texts, files Texts) List(Texts)
 	orderSample.BuildChoices(List(Text) + InferenceOrder.Trials(0), InferenceOrder.Trials).Length is 1
 	unique = sources.Unique
@@ -132,38 +142,9 @@ CacheKeys(choices List(Texts), files Texts) Texts
 		value is files then "" else disk.CachePath(value)
 UniqueIndexes(keys Texts) Numbers
 	orderSample.UniqueIndexes(("", "a", "a")) is (1)
+	knownSample.UniqueIndexes(("b", "a")) is (1)
 	mutable seen = Dictionary(Text, Boolean)
 	for keys
-		if value is not "" and value is not in seen
+		if value is not "" and value is not in seen and value is not in prior
 			seen(value) = true
 			index
-BuildMap(keys Texts, unique Numbers, read List(TypeInference), computed List(TypeInference)) Dictionary(Text, TypeInference)
-	orderSample.BuildMap(List(Text), List(Number), List(TypeInference), List(TypeInference)).Length is 0
-	mutable resolved = prior
-	for unique
-		resolved(keys(value)) = read(index)
-	for MissedIndexes(read)
-		resolved(keys(unique(value))) = computed(index)
-	resolved
-ReadOrder(unique Numbers, choices List(Texts), keys Texts, stamps Dictionary(Text, Number)) List(TypeInference) slow
-	orderSample.ReadOrder(List(Number), List(Texts), List(Text), Dictionary(Text, Number)).Length is 0
-	disk = InferenceDisk(root)
-	for unique
-		chosen = choices(value)
-		path = keys(value)
-		path is in prior then prior(path) else (
-			File(path).Exists then disk.Read(path, chosen, BinarySources(chosen).Read(stamps)) else InferenceDisk.Empty
-		)
-MissedIndexes(read List(TypeInference)) Numbers
-	orderSample.MissedIndexes(List(TypeInference) + InferenceDisk.Empty) is zeroList
-	for read
-		if value.types.names.Length is 0
-			index
-MissedChosens(missed Numbers, unique Numbers, choices List(Texts)) List(Texts)
-	orderSample.MissedChosens(zeroList, zeroList, swappedList) is swappedList
-	for missed
-		choices(unique(value))
-MissedKeys(missed Numbers, unique Numbers, keys Texts) Texts
-	orderSample.MissedKeys(zeroList, zeroList, List(Text) + "k") is ("k")
-	for missed
-		keys(unique(value))
