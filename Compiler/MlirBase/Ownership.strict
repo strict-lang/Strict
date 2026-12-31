@@ -99,7 +99,7 @@ constant runnerFn = EmitFunction(
 		Built.Slice(0, 2) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, ErrorCodegen.Tested)
 	)
 )
-IsOwned(name Text, depth = 0, seed = "") Boolean
+IsOwned(name Text, depth = 0, seed = "", write = -1) Boolean
 	Ownership(Growing).IsOwned("seen") and "strict_dictionary_remove" is in Growers
 	Ownership(Shared).IsOwned("seen") is false
 	Ownership(numberReread).IsOwned("seen")
@@ -113,7 +113,7 @@ IsOwned(name Text, depth = 0, seed = "") Boolean
 	isItem = name.IndexOf("(") > 0 or function.method.Name is TestCodegen.Runner and name is ErrorCodegen.Tested
 	isTemporary = isItem or name is in Temporaries or name.StartsWith(listResult) or name.IndexOf("conditional") >= 0
 	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
-	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed)
+	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed, write)
 IsReference(name Text) Boolean
 	Ownership(OwnedSlot.Owner.function).IsReference("moved")
 	IsHeap(KindFacts(function).VariableKind(function.method.instructions.Length, name))
@@ -123,13 +123,16 @@ IsHeap(kind Text) Boolean
 	represented = Layout(function).Represent(kind)
 	isHeap = represented.StartsWith("List(") or represented is "flat" or Layout(function).IsStruct(kind)
 	isHeap and KindShapes(function).IsPaired(kind) is false
-IsContained(name Text, depth = 0, seed = "") Boolean
+IsContained(name Text, depth = 0, seed = "", write = -1) Boolean
 	Ownership(OwnedSlot.Owner.function).IsContained("moved")
 	Ownership(RebuiltFunction).IsFresh(RebuiltFunction, 3, 2, 0)
 	for function.method.instructions
 		if value.kind is in KindFacts.NameSteps and value.texts(0) is name
 			isLoad = value.kind is InstructionType.LoadVariableToRegister
-			if (isLoad then IsSafeRead(index, name, depth) else IsOwnStore(index, name, depth, seed)) is false
+			isKept = isLoad then OwnedCapture(function).IsReadLater(index, write) or IsSafeRead(
+				index, name, depth
+			) else IsOwnStore(index, name, depth, seed)
+			if isKept is false
 				return false
 	true
 IsOwnStore(at Number, name Text, depth Number, seed Text) Boolean
@@ -241,10 +244,19 @@ IsMember(at Number, register Number) Boolean
 IsLeaked(at Number, register Number, depth = 0) Boolean
 	Ownership(OwnedSlot.Owner.function).IsLeaked(4, 1) is false
 	Ownership(FreshSlots.Taken.function).IsLeaked(2, 1)
-	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
-	Ownership(OwnedCapture.EscapedByBox).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
+	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_set") is "strict_dictionary_set_owned"
+	Ownership(OwnedCapture.EscapedByBox).Grower(5, "strict_dictionary_set") is "strict_dictionary_set_owned"
+	Ownership(OwnedCapture(OwnedCapture.EscapedByList).InLoop).Grower(
+		6, "strict_dictionary_set"
+	) is "strict_dictionary_set"
+	Ownership(OwnedCapture(OwnedCapture.EscapedByBox).InLoop).Grower(
+		6, "strict_dictionary_set"
+	) is "strict_dictionary_set"
+	Ownership(OwnedCapture(Shared).InLoop).Grower(7, "strict_dictionary_add") is "strict_dictionary_add"
 	Ownership(OwnedCapture.ConstantDictCall).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
-	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_remove") is "strict_dictionary_remove"
+	Ownership(OwnedCapture(OwnedCapture.EscapedByList).InLoop).Grower(
+		6, "strict_dictionary_remove"
+	) is "strict_dictionary_remove"
 	entry = function.method.instructions(at)
 	isKind = OwnedCapture(function).IsLeakedKind(at, register)
 	isInvoke = entry.kind is InstructionType.Invoke
@@ -264,7 +276,7 @@ Grown(at Number) Text
 	helper is in Growers and isStored and stored.texts(0) is name then name else ""
 Grower(at Number, helper Text) Text
 	Ownership(Growing).Grower(6, "strict_dictionary_add") is "strict_dictionary_add_owned"
-	Ownership(Shared).Grower(6, "strict_dictionary_add") is "strict_dictionary_add"
+	Ownership(Shared).Grower(6, "strict_dictionary_add") is "strict_dictionary_add_owned"
 	Ownership(numberReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add_owned"
 	Ownership(heapReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add"
 	Ownership(OwnedDictionary.ConsumedFresh).Grower(7, "strict_dictionary_set") is "strict_dictionary_set_owned"
@@ -274,7 +286,7 @@ Grower(at Number, helper Text) Text
 	Ownership(FreshSlots.Telling).Grower(8, "strict_dictionary_add") is "strict_dictionary_add_owned"
 	Ownership(FreshSlots.Handing).Grower(8, "strict_dictionary_add") is "strict_dictionary_add"
 	grown = Grown(at)
-	grown is not "" and IsOwned(grown) then helper + "_owned" else helper
+	grown is not "" and IsOwned(grown, write = at) then helper + "_owned" else helper
 Load(at Number, register Number) Text
 	Ownership(Dying.Seeding).Load(1, 0) is "start"
 	Ownership(Dying.Seeding).Load(4, 0) is "listResult0"
