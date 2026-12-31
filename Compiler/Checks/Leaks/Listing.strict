@@ -1,0 +1,10 @@
+has logger
+constant turns = 20000
+Run
+	mutable total = 0
+	for turns
+		total = total + Directory.Files("Compiler/Checks/" + index + "/../Outside").Length
+	again = Directory.Files("Compiler/Checks/Outside")
+	Process.Collect
+	isListed = total / turns is again.Length and again.Length > 9
+	logger.Log("Listed " + isListed + ", names " + again.First.StartsWith("Compiler"))
