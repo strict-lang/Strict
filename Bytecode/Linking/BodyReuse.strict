@@ -8,17 +8,19 @@ constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
 constant constantPrefix = "constant "
 constant ConstantKey = "const|"
 constant NativeKey = "native|"
+constant AffectedKey = "affected|"
 constant typesText = " types)"
+constant ofText = " of "
 constant helloSignature = "Strict/Bytecode/HelloLogger:"
+constant maxAffected = 128
 ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
 		return Empty
 	started = Process.Elapsed
-	affected = Affected
 	seeded = FrontProfile.Seed(entries.First, entries, signatures)
-	round = BodyReuse(linker, seeded, signatures, priorMain, affected).Linked
-	compiled = round.entries.Length > 0 then "(" + affected.Length + " of " + entries.Length + typesText else "refused"
+	round = BodyReuse(linker, seeded, signatures, priorMain, edited).Linked
+	compiled = round.entries.Length > 0 then "(" + edited.Length + ofText + entries.Length + typesText else "refused"
 	Phases.Report("Frontend / kept link " + compiled, started)
 	round
 OfMain LinkRound slow
@@ -27,7 +29,7 @@ OfMain LinkRound slow
 	if edited.Length is 0
 		return Linked
 	if linker.SourcePath(linker.main.fullName) is not in edited
-		return Empty
+		return OfAffected
 	started = Process.Elapsed
 	completed = MethodAlignment(
 		priorMain, linker.Complete(entries, LinkRound(linker, entries, signatures).Targets.Unique).First
@@ -38,9 +40,41 @@ OfMain LinkRound slow
 	round = BodyReuse(value, entries = given, priorMain = completed).Linked
 	Phases.Report("Frontend / kept link with main file (" + round.entries.Length + typesText, started)
 	round
-Affected Texts slow
-	Sample.Affected.Length is 0
-	edited
+OfAffected LinkRound slow
+	Sample.OfAffected.entries.Length is 0
+	BodyReuse(Sample, edited = List(Text) + "A.strict").OfAffected.entries.Length is 0
+	started = Process.Elapsed
+	prepared = LinkCalls.Prepare(
+		linker.packages.Length is 0 and linker.main.typeNames.Length > 0 then Linker(
+			linker, packages = MethodGroups.Packages(linker.main.typeNames)
+		) else linker,
+		entries,
+		signatures
+	)
+	mutable changed = Dictionary(Text, Boolean)
+	for entries
+		path = prepared.SourcePath(value.Name)
+		if path is in edited or FileCompiler.Normalize(path) is in edited
+			changed(value.Name) = true
+	affected = InlinedMemory.Empty.Affect(entries, changed)
+	round = affected.Length > 0 and affected.Length <= maxAffected then RebuildAffected(prepared, affected) else Empty
+	Phases.Report(
+		"Frontend / affected (" + affected.Length + ofText + entries.Length + typesText,
+		started
+	)
+	round
+RebuildAffected(prepared Linker, affected Dictionary(Text, Boolean)) LinkRound slow
+	clean = Linker(prepared, Homes = Dictionary(Text, TypeEntry))
+	compiled = Recompile(clean, Chosen(clean, affected))
+	mutable built = List(Mutable(TypeEntry)) + entries.First
+	for signatures
+		prior = entries(index + 1)
+		next = value is in compiled then Pick(clean, value, prior.Name, compiled(value)) else prior
+		if next.Name is "" or next.methods.Length < prior.methods.Length
+			return Empty
+		built.Add(next)
+	round = HomeGrowth.CompleteMain(LinkRound(clean, built, signatures))
+	round.Unresolved.Length > 0 then Empty else ChangedTypes.ReuseRound(round, affected, edited)
 Linked LinkRound slow
 	Sample.Linked.entries.Length is 0
 	if entries.Length < 2 or entries.Length is not signatures.Length + 1 or FitsMain(entries.First, priorMain) is false
@@ -70,7 +104,7 @@ NextEntry(prepared Linker, signature Text, prior TypeEntry, compiled Dictionary(
 		prepared, signature, prior.Name, compiled(signature)
 	) else prepared.Known(signature)
 	MethodAlignment(prior, next).Align
-Chosen(prepared Linker) Texts
+Chosen(prepared Linker, affected = Dictionary(Text, Boolean)) Texts
 	Sample.Chosen(Linker.Sample).Length is 0
 	BodyReuse(Sample, signatures = List(Text) + helloSignature).Chosen(Linker.Sample) is List(Text) + helloSignature
 	BodyReuse(Sample, signatures = List(Text) + helloSignature).Chosen(
@@ -79,9 +113,14 @@ Chosen(prepared Linker) Texts
 	BodyReuse(Sample, signatures = List(Text) + helloSignature, edited = List(Text) + "A.strict").Chosen(
 		Linker.Sample
 	).Length is 0
+	prefix = FolderName(prepared.main.fullName).Folder
 	for signatures
-		isEdited = edited.Length > 0 and prepared.SourcePath(Signature(value).Type) is in edited
-		if isEdited or edited.Length is 0 and value is not in prepared.Known
+		kind = Signature(value).Type
+		local = kind.StartsWith(prefix) then kind.Substring(prefix.Length) else kind
+		isEdited = affected.Length > 0 then kind is in affected or local is in affected else (
+			edited.Length > 0 and prepared.SourcePath(kind) is in edited
+		)
+		if isEdited or affected.Length is 0 and edited.Length is 0 and value is not in prepared.Known
 			value
 Recompile(prepared Linker, chosen Texts) Dictionary(Text, TypeEntry) slow
 	Sample.Recompile(Linker.Sample, List(Text)).Length is 0
@@ -122,9 +161,41 @@ FitsMain(entry TypeEntry, last TypeEntry) Boolean
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
-	if prior.Name is not next.Name or MethodAlignment.HasSameShape(prior.members, next.members) is false
+	Sample.Fits(
+		TypeEntry("A", List(MemberEntry) + MemberEntry.Preset(7), List(MethodEntry)),
+		TypeEntry("A", List(MemberEntry) + MemberEntry.Preset(8), List(MethodEntry))
+	) is false
+	Sample.Fits(
+		TypeEntry(
+			"A",
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry(
+				StructLanes.Validating.Name,
+				List(MemberEntry),
+				MethodAlignment.NoType,
+				List(InstructionEntry) + InstructionEntry.LoadNumber(0, 9)
+			)
+		),
+		TypeEntry(
+			"A",
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry(
+				StructLanes.Validating.Name,
+				List(MemberEntry),
+				MethodAlignment.NoType,
+				List(InstructionEntry) + InstructionEntry.LoadNumber(0, 2)
+			)
+		)
+	) is false
+	if prior.Name is not next.Name or prior.members is not next.members
 		return false
 	if MethodAlignment(prior, next).Fits is false
+		return false
+	if BinaryLinks.User.Matching(prior, StructLanes.Validating.Name) is not BinaryLinks.User.Matching(
+		next, StructLanes.Validating.Name
+	) or BinaryLinks.User.Matching(prior, Implicit.From) is not BinaryLinks.User.Matching(
+		next, Implicit.From
+	)
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
 ConstantsOf(path Text) Text
@@ -148,7 +219,7 @@ RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictio
 	BodyReuse.RecordConstants(List(Text) + "a", recorded, List(Text) + "a")("const|a") is ""
 	mutable next = Dictionary(Text, Text)
 	for prior
-		if value.Key.StartsWith(ConstantKey) is false
+		if value.Key.StartsWith(ConstantKey) is false and value.Key is not AffectedKey
 			next(value.Key) = value.Value
 	constants = ReadConstants(sources, prior, paths)
 	for sources

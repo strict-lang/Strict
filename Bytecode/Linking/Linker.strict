@@ -209,7 +209,11 @@ SourcePath(type Text) Text
 	Sample.IsNative("Strict/Directory", "Exists")
 	Sample.SourcePath("Strict/Process") is "./Process.strict"
 	Linker(Sample, Sourced = Placed).SourcePath("Strict/Tripling") is "/elsewhere/Tripling.strict"
-	key = strict + SourceName(type)
+	base = type.IndexOf("(") < 0 then type else type.Substring(0, type.IndexOf("("))
+	own = base.IndexOf("/") < 0 and main.fullName.IndexOf("/") > 0 then FolderName(
+		main.fullName
+	).Folder + SourceName(type) else ""
+	key = base is in calls.paths then base else (own is in calls.paths then own else strict + SourceName(type))
 	if key is in calls.paths
 		return calls.paths(key)
 	local = "./" + SourceName(type) + strictExtension

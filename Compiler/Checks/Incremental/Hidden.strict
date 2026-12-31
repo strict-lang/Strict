@@ -48,3 +48,65 @@ constant Moved = (
 	),
 	("*Score.strict:line 10", scoreFile, counted)
 )
+constant eqHelperFile = "Helper.strict"
+constant eqHelper = Text.Combine((
+	"has boxes = 1",
+	"constant Offset = 10",
+	"Shift(x Number) Number",
+	"\tHelper(9).Shift(1) is 20",
+	"\tx + Offset + boxes"
+), "\n")
+constant eqMain = "has logger\nRun\n\tlogger.Log(\"\" + Helper(9).Shift(1))"
+constant eqType = Text.Combine((
+	"has boxes = 1\nhas extra = \"hello\"\nconstant Offset = 10",
+	"Shift(x Number) Number\n\tHelper(9).Shift(1) is 25\n\tx + Offset + boxes + extra.Length"
+), "\n")
+constant Equivalence = (
+	("20", eqHelperFile, eqHelper, "Main.strict", eqMain),
+	("30", eqHelperFile, eqHelper.Replace("10", "20").Replace("is 20", "is 30")),
+	("21", eqHelperFile, eqHelper.Replace("is 20", "is 21").Replace("x + Offset + boxes", "x * 2 + Offset + boxes")),
+	("22", eqHelperFile, eqHelper.Replace("is 20", "is 22").Replace("x + Offset + boxes", "x * 3 + Offset + boxes")),
+	("25", eqHelperFile, Text.Combine((
+		"has boxes = 1\nhas extra = 5\nconstant Offset = 10",
+		"Shift(x Number) Number\n\tHelper(9).Shift(1) is 25\n\tx + Offset + boxes + extra"
+	), "\n")),
+	("25", eqHelperFile, eqType),
+	(
+		"25",
+		eqHelperFile,
+		eqType.Replace("Shift(x Number)", "Moved(x Number)").Replace(".Shift(1)", ".Moved(1)"),
+		"Main.strict",
+		eqMain.Replace(".Shift(1)", ".Moved(1)")
+	),
+	(
+		"!ReturnTypeMismatch",
+		eqHelperFile,
+		eqType.Replace("Shift(x Number)", "Moved(x Number)").Replace(".Shift(1)", ".Moved(1)").Replace(
+			"extra.Length", "extra"
+		)
+	),
+	("20", eqHelperFile, eqHelper, "Main.strict", eqMain),
+	(
+		"8",
+		"Extra.strict",
+		"has e = 7\nGet Number\n\te",
+		"Middle.strict",
+		"has extra = Extra\nGet Number\n\textra.Get",
+		"Holder.strict",
+		"has n Number\nhas middle = Middle\nSum Number\n\tn + middle.Get",
+		"Main.strict",
+		"has logger\nRun\n\tlogger.Log(Holder(1).Sum)"
+	),
+	("10", "Extra.strict", "has e = 9\nGet Number\n\te"),
+	("23", "Extra.strict", "has e = 11\nGet Number\n\te * 2"),
+	("22", "Extra.strict", "constant Base = 11\nhas e = Base\nGet Number\n\te * 2 - 1"),
+	(
+		"6",
+		"Extra.strict",
+		"has e Number with value < 9\nGet Number\n\te",
+		"Middle.strict",
+		"has extra = Extra(5)\nGet Number\n\textra.Get"
+	),
+	("*ConstraintNotMet", "Extra.strict", "has e Number with value < 2\nGet Number\n\te"),
+	("20", eqHelperFile, eqHelper, "Main.strict", eqMain)
+)

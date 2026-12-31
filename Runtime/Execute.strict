@@ -272,7 +272,10 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 		true,
 		judged,
 		isChecked = isPrechecked,
-		vault = isSavingHomes then vault else LinkVault(vault, isSavingHomes = false),
+		vault = LinkVault(
+			isSavingHomes then vault else LinkVault(vault, isSavingHomes = false),
+			isAffected = BodyReuse.AffectedKey is in constantLines
+		),
 		edited = editedFiles
 	)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)

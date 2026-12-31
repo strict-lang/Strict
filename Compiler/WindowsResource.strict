@@ -50,6 +50,7 @@ Script Text
 	(File(icon).Exists then "GLFW_ICON ICON \"" + full + "\"\n" else "") + Manifest + "\n" + Details + "\n// " + Mark(icon)
 Mark(icon Text) Text
 	File(Detailed.base + rcExtension).Write("abc") is not Error and plain.Mark(Detailed.base + rcExtension) is "96354"
+	File(Detailed.base + rcExtension).Write("abd") is not Error and plain.Mark(Detailed.base + rcExtension) is not "96354"
 	plain.Mark("Missing.ico") is ""
 	File(icon).Exists then HashCode(File(icon).ReadBytes).number to Text else ""
 Details Text

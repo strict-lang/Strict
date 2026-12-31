@@ -57,7 +57,7 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty, reason = "") Number
 	cached = compiler.cached
 	answer = compiler.answer
 	if result is 0 and ToldSlow.Judge(TestCodegen.SlowStep * compiler.late) is TestCodegen.SlowStep * compiler.late
-		cache.Save(inputs)
+		cache.Save(inputs, reusedFiles)
 		UntestedFiles(files, rest(1)).Tell(
 			reason is "no cache" and cache.command is buildVerb and NativeCompiler.IsPlain(rest)
 		)

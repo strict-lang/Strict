@@ -38,6 +38,7 @@ constant file = "File"
 constant loggerText = "Logger"
 constant strictExtension = ".strict"
 constant strictNumber = "Strict/Number"
+constant OwnFolder = "Strict/Project/"
 constant mutableText = "Mutable("
 Names EntryNames
 	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", TypeName.None, "Hi")
@@ -210,7 +211,8 @@ Source Text
 	TypeEntry("Strict/../Two/B/Two_B_Choice", List(MemberEntry), List(MethodEntry)).Source is "../Two/B/Choice.strict"
 	TypeEntry("Strict/Script_same", List(MemberEntry), List(MethodEntry)).Source is "same.strict"
 	TypeEntry("Strict/S6_line/Dep", List(MemberEntry), List(MethodEntry)).Source is "S6_line/Dep.strict"
-	folder = Name.IndexOf("/") + 1
+	TypeEntry("Strict/Project/Range", List(MemberEntry), List(MethodEntry)).Source is "Range.strict"
+	folder = Name.StartsWith(OwnFolder) then OwnFolder.Length else Name.IndexOf("/") + 1
 	place = Name.LastIndexOf("/") + 1
 	renamed = Name.LastIndexOf("_") + 1
 	if renamed <= place

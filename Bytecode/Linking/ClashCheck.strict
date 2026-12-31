@@ -189,6 +189,13 @@ Chosen(root Text, source Text, files Texts) Texts slow
 	constant crates = ("./A/Crate.strict", "./B/Crate.strict", "./List.strict")
 	ClashCheck.Chosen(".", "./List.strict", crates) is crates
 	ClashCheck.Chosen(".", "./List.strict|./B/Crate.strict", crates) is (crates(1), crates(0), crates.Last)
+	ClashCheck.Chosen(".", "./List.strict|./B/Crates.strict", crates) is (crates(1), crates(0), crates.Last)
+	ClashCheck.Chosen(".", "./List.strict|./B/Missing.strict", crates) is crates
 	placed = source.Split("|")
-	ahead = placed.Slice(1, placed.Length - 1)
+	mutable ahead = List(Mutable(Text))
+	for Range(1, placed.Length)
+		single = placed(value).Replace("s" + strictExtension, strictExtension)
+		file = placed(value) is in files then placed(value) else single
+		if file is in files and file is not in ahead
+			ahead.Add(file)
 	ahead + (InferenceDisk(root).ChosenFiles(placed.First, files) - ahead)

@@ -91,8 +91,8 @@ Matches(lines Texts) Boolean
 		if LinkStamp.IsSame(rest, path, lines(position + 1), Value(path)) is false
 			return false
 	true
-Save(inputs Texts)
-	if IsEnabled and Intermediates.Stage(Process.Variable(strictStage)) is "" and Matches(inputs)
+Save(inputs Texts, isVerified = false)
+	if IsEnabled and Intermediates.Stage(Process.Variable(strictStage)) is "" and (isVerified or Matches(inputs))
 		before = Process.Elapsed
 		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
 		Phases.Report("Build stamp write", before)

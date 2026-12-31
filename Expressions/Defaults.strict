@@ -257,6 +257,8 @@ Mark(scope Scope) Scope
 	Defaults(("has Size", "Wide Number", "\tWidth")).Mark(Scope("a", "b")).TypeOf("Wide shorts") is "Width"
 	constant twins = ("has count Number", "Bank(texts) Number", "\ttexts.Length", "Bank(number) Number", "\tcount")
 	Defaults(twins).Mark(Scope("a", "b")).names is ("a", "BankOverload1 needs")
+	constant filling = twins + ("Fill(times Number) Number", "\tBank((\"a\", \"b\")) * times", "Pour Number", "\tBank(2)")
+	Defaults(filling).Mark(Scope("a", "b")).names.Slice(1, 3) is ("BankOverload1 needs", "Pour needs", "Fill shorts")
 	apart = Namesakes(lines, ChangedParameters(lines).Headers).Apart
 	mutable added = scope
 	for Defaults(apart).Needing

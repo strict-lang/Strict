@@ -17,8 +17,9 @@ Swapped(old Text, next Text) EditedParts
 	kept.Swapped(going, longer).Swapped(longer, going).parts.known is kept.parts.known
 	kept.Swapped(going, going.Replace("@B()", "@C()")).Refused is "OutlineChanged"
 	kept.Swapped("  x", longer).Refused is notFunctions
-	before = Functions(old)
-	after = Functions(next)
+	pair = Trim(old, next)
+	before = Functions(pair.First)
+	after = Functions(pair.Last)
 	reason = Refusal(before, after)
 	if reason is not ""
 		return EditedParts(parts, reason)
@@ -194,3 +195,16 @@ Gap(at Number) Range
 	kept.Gap(0) is Range(0, 3) and kept.Gap(1) is Range(7, 7) and kept.Gap(2) is Range(10, 11)
 	first = at is 0 then 0 else parts.ends(at - 1) + 1
 	Range(first, at < parts.starts.Length then parts.starts(at) else parts.split.lines.Length)
+Trim(old Text, next Text) Texts
+	constant cachedSuffix = "\n" + MlirSplit.Visible + "@cA(0) : f64\n  func.func private @ACached() {\n    return %r\n  }"
+	EditedParts.Trim(going + cachedSuffix, longer + cachedSuffix) is (going, longer)
+	EditedParts.Trim(going, longer) is (going, longer)
+	was = (old + next).IndexOf("\n" + MlirSplit.Visible) >= 0 then old.Split("\n") else List(Text)
+	now = was.Length > 0 then next.Split("\n") else List(Text)
+	mutable cut = 0
+	for Range(1, was.Length.Minimum(now.Length).Maximum(1))
+		if was(was.Length - value) is not now(now.Length - value)
+			return (Text.Combine(was.Slice(0, was.Length - cut), "\n"), Text.Combine(now.Slice(0, now.Length - cut), "\n"))
+		if was(was.Length - value - 1) is "  }" and was(was.Length - value).StartsWith(MlirSplit.Visible)
+			cut = value
+	(old, next)

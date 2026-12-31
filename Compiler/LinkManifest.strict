@@ -26,7 +26,7 @@ Stamps(paths Texts, isContent Boolean) Texts
 	for paths
 		if isContent and value.EndsWith(".exe") is false
 			value + "=" + CacheReason.FileTextStamp(value)
-		else if isContent
+		else if isContent and value is not Process.Current.executable
 			value + "=" + BinaryStamp(value)
 		else
 			file = File(value)

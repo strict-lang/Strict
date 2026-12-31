@@ -390,7 +390,7 @@
   }
   // only Windows needs more than the driver to know what other programs hold on the GPU
   // no CUDA here, the GPU lock (strict_gpu_lock_take) is always free
-  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr) -> i64 {
+  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr, %name: !llvm.ptr) -> i64 {
     %free = arith.constant -1 : i64
     return %free : i64
   }
@@ -744,6 +744,11 @@
   ^close(%state: i32):
     %closed = llvm.call @close(%descriptor) : (i32) -> i32
     return %state : i32
+  }
+  // an open file never keeps another process from writing here
+  func.func private @strict_file_held(%attempt: i32, %name: !llvm.ptr) -> i1 {
+    %false = arith.constant false
+    return %false : i1
   }
   // true when no file is left at name, a missing one too
   func.func private @strict_file_removed(%name: !llvm.ptr) -> i1 {

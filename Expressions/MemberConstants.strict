@@ -42,6 +42,16 @@ constant Files = ("Sound.strict", "Sounds.strict", "Mixed.strict", "Levels.stric
 constant Sounds = TypeShape("constant A = Sound(\"a\")", "constant B = Sound(\"b\")")
 constant Mixed = TypeShape("constant A = Sound(\"a\")", "constant B = 2")
 constant Sizing = MemberConstants(ArgumentTypes.Sizing.inference)
+constant empty = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant Placed = MemberConstants(
+	TypeInference(
+		KnownTypes(
+			(TypeName.Dictionary, TypeName.Number, "B/Item"), empty, empty, empty,
+			Dictionary((TypeName.Dictionary, 0), (TypeName.Number, 1), ("B/Item", 2))
+		),
+		empty
+	)
+)
 constant Mapping = MemberConstants(ResolveCheck.Inference(("Number.strict", "Boolean.strict", "Text.strict", "Dictionary.strict")))
 constant mismatch = "ArgumentTypeMismatch: "
 constant misgiven = FileCheck.Parse("Count(size = \"a\")")
@@ -167,10 +177,12 @@ Pair(call Node, scope Scope, current Scope) Text
 	Mapping.Pair(FileCheck.Parse("Dictionary(rows)"), Scope("rows", "Dictionary(Text, Number)"), typed) is ""
 	Mapping.Pair(FileCheck.Parse("Dictionary((\"p\", 5))"), typed, typed) is ""
 	Mapping.Pair(FileCheck.Parse("Dictionary(Text, Number)"), typed, typed) is ""
+	Placed.Pair(FileCheck.Parse("Dictionary(Number, B/Item)"), typed, typed) is ""
 	Sizing.Pair(FileCheck.Parse("Dictionary(\"p\", 5)"), typed, Scope(TypeName.Dictionary, "Number")) is ""
 	isNamed = scope.TypeOf(call.text) + current.TypeOf(call.text) is not ""
 	isMade = call.Kind is NodeKind.Call and call.text is TypeName.Dictionary and isNamed is false
-	if isMade is false or Instantiation(inference.types).IsTypeName(call, scope)
+	placed = isMade then TypePaths(inference).Rewrite(call, scope, current) else call
+	if isMade is false or Instantiation(inference.types).IsTypeName(placed, scope)
 		return isNamed then "" else Size(call, scope) + Enumerate(call, scope, current)
 	for call.children
 		type = Composition(inference.types).Unwrap(inference.TypeOf(value, scope, current))

@@ -1,37 +1,53 @@
 has logger
 constant own = "/Own"
 constant script = "Main.strict"
-constant told = "owna near7 barn72"
+constant stand = "Shop/Stand.strict"
+constant sold = "barn5 shopa barn6"
+constant logging = "has logger\nRun\n\tlogger.Log("
+constant told = "owna near7 barn72 barn5 b1970-01-01"
 constant asking = "Ask Text\n\t"
 constant marking = "Place Text\n\t"
 constant texted = "has label Text\n" + marking
 constant counted = "has inner Number\n" + marking
+constant calls = "Mug(\"a\").Place + \" \" + MugLender.Ask + \" \" + Carrier.Ask + \" \" + Barn/Jar(5).Place + \" \" + Dated"
+constant dated = "Dated Text\n\tspans = (Duration(\"a\"), Duration(\"b\"))\n\tspans(1).word + Time(0).IsoDate"
+constant selling = "Barn/Jar(5).Place + \" \" + Jar(\"a\").Place + \" \" + "
+constant rows = "Dictionary((\"a\", List(Barn/Jar) + Barn/Jar(6)))"
+constant kept = (
+	("/Near/Shed/MugLender.strict", asking + "Mug(7).Place"),
+	("/Near/Yard/Mug.strict", counted + "\"near\" + inner"),
+	(own + "/Barn/Mug.strict", texted + "\"own\" + label"),
+	(own + "/Barn/Jar.strict", counted + "\"barn\" + inner"),
+	(own + "/Barn/Carrier.strict", asking + "(Jar(72), Jar(3))(0).Place"),
+	(own + "/Jar.strict", texted + "\"root \" + label"),
+	(own + "/Shop/Jar.strict", texted + "\"shop\" + label"),
+	(own + "/" + stand, logging + selling + rows + "(\"a\").First.Place)"),
+	(own + "/Duration.strict", "has word Text"),
+	(own + "/" + script, logging + calls + ")\n" + dated)
+)
 Run slow
 	home = Directory.Current
 	tool = TypeSource.Absolute(CheckTests.Tool)
 	folder = Directory.Temporary + "/NamesakeChecks_" + Process.Id
 	Write(folder)
 	Directory.Change(folder + own)
-	ran = CheckPaths.Expect(tool, "run " + script, 0, told)
-	built = CheckPaths.Expect(tool, "build " + script, 0, "")
-	answered = built is "" then CheckPaths.Expect("./Main", "", 0, told) else built
+	problem = Judge(tool, script, told) + Judge(tool, stand, sold)
 	NamesakeTests(tool).Judge
 	Directory.Change(home)
-	Finish(ran + answered, folder)
+	Finish(problem, folder)
+Judge(tool Text, file Text, wanted Text) Text slow
+	CheckNamesakes.Judge("obj/output/NoTool", script, told) is not ""
+	ran = CheckPaths.Expect(tool, "run " + file, 0, wanted)
+	built = CheckPaths.Expect(tool, "build " + file, 0, "")
+	ran + (built is "" then CheckPaths.Expect("./" + file.Replace(".strict", ""), "", 0, wanted) else built)
 Write(folder Text) slow
 	CheckNamesakes.Write("obj/output/Namesakes") is not Error
 	File("obj/output/Namesakes/Near/Yard/Mug.strict").ReadLines.Length is 3
 	Directory.Delete("obj/output/Namesakes") is not Error
 	for ("/Near", own)
 		Directory.Create(folder + value + "/.git")
-	File(folder + "/Near/Shed/MugLender.strict").Write(asking + "Mug(7).Place")
-	File(folder + "/Near/Yard/Mug.strict").Write(counted + "\"near\" + inner")
-	File(folder + own + "/Barn/Mug.strict").Write(texted + "\"own\" + label")
-	File(folder + own + "/Barn/Jar.strict").Write(counted + "\"barn\" + inner")
-	File(folder + own + "/Barn/Carrier.strict").Write(asking + "(Jar(72), Jar(3))(0).Place")
-	File(folder + own + "/Jar.strict").Write(texted + "\"root \" + label")
-	constant shown = "Mug(\"a\").Place + \" \" + MugLender.Ask + \" \" + Carrier.Ask"
-	File(folder + own + "/" + script).Write("has logger\nRun\n\tlogger.Log(" + shown + ")")
+	for kept
+		File(folder + value(0)).Write(value(1))
 Finish(problem Text, folder Text) slow
 	CheckNamesakes.Finish("bad", "obj/output/NoNamesakes") is Error("NamesakeCheck:bad")
 	Directory.Delete(folder)

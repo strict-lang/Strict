@@ -4077,7 +4077,8 @@
     func.call @strict_gc_left_init(%hostBytes) : (i64) -> ()
     %budgetShift = arith.constant 7 : i64
     %hostShare = arith.shrui %hostBytes, %budgetShift : i64
-    %budget = arith.maxui %hostShare, %usualThreshold : i64
+    %hostBudget = arith.maxui %hostShare, %usualThreshold : i64
+    %budget = func.call @strict_gc_budget_shared(%hostBudget) : (i64) -> i64
     %budgetSlot = llvm.mlir.addressof @strict_gc_budget : !llvm.ptr
     llvm.store %budget, %budgetSlot : i64, !llvm.ptr
     %usualYoung = arith.constant 67108864 : i64
@@ -24317,6 +24318,32 @@
   llvm.mlir.global internal constant @strict_threads_name("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00STRICT_THREADS\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_serve_threads_name("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00STRICT_SERVE_THREADS\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal constant @strict_threads_refused("Error: StrictThreadsMustBeOneToProcessors: STRICT_THREADS is %s, this computer has %lld logical processors\0A\00") : !llvm.array<108 x i8>
+  // the heap a program fills before it collects: tests running side by side are each told their share of the threads
+  // (strict_tool_share), 16 of them filled 16 times 1/128 of the memory of a big machine with garbage (18 GB); 16 MB for
+  // each thread it was given, at least 64 MB, never more than without STRICT_THREADS
+  func.func private @strict_gc_budget_shared(%budget: i64) -> i64 {
+    %nameLengths = llvm.mlir.addressof @strict_threads_name : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %text = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isSet = llvm.icmp "ne" %text, %null : !llvm.ptr
+    cf.cond_br %isSet, ^given, ^whole
+  ^given:
+    %most = arith.constant 512 : i64
+    %none = arith.constant 0 : i64
+    %threads = func.call @strict_threads_chosen(%text, %most) : (!llvm.ptr, i64) -> i64
+    %isTaken = arith.cmpi sgt, %threads, %none : i64
+    cf.cond_br %isTaken, ^shared, ^whole
+  ^shared:
+    %each = arith.constant 16777216 : i64
+    %least = arith.constant 67108864 : i64
+    %own = arith.muli %threads, %each : i64
+    %enough = arith.maxui %own, %least : i64
+    %share = arith.minui %enough, %budget : i64
+    return %share : i64
+  ^whole:
+    return %budget : i64
+  }
   // how many threads a STRICT_THREADS text asks for: 0 the default (also an empty text), -1 when it is no number or not
   // between 1 and the logical processors (TestBudget.Threads asks the same, no thread is started)
   func.func private @strict_threads_chosen(%text: !llvm.ptr, %processors: i64) -> i64 {
@@ -28046,16 +28073,25 @@
     %file = func.call @strict_file_opened(%path, %mode) : (f64, !llvm.ptr) -> !llvm.ptr
     return %file : !llvm.ptr
   }
-  // opens with the mode ("wbN" or "abN"), creating missing folders of the path when the first try fails
+  // opens with the mode ("wbN" or "abN"), tried again briefly while another process holds the file, creating missing
+  // folders of the path when that fails
   func.func private @strict_file_opened(%path: f64, %mode: !llvm.ptr) -> !llvm.ptr {
     %zero = arith.constant 0.0 : f64
     %nothing = arith.constant 0 : i64
+    %first = arith.constant 0 : i32
+    %once = arith.constant 1 : i32
     %full = func.call @strict_folder_joined(%path) : (f64) -> f64
     %name = func.call @strict_name_whole(%full) : (f64) -> !llvm.ptr
+    cf.br ^open(%first : i32)
+  ^open(%attempt: i32):
     %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %failed = llvm.icmp "eq" %file, %null : !llvm.ptr
-    cf.cond_br %failed, ^folders, ^done(%file : !llvm.ptr)
+    cf.cond_br %failed, ^refused, ^done(%file : !llvm.ptr)
+  ^refused:
+    %next = arith.addi %attempt, %once : i32
+    %isHeld = func.call @strict_file_held(%next, %name) : (i32, !llvm.ptr) -> i1
+    cf.cond_br %isHeld, ^open(%next : i32), ^folders
   ^folders:
     %length = func.call @strict_parent_length(%name) : (!llvm.ptr) -> i64
     %hasParent = arith.cmpi sgt, %length, %nothing : i64
@@ -30420,6 +30456,129 @@
   // the PTX module of the program, loaded once (the newer PTX, the one for older GPUs when the driver rejects it, then
   // strict_gpu_older is 1)
   llvm.mlir.global internal @strict_gpu_older(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_gpu_load_name("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00StrictGpu%d.lock\00") : !llvm.array<33 x i8>
+  llvm.mlir.global internal @strict_gpu_load_lock(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_gpu_load_ending("ed\00") : !llvm.array<3 x i8>
+  llvm.mlir.global internal constant @strict_gpu_load_writing("wb\00") : !llvm.array<3 x i8>
+  llvm.mlir.global internal @strict_gpu_load_mark(dense<0> : tensor<600xi8>) : !llvm.array<600 x i8>
+  func.func private @strict_gpu_load_hash(%ptx: !llvm.ptr) -> !llvm.ptr {
+    %one = arith.constant 1 : i64
+    %stem = llvm.getelementptr %ptx[5] : (!llvm.ptr) -> !llvm.ptr, i8
+    %stemLength = llvm.call @strlen(%stem) : (!llvm.ptr) -> i64
+    %hashAt = arith.addi %stemLength, %one : i64
+    %hash = llvm.getelementptr %stem[%hashAt] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    return %hash : !llvm.ptr
+  }
+  // whether the driver compiled the kernels of this hash before, by the file beside the lock at the path in buffer
+  func.func private @strict_gpu_load_known(%buffer: !llvm.ptr, %hash: !llvm.ptr) -> i1 {
+    %mark = llvm.mlir.addressof @strict_gpu_load_mark : !llvm.ptr
+    %length = llvm.call @strlen(%buffer) : (!llvm.ptr) -> i64
+    %copied = llvm.call @memcpy(%mark, %buffer, %length) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %end = llvm.getelementptr %mark[%length] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %ending = llvm.mlir.addressof @strict_gpu_load_ending : !llvm.ptr
+    %endingBytes = arith.constant 3 : i64
+    %ended = llvm.call @memcpy(%end, %ending, %endingBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %modeLengths = llvm.mlir.addressof @strict_gpu_reading : !llvm.ptr
+    %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %file = llvm.call @fopen(%mark, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %text = func.call @strict_gpu_file_text(%file) : (!llvm.ptr) -> !llvm.ptr
+    %order = llvm.call @strcmp(%text, %hash) : (!llvm.ptr, !llvm.ptr) -> i32
+    llvm.call @free(%text) : (!llvm.ptr) -> ()
+    %same = arith.constant 0 : i32
+    %isKnown = arith.cmpi eq, %order, %same : i32
+    return %isKnown : i1
+  }
+  // the first program with new kernels lets the driver compile them (up to 3.7 GB for the ones of NeuralNetworks), others
+  // with the same ones wait for its lock and take them from the driver's cache: 8 tests of a folder starting together
+  // needed 30 GB. The lock is one of 64 by the hash of the kernels, code without one (embedded, cubins) needs none; the
+  // hash stays in a file beside it (its name with ed), then nobody waits again, queued loads from the cache cost each of
+  // 8 programs up to 1 s. Waiting ends after STRICT_GPU_WAIT seconds and when the program ends
+  func.func private @strict_gpu_load_begin(%ptx: !llvm.ptr) {
+    %none = arith.constant 0 : i64
+    %first = llvm.load %ptx : !llvm.ptr -> i8
+    %hashMark = arith.constant 104 : i8
+    %isHashed = arith.cmpi eq, %first, %hashMark : i8
+    cf.cond_br %isHashed, ^named, ^done
+  ^named:
+    %hashText = func.call @strict_gpu_load_hash(%ptx) : (!llvm.ptr) -> !llvm.ptr
+    %hash = llvm.call @atoll(%hashText) : (!llvm.ptr) -> i64
+    %mask = arith.constant 63 : i64
+    %place = arith.andi %hash, %mask : i64
+    %number = arith.trunci %place : i64 to i32
+    %size = arith.constant 600 : i64
+    %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %room = arith.constant 40 : i64
+    %name = llvm.alloca %room x i8 : (i64) -> !llvm.ptr
+    %formatLengths = llvm.mlir.addressof @strict_gpu_load_name : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %printed = llvm.call @strict_print_integer(%name, %room, %format, %number) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %waitLimit = func.call @strict_gpu_wait_limit() : () -> f64
+    %started = func.call @strict_clock() : () -> f64
+    cf.br ^try
+  ^try:
+    %handle = func.call @strict_gpu_lock_try(%buffer, %name) : (!llvm.ptr, !llvm.ptr) -> i64
+    %isHeld = arith.cmpi ne, %handle, %none : i64
+    %isKnown = func.call @strict_gpu_load_known(%buffer, %hashText) : (!llvm.ptr, !llvm.ptr) -> i1
+    cf.cond_br %isHeld, ^held, ^taken
+  ^taken:
+    cf.cond_br %isKnown, ^done, ^busy
+  ^held:
+    cf.cond_br %isKnown, ^free, ^keep
+  ^keep:
+    %slot = llvm.mlir.addressof @strict_gpu_load_lock : !llvm.ptr
+    llvm.store %handle, %slot : i64, !llvm.ptr
+    cf.br ^done
+  ^free:
+    func.call @strict_gpu_lock_give(%handle) : (i64) -> ()
+    cf.br ^done
+  ^busy:
+    %now = func.call @strict_clock() : () -> f64
+    %elapsed = arith.subf %now, %started : f64
+    %isLate = arith.cmpf oge, %elapsed, %waitLimit : f64
+    %isAbandoned = func.call @strict_gpu_abandoned() : () -> i1
+    %isOver = arith.ori %isLate, %isAbandoned : i1
+    cf.cond_br %isOver, ^done, ^wait
+  ^wait:
+    %self = arith.constant 0.0 : f64
+    %pause = arith.constant 0.005 : f64
+    %waited = func.call @strict_process_wait(%self, %pause) : (f64, f64) -> f64
+    cf.br ^try
+  ^done:
+    return
+  }
+  func.func private @strict_gpu_load_end(%ptx: !llvm.ptr) {
+    %none = arith.constant 0 : i64
+    %slot = llvm.mlir.addressof @strict_gpu_load_lock : !llvm.ptr
+    %handle = llvm.load %slot : !llvm.ptr -> i64
+    %isHeld = arith.cmpi ne, %handle, %none : i64
+    cf.cond_br %isHeld, ^look, ^done
+  ^look:
+    llvm.store %none, %slot : i64, !llvm.ptr
+    %handles = llvm.mlir.addressof @strict_gpu_handles : !llvm.ptr
+    %moduleSlot = llvm.getelementptr %handles[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %module = llvm.load %moduleSlot : !llvm.ptr -> i64
+    %isLoaded = arith.cmpi ne, %module, %none : i64
+    cf.cond_br %isLoaded, ^mark, ^give
+  ^mark:
+    %mark = llvm.mlir.addressof @strict_gpu_load_mark : !llvm.ptr
+    %mode = llvm.mlir.addressof @strict_gpu_load_writing : !llvm.ptr
+    %file = llvm.call @fopen(%mark, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %isClosed = llvm.icmp "eq" %file, %unset : !llvm.ptr
+    cf.cond_br %isClosed, ^give, ^write
+  ^write:
+    %one = arith.constant 1 : i64
+    %hash = func.call @strict_gpu_load_hash(%ptx) : (!llvm.ptr) -> !llvm.ptr
+    %length = llvm.call @strlen(%hash) : (!llvm.ptr) -> i64
+    %written = llvm.call @fwrite(%hash, %one, %length, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    cf.br ^give
+  ^give:
+    func.call @strict_gpu_lock_give(%handle) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_gpu_module(%ptx: !llvm.ptr) -> i64 {
     %zero = arith.constant 0 : i64
     %zero32 = arith.constant 0 : i32
@@ -30442,8 +30601,13 @@
     %started = func.call @strict_clock() : () -> f64
     %binarySlot = llvm.mlir.addressof @strict_gpu_binary : !llvm.ptr
     %fromBinary = func.call @strict_gpu_binary_loaded(%loadData, %moduleSlot, %binarySlot) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i1
-    cf.cond_br %fromBinary, ^loaded, ^ptx
+    cf.cond_br %fromBinary, ^loaded(%started : f64), ^ptx
   ^ptx:
+    func.call @strict_gpu_load_begin(%ptx) : (!llvm.ptr) -> ()
+    %isEnding = func.call @strict_gpu_abandoned() : () -> i1
+    cf.cond_br %isEnding, ^opened, ^compile
+  ^compile:
+    %compileStarted = func.call @strict_clock() : () -> f64
     // the runtime cubins only go with the program's, its PTX picks newer or older kernels on its own
     %runtimeBinarySlot = llvm.mlir.addressof @strict_gpu_runtime_binary : !llvm.ptr
     llvm.store %zero, %runtimeBinarySlot : i64, !llvm.ptr
@@ -30453,7 +30617,7 @@
     %amdFailed = arith.andi %loadFailed, %isAmd : i1
     cf.cond_br %amdFailed, ^failed, ^loadChecked
   ^loadChecked:
-    cf.cond_br %loadFailed, ^older, ^loaded
+    cf.cond_br %loadFailed, ^older, ^loaded(%compileStarted : f64)
   ^older:
     // the PTX of a newer GPU (sm_80, DeviceBuild.Ptx) is followed by the one for older GPUs, or by an empty text
     %length = llvm.call @strlen(%code) : (!llvm.ptr) -> i64
@@ -30468,21 +30632,23 @@
     %olderFailed = arith.cmpi ne, %olderLoaded, %zero32 : i32
     %olderSlot = llvm.mlir.addressof @strict_gpu_older : !llvm.ptr
     llvm.store %one, %olderSlot : i64, !llvm.ptr
-    cf.cond_br %olderFailed, ^failed, ^loaded
-  ^loaded:
+    cf.cond_br %olderFailed, ^failed, ^loaded(%compileStarted : f64)
+  ^loaded(%loadStarted: f64):
     %compiledTextLengths = llvm.mlir.addressof @strict_gpu_compiled_text : !llvm.ptr
     %compiledText = llvm.getelementptr %compiledTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    func.call @strict_gpu_compiled(%started, %compiledText) : (f64, !llvm.ptr) -> ()
+    func.call @strict_gpu_compiled(%loadStarted, %compiledText) : (f64, !llvm.ptr) -> ()
     %isAbandoned = func.call @strict_gpu_abandoned() : () -> i1
     cf.cond_br %isAbandoned, ^opened, ^runtime
   ^runtime:
     func.call @strict_gpu_runtime_load(%loadData) : (!llvm.ptr) -> ()
     cf.br ^opened
   ^opened:
+    func.call @strict_gpu_load_end(%ptx) : (!llvm.ptr) -> ()
     %budgetLeft = func.call @strict_testbudget_left(%noBudget, %budgetEntered) : (f64, f64) -> f64
     %newModule = llvm.load %moduleSlot : !llvm.ptr -> i64
     return %newModule : i64
   ^failed:
+    func.call @strict_gpu_load_end(%ptx) : (!llvm.ptr) -> ()
     %unloadedLengths = llvm.mlir.addressof @strict_gpu_unloaded_text : !llvm.ptr
     %unloaded = llvm.getelementptr %unloadedLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     func.call @strict_gpu_unloaded(%unloaded) : (!llvm.ptr) -> ()
@@ -30671,7 +30837,8 @@
   ^probe:
     %size = arith.constant 600 : i64
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
-    %tried = func.call @strict_gpu_lock_try(%buffer) : (!llvm.ptr) -> i64
+    %name = llvm.mlir.addressof @strict_gpu_lock_file : !llvm.ptr
+    %tried = func.call @strict_gpu_lock_try(%buffer, %name) : (!llvm.ptr, !llvm.ptr) -> i64
     %got = arith.cmpi ne, %tried, %none : i64
     cf.cond_br %got, ^release, ^busy
   ^release:
@@ -30867,6 +31034,7 @@
     llvm.store %one, %busyFlag : i64, !llvm.ptr
     return
   }
+  llvm.mlir.global internal constant @strict_gpu_lock_file("StrictGpu.lock\00") : !llvm.array<15 x i8>
   func.func private @strict_gpu_lock_ensure(%bytes: i64) {
     %none = arith.constant 0 : i64
     %others = func.call @strict_gpu_others_free() : () -> i64
@@ -30912,7 +31080,8 @@
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
     cf.br ^try(%false : i1)
   ^try(%said: i1):
-    %handle = func.call @strict_gpu_lock_try(%buffer) : (!llvm.ptr) -> i64
+    %name = llvm.mlir.addressof @strict_gpu_lock_file : !llvm.ptr
+    %handle = func.call @strict_gpu_lock_try(%buffer, %name) : (!llvm.ptr, !llvm.ptr) -> i64
     %isHeld = arith.cmpi ne, %handle, %none : i64
     cf.cond_br %isHeld, ^held, ^busy
   ^held:

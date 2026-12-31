@@ -78,3 +78,15 @@ Ship(source Text, target Text) Text
 	if binary.Exists is false
 		File(target + fatbinExtension).Delete
 	failed
+EmitHost(base Text, gpu DeviceBuild, pair Texts, runtimes Texts) Text slow
+	Local.EmitHost("obj/output/CubinEmitHost", DeviceBuild.Missing, ("module {\n}", "bad"), List(Text)) is not Error
+	gpuTools = gpu.tools
+	isOk = base.StartsWith("obj/output/") is false and gpu.isShipped is false and gpuTools.isFull is false
+	isHost = isOk and gpuTools.isReleased is false and gpuTools.platform is not Platform.MacOS
+	cache = GpuCache(base, gpuTools.root, gpuTools.cpu, isHost)
+	kept = cache.Host(pair.First, pair.Last, runtimes)
+	if kept is not ""
+		return kept
+	ptx = PtxLock(base + "/kernels").Gained.Release(gpu.Build(base, pair.Last, runtimes))
+	built = gpu.Emb(pair.First, ptx, base)
+	ptx.Length is 0 or ptx.First.StartsWith("//") then cache.Keep(pair.First, pair.Last, runtimes, built) else built

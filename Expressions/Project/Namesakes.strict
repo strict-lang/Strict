@@ -1,6 +1,7 @@
 has lines Texts
 has headers Numbers
 constant Mark = "Overload"
+constant several = "List"
 constant based = ("to", "from", "Number", "Text", "Boolean", "Character", "None", "List")
 constant banking = (
 	"has plan",
@@ -49,17 +50,48 @@ Spell(at Number, repeated Texts) Text
 	for tokens
 		isHead = index is 0 and at is in headers
 		isFree = index is 0 or tokens((index - 1).Maximum(0)) is not "."
-		ordinal = isHead then Heads.Slice(0, headers.Index(at)).Count(value) else Choose(value, Count(tokens, index))
+		ordinal = isHead then Heads.Slice(0, headers.Index(at)).Count(value) else Find(value, tokens, index)
 		isMarked = value is in repeated and isFree and ordinal >= 0
 		spelled.Add(isMarked then value + Mark + ordinal else value)
 	line.Substring(0, line.Length - line.TrimStart.Length) + Text.Combine(spelled, " ")
-Choose(name Text, count Number) Number
+Find(name Text, tokens Texts, at Number) Number
+	Sample.Find("Bank", ("Bank", "(", "(", "1", ",", "2", ")", ")"), 0) is 0
+	Sample.Find("Bank", ("Bank", "(", "a", ")"), 0) is Number.NotFound
+	Choose(name, Count(tokens, at), Literal(tokens, at))
+Choose(name Text, count Number, literal = "") Number
 	Sample.Choose("Bank", 2) is 1 and Sample.Choose("Bank", 1) is Number.NotFound
 	Sample.Choose("Bank", 3) is Number.NotFound and Sample.Choose("Bank", Number.NotFound) is Number.NotFound
 	Indexed.Choose("Row", 0) is 0 and Indexed.Choose("Row", 1) is 0
 	fitting = Fitting(name, count)
 	indexed = fitting.Length is 0 and count > 0 then Fitting(name, 0) else fitting
-	indexed.Length is 1 then indexed.First else Number.NotFound
+	alike = indexed.Length > 1 and count is 1 then Alike(name, indexed, literal) else indexed
+	alike.Length is 1 then alike.First else Number.NotFound
+Alike(name Text, ordinals Numbers, literal Text) Numbers
+	Sample.Alike("Bank", (0, 1), several) is (0) and Sample.Alike("Bank", (0, 1), TypeName.Number).Length is 0
+	Sample.Alike("Text", List(Number) + 1, several) is (1) and Sample.Alike("Bank", (0, 1), "").Length is 0
+	heads = Heads
+	for headers
+		types = heads(index) is name then HeaderTokens(Tokenizer(lines(value)).Tokens).ParameterTypes else List(Text)
+		type = types.Length is 0 then "" else (types.First.EndsWith("s") then several else types.First)
+		ordinal = heads.Slice(0, index).Count(name)
+		if type is not "" and type is literal and ordinal is in ordinals
+			ordinal
+Literal(tokens Texts, at Number) Text
+	Sample.Literal(("Bank", "(", "2", ")"), 0) is TypeName.Number
+	Sample.Literal(("Bank", "(", "\"a\"", ")"), 0) is TypeName.Text
+	Sample.Literal(("Bank", "(", "(", "1", ",", "2", ")", ")"), 0) is several
+	Sample.Literal(("Bank", "(", "(", "1", ",", "2", ")", ".", "Length", ")"), 0) is ""
+	Sample.Literal(("Bank", "(", "a", ")"), 0) is "" and Sample.Literal(("Bank", "+"), 0) is ""
+	if at + 3 >= tokens.Length or tokens(at + 1) is not "("
+		return ""
+	first = tokens(at + 2)
+	rest = tokens.Slice(at + 3, tokens.Length - at - 3)
+	if first is "("
+		isList = rest.Index("(") < 0 and rest.Index(")") + 1 < rest.Length and Count(tokens, at + 1) > 1
+		return isList and rest(rest.Index(")") + 1) is ")" then several else ""
+	if rest.First is not ")"
+		return ""
+	Tokenizer.IsDigit(first(0)) then TypeName.Number else (first(0) is "\"" then TypeName.Text else "")
 Fitting(name Text, count Number) Numbers
 	Sample.Fitting("Bank", 1) is (0, 1) and Sample.Fitting("Bank", 2) is (1) and Sample.Fitting("Bank", 0).Length is 0
 	heads = Heads

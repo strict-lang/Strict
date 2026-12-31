@@ -81,7 +81,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	linker = LinkCalls.OfHost(
 		Linker(root, main, known, BinarySources(chosen).Stamped(stamped), vault = vault), value, chosen
 	)
-	reused = ready.Name is "" and selection is "" and seeds.Length > 1 then BodyReuse(
+	reused = vault.isAffected is false and ready.Name is "" and selection is "" and seeds.Length > 1 then BodyReuse(
 		linker, seeds, signatures, seeds.First, edited
 	).ForMain(source) else BodyReuse.Empty
 	linked = reused.entries.Length > 0 then reused else FrontProfile.Link(
@@ -97,7 +97,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		linked.entries,
 		source,
 		current,
-		reused.entries.Length > 0 then edited else List(Text)
+		reused.entries.Length > 0 then edited else linked.checked
 	)
 	FrontProfile.Finish(linked, checked, isSaving and vault.isSavingHomes and (withTests or isChecked))
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference, onlyEdited = List(Text)) List(TypeEntry)
@@ -296,13 +296,16 @@ FullName(path Text, root Text) Text
 	FullName("C:/sx/A.strict", "C:/s") is "Strict/A"
 	FullName("C:/s/Json/Json.strict", "C:\s") is "Strict/Json/Json"
 	FullName("C:\s/Json/Json.strict", "C:\s\\") is "Strict/Json/Json"
-	FullName("sx/A.strict", "s") is "Strict/sx/A"
+	FullName("sx/A.strict", "s") is "Strict/sx/A" and FullName("Range.strict", ".") is "Strict/Range"
+	FullName("./Range.strict", "C:/s") is "Strict/Project/Range"
+	FullName("D:/p/Range.strict", ".") is "Strict/Project/Range"
 	slashed = path.Replace("\\", "/")
 	base = root.EndsWith("/") or root.EndsWith("\\") then root.Replace("\\", "/") else root.Replace("\\", "/") + "/"
 	if slashed.StartsWith(base) is false and (slashed.IndexOf(":") is 1 or slashed.StartsWith("/"))
-		return strict + Path(slashed).FileName.RemoveExtension.text
+		return OwnName(Path(slashed).FileName.RemoveExtension.text).Full(base)
 	start = slashed.StartsWith(base) then base.Length else (slashed.StartsWith("./") then 2 else 0)
-	strict + slashed.Substring(start, slashed.Length - start - 7)
+	inside = slashed.Substring(start, slashed.Length - start - 7)
+	base is "./" or slashed.StartsWith(base) then strict + inside else OwnName(inside).Full(base)
 FullNames(files Texts, root Text) Texts
 	Unoptimized.Loop(LoopPeeling.Summing, Counted, "") is LoopCodegen.Plain.Unpeel(LoopPeeling.Summing, Counted, "")
 	FullNames(("C:/s/A.strict", "C:/s/B/C.strict"), "C:/s") is ("Strict/A", "Strict/B/C")

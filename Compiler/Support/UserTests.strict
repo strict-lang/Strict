@@ -4,10 +4,16 @@ constant enough = 3000
 constant plenty = 64e9
 constant unlinkedWeight = 8
 constant unlinked = "obj/output/UserWeights/Plain.strict"
+constant reached = ("./obj/output/ReachBase.strict", "./obj/output/ReachUser.strict")
+constant chain = EditedUsers(reached, List(Text) + reached.First)
 Due(users EditedUsers, found Texts, path Text) Texts slow
 	UserTests.Due(EditedUsers.None, List(Text), "Missing.strict").Length is 0
+	File(VerdictLog.Of(reached.Last).Path).Write("1\n2\n0\n" + reached.First) is not Error
+	UserTests.Reach(chain) is (reached.Last)
+	UserTests.Due(chain, List(Text), "Missing.strict").Length is 0
+	UserTests.Due(chain, List(Text) + reached.Last, "Missing.strict") is (reached.Last)
 	near = users.Near(found)
-	Execute.Stale((near + Reach(users) + (users.Failed - near)).Unique - FileCompiler.Normalize(path))
+	Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
 Reach(users EditedUsers) Texts slow
 	UserTests.Reach(EditedUsers.None).Length is 0
 	users.edited.Length is 0 then List(Text) else UsedReach(users.files).Using(users.edited)

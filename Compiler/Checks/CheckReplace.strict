@@ -2,6 +2,8 @@ has logger
 constant Folder = "obj/output/Replaced"
 constant Place = WholeFile(Folder + "/stored.txt")
 constant Rows = Folder + "/rows.txt"
+constant held = Folder + "/held.txt"
+constant heldSeconds = 0.002
 constant Content = "ab".Repeat(20000)
 constant processes = 8
 constant counted = " of "
@@ -22,12 +24,12 @@ Judge Text slow
 	Process.ChangeVariable(Profiled, "")
 	missed = CountAll(results)
 	if missed > processes
-		return Error("ReplacedFileNotReadable: " + missed + counted + rounds * 2 * processes + " reads")
+		return Error("ReplacedFileNotReadable: " + missed + counted + rounds * 3 * processes + " reads and writes")
 	if refused is Error
 		return refused
 	if lost > 0
 		return Error("AppendedRowsLost: " + lost + counted + rounds * processes)
-	"CheckReplace passed: a file that other processes replace is readable at any moment, rows they append are all there"
+	"CheckReplace passed: a file that other processes replace is readable and writable, rows they append are all there"
 CountAll(results List(ProcessResult)) Number
 	CheckReplace.CountAll((ProcessResult(0, "2\n", ""), ProcessResult(0, "3\n", ""))) is 5
 	for results
@@ -68,4 +70,11 @@ Miss(process Text) Number slow
 		read = File(Place.path).ReadText
 		missed = missed + (read is not Error and read is Content then 0 else 1)
 		missed = missed + (File(Place.path).ReadBytes.Length is Content.Length then 0 else 1)
+		missed = missed + (IsWritten(process) then 0 else 1)
 	missed
+IsWritten(process Text) Boolean slow
+	isWritten = File(held).Write(process) is not Error
+	if process is "0" and File(held).IsLocked
+		Process.Wait(heldSeconds)
+		ignore(File(held).Delete)
+	isWritten

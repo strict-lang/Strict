@@ -46,10 +46,12 @@ Direct(needValue = true) Texts
 	Supply.Direct is ("has", "number", "Give", "other", "Number", "Derived")
 	Supply.Direct(false) is ("Give", "other", "Number", "number", "Derived")
 	Plain.Direct.Length is 0 or Plain.Direct is ("has", "number")
-	mutable words = List(Text)
-	for Starts
-		if needValue and kept(value + 1) is SourceBlock.Declared or isLinked and kept(value) is in linked
-			words = words + WordsAt(value)
+	mutable words = List(Mutable(Text))
+	for Range(0, ((kept.Length - UsedFile.Head) / SourceBlock.Size).Floor)
+		at = UsedFile.Head + value * SourceBlock.Size
+		if needValue and kept(at + 1) is SourceBlock.Declared or isLinked and kept(at) is in linked
+			for WordsAt(at)
+				words.Add(value)
 	words.Unique
 WordsAt(start Number) Texts
 	Supply.WordsAt(7) is ("constant", "Base")
@@ -90,15 +92,17 @@ IsSafeWith(name Text, hasMembers Boolean, declared Texts, seen Texts) Boolean
 		if kept(value) is name
 			found = true
 			if hasMembers and kept(value + 1) is not SourceBlock.Constant or IsBlockTouchingValue(
-				value, declared, nextSeen
+				value, declared, nextSeen, hasMembers then 1 else 0
 			)
 				return false
 	found
 HasDeclared Boolean
 	Supply.HasDeclared and staticPart.HasDeclared is false
-	for Starts
-		if kept(value + 1) is SourceBlock.Declared and kept(value + SourceBlock.Size - 1) is not ""
+	mutable at = UsedFile.Head
+	for as long as at + SourceBlock.Size <= kept.Length
+		if kept(at + 1) is SourceBlock.Declared and kept(at + SourceBlock.Size - 1) is not ""
 			return true
+		at = at + SourceBlock.Size
 	false
 UnsafeNames Texts
 	staticPart.UnsafeNames is ("Tuned") and "Shown" is in methodPart.UnsafeNames
@@ -110,7 +114,7 @@ UnsafeNames Texts
 		) is false
 			unsafe.Add(name)
 	unsafe
-IsBlockTouchingValue(start Number, declared Texts, seen Texts) Boolean
+IsBlockTouchingValue(start Number, declared Texts, seen Texts, memberMode = -1) Boolean
 	Supply.IsBlockTouchingValue(UsedFile.Head + SourceBlock.Size * 3, Supply.DeclaredWords, List(Text))
 	staticPart.IsBlockTouchingValue(UsedFile.Head + SourceBlock.Size * 2, List(Text), List(Text)) is false
 	name = kept(start)
@@ -122,17 +126,22 @@ IsBlockTouchingValue(start Number, declared Texts, seen Texts) Boolean
 		"outer" is in blockWords
 	)
 		return true
+	hasMembers = memberMode is 1 or memberMode < 0 and HasDeclared
 	for blockWords
 		if value is in declared
 			return true
-		if value is not name and HasName(value) and IsStaticSafe(value, seen) is false
+		if value is not "constant" and value is not name and HasName(value) and IsSafeWith(
+			value, hasMembers, declared, seen
+		) is false
 			return true
 	false
 HasName(name Text) Boolean
 	Supply.HasName("Base") and Supply.HasName("Give") and Supply.HasName("Missing") is false
-	for Starts
-		if kept(value) is name
+	mutable at = UsedFile.Head
+	for as long as at + SourceBlock.Size <= kept.Length
+		if kept(at) is name
 			return true
+		at = at + SourceBlock.Size
 	false
 UsesBlockTarget(target Text, linkedNames Texts, words Dictionary(Text, Boolean), isNeeded = false) Boolean
 	Supply.UsesBlockTarget("Base", List(Text), Dictionary(("Derived", true)))
@@ -162,10 +171,11 @@ Follow(words Dictionary(Text, Boolean)) Texts
 	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Derived", "Base")
 	Plain.Follow(Dictionary(("Give", true))).Length is 0 and Plain.Follow(none).Length is 0
 	Plain.Follow(Dictionary(("", true))).Length is 0
-	mutable found = List(Text)
+	mutable found = List(Mutable(Text))
 	for Starts
 		if kept(value + 1) is SourceBlock.Constant and kept(value) is not "" and kept(value) is in words
-			found = found + WordsAt(value)
+			for WordsAt(value)
+				found.Add(value)
 	found.Unique
 Digest(words Dictionary(Text, Boolean), needValue = true) Text
 	Plain.Digest(none) is Plain.Digest(Dictionary(("Other", true)))

@@ -1143,6 +1143,19 @@
     %isUnwritable = arith.andi %isFound, %isRefusing : i1
     return %isUnwritable : i1
   }
+  // true after a short wait when name did not open for writing because another process (a reader or a scanner) holds it
+  func.func private @strict_file_held(%attempt: i32, %name: !llvm.ptr) -> i1 {
+    %true = arith.constant true
+    %sharingViolation = arith.constant 32 : i32
+    %isAgain = func.call @strict_file_retried(%attempt, %sharingViolation) : (i32, i32) -> i1
+    cf.cond_br %isAgain, ^judged, ^done(%isAgain : i1)
+  ^judged:
+    %isUnwritable = func.call @strict_file_unwritable(%name) : (!llvm.ptr) -> i1
+    %isWritable = arith.xori %isUnwritable, %true : i1
+    cf.br ^done(%isWritable : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   llvm.func @SetFileInformationByHandle(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
   // replaces newName in one step: others find the old or the new file there (a busy NTFS still shows none once in about
   // 30000 reads), with MoveFileEx one open in five is refused; false when a reader does not share it or it is not supported
@@ -3589,12 +3602,11 @@
   llvm.func @WriteFile(!llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @ReadFile(!llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @GetCurrentProcessId() -> i32
-  llvm.mlir.global internal constant @strict_gpu_lock_file("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00StrictGpu.lock\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_gpu_lock_owner("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00 pid %d\00") : !llvm.array<24 x i8>
-  // the GPU lock (strict_gpu_lock_take) is StrictGpu.lock in the temporary folder, only its holder writes it (others may
+  // the GPU lock (strict_gpu_lock_take) is StrictGpu.lock in the temporary folder (one of strict_gpu_load_begin another name), only its holder writes it (others may
   // read the executable and process id in it) and Windows deletes it when it is closed or the holder ends; 0 when another
   // process holds it, its path is in buffer then
-  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr) -> i64 {
+  func.func private @strict_gpu_lock_try(%buffer: !llvm.ptr, %name: !llvm.ptr) -> i64 {
     %none = arith.constant 0 : i64
     %pathSize = arith.constant 260 : i32
     %given = llvm.call @GetTempPathA(%pathSize, %buffer) : (i32, !llvm.ptr) -> i32
@@ -3603,9 +3615,9 @@
     %length = arith.select %hasRoom, %given, %nowhere : i32
     %length64 = arith.extui %length : i32 to i64
     %end = llvm.getelementptr %buffer[%length64] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %nameLengths = llvm.mlir.addressof @strict_gpu_lock_file : !llvm.ptr
-    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %nameBytes = arith.constant 15 : i64
+    %nameLength = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
+    %ending = arith.constant 1 : i64
+    %nameBytes = arith.addi %nameLength, %ending : i64
     %isVolatile = arith.constant false
     llvm.call_intrinsic "llvm.memcpy.p0.p0.i64"(%end, %name, %nameBytes, %isVolatile) : (!llvm.ptr, !llvm.ptr, i64, i1) -> ()
     %access = arith.constant 1073807360 : i32

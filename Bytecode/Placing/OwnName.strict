@@ -1,0 +1,16 @@
+has inside Text
+constant strict = "Strict/"
+constant packages = (
+	"Compression", "ImageProcessing", "Json", "MachineLearning", "Math",
+	"Networking", "NeuralNetworks", "Regex", "Xml"
+)
+Full(base Text) Text slow
+	OwnName("Helper").Full("./") is "Strict/Helper" and OwnName("Duration").Full("./") is "Strict/Project/Duration"
+	OwnName("Math/Size").Full("./") is "Strict/Project/Math/Size"
+	OwnName("Math/Own").Full("./") is "Strict/Math/Own" and OwnName("Combat/Size").Full("./") is "Strict/Combat/Size"
+	(IsTaken(base) then TypeEntry.OwnFolder else strict) + inside
+IsTaken(base Text) Boolean slow
+	OwnName("Range").IsTaken("./") and OwnName("../Range").IsTaken("./") is false
+	if inside.IndexOf("/") < 0
+		return TypeSource.IsBase(inside)
+	inside.Split("/").First is in packages and File(base + inside + ".strict").Exists

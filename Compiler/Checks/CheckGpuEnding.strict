@@ -2,16 +2,22 @@ has logger
 constant folderBase = "obj/output/Gpu " + Character(252) + "ber"
 constant toolSeconds = 120
 constant callMilliseconds = 400
+constant shell = "cmd"
+constant noted = "/calls.txt"
+constant noting = "Note(\""
+constant passed = "a short program leaves the GPU alone, one that needs it waits for one driver call, two compile new kernels in turn"
 constant opened = "cuInit"
 constant tableStart = "@strict_gpu_names(\""
 constant retained = "cuDevicePrimaryCtxRetain"
-constant outputs = ("cuModuleLoadDataEx", "cuStreamCreate")
-constant driverHead = ("#include <windows.h>", "#include <stdio.h>", "static void Note(const char* name) {", "\tFILE* file = fopen(\"calls.txt\", \"a\");", "\tfprintf(file, \"%s\\n\", name);", "\tfclose(file);", "}")
+constant compiling = "cuModuleLoadDataEx"
+constant compiled = "kernels compiled"
+constant outputs = (compiling, "cuStreamCreate")
+constant driverHead = ("#include <windows.h>", "#include <stdio.h>", "static void Note(const char* name) {", "\tFILE* file = fopen(\"calls.txt\", \"ab\");", "\tfprintf(file, \"%s\\n\", name);", "\tfclose(file);", "}")
 constant guardHead = ("#include \"strict.h\"", "#include <windows.h>", "STRICT_EXPORT double Driver_Own(double self) {", "\tchar path[MAX_PATH] = \"\", own[MAX_PATH] = \"\";")
 constant guardFind = ("\tHMODULE driver = LoadLibraryA(\"nvcuda.dll\");", "\tGetModuleFileNameA(NULL, own, MAX_PATH);", "\tstrcpy(strrchr(own, '\\\\') + 1, \"nvcuda.dll\");", "\tif (driver) GetModuleFileNameA(driver, path, MAX_PATH);")
 constant guardEnd = ("\tif (_stricmp(path, own) != 0) TerminateProcess(GetCurrentProcess(), 99);", "\treturn 1;", "}")
-constant programHead = ("has logger", "Run(arguments Texts) slow", "\tloaded = Driver.Own", "\tif arguments.First is \"require\"", "\t\tGpuRequirement.Require(\"CheckGpuEnding\")")
-constant programEnd = ("\twork = Work(20000, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))", "\tlogger.Log(\"ended \" + (work.Length + loaded))")
+constant programHead = ("has logger", "Run(arguments Texts) slow", "\tloaded = Driver.Own", "\tif arguments.First is not \"plain\"", "\t\tGpuRequirement.Require(\"CheckGpuEnding\")")
+constant programEnd = ("\twork = Work(20000, (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))", "\tif arguments.First is \"wait\"", "\t\tProcess.Wait(6)", "\tlogger.Log(\"ended \" + (work.Length + loaded))")
 constant programWork = ("Work(count Number, table Numbers) Numbers", "\tApp(Logger).Work(1, (1, 2)).First is 8", "\tfor count", "\t\tRow(index, table)")
 constant programRow = ("Row(start Number, table Numbers) Number", "\tApp(Logger).Row(0, (1, 2)) is 8", "\tmutable sum = 0", "\tfor table", "\t\tsum = sum + value * (index + start + 1) + value", "\tsum")
 Run Number
@@ -24,7 +30,7 @@ Run Number
 	Directory.Delete(folder)
 	if failed is not ""
 		return Error(failed)
-	logger.Log("CheckGpuEnding passed: a short program leaves the GPU alone, one that needs it waits for one driver call")
+	logger.Log("CheckGpuEnding passed: " + passed)
 	0
 Try(folder Text) Text slow
 	Fill(folder)
@@ -33,11 +39,19 @@ Try(folder Text) Text slow
 		return built.Output + built.error
 	clang = Toolchain(Platform.Current, ".").Locate("clang")
 	linked = Process.RunTool(clang, "-shared -w \"" + folder + "/driver.c\" -o \"" + folder + "/nvcuda.dll\"", toolSeconds)
-	linked.HasFailed then linked.error else Start(folder, "plain", "") + Start(folder, "require", opened)
+	linked.HasFailed then linked.error else Start(folder, "plain", "") + Start(folder, "require", opened) + Compile(folder)
+Compile(folder Text) Text slow
+	command = Command(folder, "wait")
+	ended = Process.RunTools(shell, (command, command), toolSeconds)
+	calls = File(folder + noted).ReadText
+	isRight = calls.Split(compiling).Length > 2 and compiling + "\n" + compiling is not in calls
+	isRight then "" else "KernelsCompiledTogether: " + calls + ended.First.Output + ended.Last.Output
+Command(folder Text, argument Text) Text
+	CheckGpuEnding.Command("obj/a", "plain") is "/c cd /d \"obj\\a\"&& set STRICT_GPU=&& set TMP=.&& .\\App.exe plain"
+	"/c cd /d \"" + folder.Replace("/", "\\") + "\"&& set STRICT_GPU=&& set TMP=.&& .\\App.exe " + argument
 Start(folder Text, argument Text, wanted Text) Text slow
-	command = "/c cd /d \"" + folder.Replace("/", "\\") + "\"&& set STRICT_GPU=&& .\\App.exe " + argument
-	ended = Process.RunTool("cmd", command, toolSeconds)
-	calls = File(folder + "/calls.txt")
+	ended = Process.RunTool(shell, Command(folder, argument), toolSeconds)
+	calls = File(folder + noted)
 	called = calls.Exists then calls.ReadText.Trim else ""
 	isRight = ended.exitCode is 0 and "ended 20001" is in ended.Output and called is wanted
 	isRight then "" else "GpuCallsDiffer: " + argument + " called " + called + " " + ended.Output + ended.error
@@ -55,6 +69,7 @@ Answer(name Text) Text
 	CheckGpuEnding.Answer("cuB") is "__declspec(dllexport) int cuB(void** first) { return 0; }"
 	CheckGpuEnding.Answer("cuInit").IndexOf("Note(\"cuInit\"); Sleep(400); return 0;") > 0
 	waited = name is opened or name is retained or name is in outputs
-	work = waited then "Note(\"" + name + "\"); Sleep(" + callMilliseconds + "); " else ""
+	work = waited then noting + name + "\"); Sleep(" + callMilliseconds + "); " else ""
 	given = name is retained or name is in outputs then "*first = (void*)16; " else ""
-	"__declspec(dllexport) int " + name + "(void** first) { " + work + given + "return 0; }"
+	marked = name is compiling then noting + compiled + "\"); " else ""
+	"__declspec(dllexport) int " + name + "(void** first) { " + work + given + marked + "return 0; }"

@@ -10,12 +10,14 @@ constant baring = EmitFunction((Bare, Inner, Spare), Bare, MethodEntry.CountingL
 constant coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
 constant coupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", Keyword.Is, "Strict/Boolean"), List(Number), -1)
 constant coupling = EmitFunction(Holding, types = List(TypeEntry) + coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + coupleCall))
+constant loading = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Spares)", (0, 6, -1, 0))))
 constant Probe = UsedTypes(Holding.types, List(EmitFunction))
 constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
 Used List(TypeEntry)
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Used is (Holder, Inner)
 	UsedTypes(baring.types, List(EmitFunction) + baring).Used is (Bare, Inner)
 	UsedTypes(Holding.types, List(EmitFunction) + Making).Used is Holding.types
+	UsedTypes(Holding.types, List(EmitFunction) + loading).Used is Holding.types
 	UsedTypes(Holding.types, List(EmitFunction)).Used.Length is 0
 	UsedTypes(List(TypeEntry) + coupled, List(EmitFunction) + Making).Used.Length is 0
 	UsedTypes(List(TypeEntry) + coupled, List(EmitFunction) + coupling).Used is (coupled)
@@ -51,7 +53,15 @@ CallsOf(function EmitFunction) Texts
 			calls.Add(value.texts(0))
 			if value.texts(2) is not value.texts(0)
 				calls.Add(value.texts(2))
+		else if IsList(value)
+			calls.Add(value.texts.First)
 	calls
+IsList(entry InstructionEntry) Boolean
+	Probe.IsList(loading.method.instructions.First) and Probe.IsList(InstructionEntry.LoadText(0, "a")) is false
+	Probe.IsList(InstructionEntry(InstructionType.StoreConstantToVariable, ("Strict/List(Spare)", "a"), (6, -1, 0, -2, 0)))
+	Probe.IsList(InstructionEntry.Return(6)) is false
+	at = entry.kind is InstructionType.LoadConstantToRegister then 1 else 0
+	(at is 1 or entry.kind is InstructionType.StoreConstantToVariable) and entry.payload(at) is 6
 Signed Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Signed is ("Strict/Holder", "None")
 	mutable texts = List(Mutable(Text))
@@ -73,10 +83,11 @@ Gather(texts Texts) Dictionary(Text, Number)
 	named
 Tokens(text Text) Texts
 	Probe.Tokens("Strict/List(Inner, Text)") is ("Strict", "List", "Inner", "Text", "")
+	Probe.Tokens("Strict/List(Inners)") is ("Strict", "List", "Inners", "", "Inner")
 	Probe.Tokens("Strict/Inner or Number") is ("Strict", "Inner", "Number")
 	Probe.Tokens("Number or Inners") is ("Number", "Inners", "Inner")
 	parts = text.Replace(either, "/").Replace("(", "/").Replace(")", "/").Replace(",", "/").Replace(" ", "").Split("/")
-	parts + (text.IndexOf(either) > 0 then Singles(parts) else List(Text))
+	parts + (text.IndexOf(either) > 0 or text.IndexOf("(") >= 0 then Singles(parts) else List(Text))
 Singles(names Texts) Texts
 	Probe.Singles(("Number", "Inners")) is ("Inner")
 	for names

@@ -25,7 +25,7 @@ Keep(last Answer, current Text, isSame Boolean) Answer slow
 	IsReady and Request.Keep(Stamped, ".", true).stamps.Length is 1 and File(inner).Exists
 	RequestRoot(List(Text) + building).Keep(Stamped, ".", true).stamps.Length is 0
 	home = Enter
-	kept = last.Keep(current, isSame)
+	kept = last.Keep(current, isSame, arguments.Length > 0 and arguments(0) is building)
 	Directory.Change(home)
 	kept
 Stamp(carried Answer, started Number, verified Dictionary(Text, Number)) Answer slow

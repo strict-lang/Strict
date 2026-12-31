@@ -1,0 +1,277 @@
+has module EmitModule
+has prior Dictionary(Text, TypeEntry)
+has isEnabled = true
+mutable memory = EmissionMemory.Empty
+has isApplied = false
+has reason = ""
+has sections = List(Text)
+mutable editedTypes = List(TypeEntry)
+mutable oldMethods = List(MethodEntry)
+mutable newMethods = List(MethodEntry)
+constant maxEdits = 16
+constant emptyMethod = MethodEntry("None", List(MemberEntry), "None", List(InstructionEntry))
+constant runName = "Run"
+constant numberType = "Strict/Number"
+constant helperType = "Strict/Helper"
+constant sampleTarget = "obj/EditSample"
+constant cachedSample = sampleTarget + ".emitted"
+constant goParams = List(MemberEntry) + MemberEntry("items", "Strict/List(Text)", List(InstructionEntry), false)
+constant stepCall = InstructionEntry.Invoke(1, (helperType, "Go", numberType, "items"), List(Number) + 0, -1)
+constant runner = MethodEntry(
+	runName, List(MemberEntry), numberType, (InstructionEntry.LoadNumber(0, 0), stepCall, InstructionEntry.Return(1))
+)
+constant goOne = MethodEntry("Go", goParams, numberType, (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
+constant goTwo = MethodEntry("Go", goParams, numberType, (InstructionEntry.LoadNumber(0, 2), InstructionEntry.Return(0)))
+constant pairBase = (
+	TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry) + runner),
+	TypeEntry(helperType, List(MemberEntry), List(MethodEntry) + goOne)
+)
+constant pairNewCall = (
+	pairBase.First,
+	TypeEntry(
+		helperType,
+		List(MemberEntry),
+		List(MethodEntry) + MethodEntry("Go", goParams, numberType, (stepCall, InstructionEntry.Return(1)))
+	)
+)
+constant pairText = (
+	pairBase.First,
+	TypeEntry(
+		helperType,
+		List(MemberEntry),
+		List(MethodEntry) + MethodEntry(
+			"Go", goParams, numberType, (InstructionEntry.LoadText(0, "x"), InstructionEntry.Return(0))
+		)
+	)
+)
+constant pairMember = (
+	pairBase.First,
+	TypeEntry(
+		helperType,
+		List(MemberEntry) + MemberEntry("x", numberType, List(InstructionEntry), false),
+		List(MethodEntry) + goOne
+	)
+)
+constant pairPurity = (
+	pairBase.First,
+	TypeEntry(
+		helperType,
+		List(MemberEntry),
+		List(MethodEntry) + MethodEntry(
+			"Go",
+			goParams,
+			numberType,
+			(InstructionEntry.Invoke(0, (numberType, "Random", numberType), List(Number), -1), InstructionEntry.Return(0))
+		)
+	)
+)
+constant sampleBase = EmitModule(
+	pairBase, runName, Cached = cachedSample, memory = EmissionMemory(module = ModuleMemory(sampleTarget))
+)
+constant sampleWarm = Warm(sampleBase)
+constant sampleEdit = EditedEmit(
+	EmitModule(
+		(pairBase.First, TypeEntry(helperType, List(MemberEntry), List(MethodEntry) + goTwo)),
+		runName,
+		Cached = cachedSample,
+		memory = sampleWarm
+	),
+	InlinedMemory.MapOf(pairBase)
+)
+Applied EditedEmit
+	sampleEdit.Applied.isApplied and sampleEdit.Applied.memory.module.next.Length is sampleWarm.module.sections.Length
+	Text.Combine(sampleEdit.Applied.memory.module.next, "\n").IndexOf("0x4000000000000000") > 0
+	Text.Combine(sampleEdit.Applied.memory.module.next, "\n").IndexOf("0x3FF0000000000000") < 0
+	EditedEmit(sampleEdit.module, sampleEdit.prior, false).Applied.isApplied is false
+	EditedEmit(sampleEdit.ForTypes(pairBase), sampleEdit.prior).Applied.isApplied
+	EditedEmit(sampleEdit.ForTypes(pairNewCall), sampleEdit.prior).Applied.isApplied is false
+	EditedEmit(sampleEdit.ForTypes(pairText), sampleEdit.prior).Applied.isApplied is false
+	EditedEmit(sampleEdit.ForTypes(pairMember), sampleEdit.prior).Applied.isApplied is false
+	if WhyIneligible is not ""
+		return EditedEmit(value, reason = WhyIneligible)
+	collected = ScanEdits
+	if collected.isApplied is false
+		return collected
+	collected.oldMethods.Length is 0 then collected.KeepUnchanged else collected.SpliceAll
+ForTypes(next List(TypeEntry)) EmitModule
+	EmitModule(next, runName, Cached = cachedSample, memory = sampleWarm)
+IsEligible Boolean
+	EditedEmit(sampleBase, InlinedMemory.MapOf(pairBase)).IsEligible is false
+	sampleEdit.IsEligible
+	WhyIneligible is ""
+WhyIneligible Text
+	EditedEmit(sampleBase, InlinedMemory.MapOf(pairBase)).WhyIneligible is not ""
+	sampleEdit.WhyIneligible is ""
+	if isEnabled is false or Process.Variable("STRICT_EMISSION_CHECK") is "1"
+		return "disabled"
+	if module.entries is not 1 or module.countedFiles.Length is not 0 or module.platform is Platform.Web
+		return "platform"
+	mod = module.memory.module
+	if prior.Length is not module.types.Length or prior.Length is 0
+		return "prior:" + prior.Length + ":" + module.types.Length
+	if mod.sections.Length <= 2 or mod.target is "" or module.Cached is not mod.target + ".emitted"
+		return "mod:" + mod.sections.Length + ":" + mod.target
+	module.memory.methods.Length is 0 or module.memory.safety.IsKept is false then "safety" else ""
+ScanEdits EditedEmit
+	sampleEdit.ScanEdits.oldMethods.Length is 1
+	mutable next = EditedEmit(module, prior, isEnabled, module.memory, true)
+	for module.types
+		if value.Name is not in prior
+			return EditedEmit(module, prior, isEnabled, reason = "newType:" + value.Name)
+		old = prior(value.Name)
+		if value is not old
+			next = next.WithEdits(value, old)
+			if next.isApplied is false
+				return next
+	next
+WithEdits(type TypeEntry, old TypeEntry) EditedEmit
+	sampleEdit.WithEdits(pairBase.First, pairBase.First).isApplied
+	if type.members is not old.members or type.methods.Length is not old.methods.Length
+		return EditedEmit(module, prior, isEnabled, reason = "shape:" + type.Name)
+	mutable step = EditedEmit(value, isApplied = true)
+	for type.methods
+		if value is not old.methods(index)
+			step = step.WithEdit(type, old.methods(index), value)
+			if step.isApplied is false
+				return step
+	step
+WithEdit(type TypeEntry, oldM MethodEntry, nextM MethodEntry) EditedEmit
+	sampleEdit.WithEdit(pairBase.First, emptyMethod, emptyMethod).isApplied
+	sampleEdit.WithEdit(pairBase.First, emptyMethod, goOne).isApplied is false
+	oldM.Name is nextM.Name and oldM.parameters is nextM.parameters and (
+		oldM.declaredType is nextM.declaredType and oldM.Slots is nextM.Slots and oldMethods.Length < maxEdits
+	) then EditedEmit(
+		module,
+		prior,
+		isEnabled,
+		memory,
+		true,
+		editedTypes = editedTypes + type,
+		oldMethods = oldMethods + oldM,
+		newMethods = newMethods + nextM
+	) else EditedEmit(module, prior, isEnabled, reason = "sig:" + oldM.Name)
+KeepUnchanged EditedEmit
+	sampleEdit.KeepUnchanged.memory.module.next is sampleWarm.module.sections
+	EditedEmit(sampleEdit.module, sampleEdit.prior, memory = sampleEdit.Applied.memory).KeepUnchanged.isApplied
+	mod = module.memory.module
+	nextMod = ModuleMemory(mod, isFitted = false, next = mod.sections)
+	EditedEmit(value, memory = EmissionMemory(module.memory, module = nextMod), isApplied = true)
+SpliceAll EditedEmit
+	mutable step = EditedEmit(
+		module, prior, isEnabled, module.memory, true, sections = module.memory.module.sections
+	)
+	for oldMethods
+		step = step.WithSplice(editedTypes(index), value, newMethods(index))
+		if step.isApplied is false
+			return step
+	nextMod = ModuleMemory(module.memory.module, isFitted = false, next = step.sections)
+	EditedEmit(value, memory = EmissionMemory(step.memory, module = nextMod), isApplied = true)
+WithSplice(type TypeEntry, oldM MethodEntry, newM MethodEntry) EditedEmit
+	baseOld = EmitFunction(module.types, type, oldM, typeIndex = memory.safety.Base)
+	baseNew = EmitFunction(module.types, type, newM, typeIndex = memory.safety.Base)
+	symbol = baseNew.Symbol
+	if symbol is not in memory.methods
+		isMain = type is module.types.First and newM.Name is module.entryName
+		return isMain or baseOld.IsForeign or baseNew.IsForeign then EditedEmit(
+			module, prior, isEnabled, reason = "missing:" + symbol
+		) else value
+	if memory.methods(symbol) is not oldM or IsSafeShape(type, baseOld, baseNew) is false
+		return EditedEmit(module, prior, isEnabled, reason = "unsafe:" + symbol)
+	oldWith = EmitFunction(baseOld, safeCalls = memory.safety.Calls, typeIndex = memory.safety.Sealed)
+	newWith = EmitFunction(baseNew, safeCalls = memory.safety.Calls, typeIndex = memory.safety.Sealed)
+	if IsSameEffects(type, oldWith, newWith, symbol) is false
+		return EditedEmit(module, prior, isEnabled, reason = "effects:" + symbol)
+	secIdx = SectionIndex(symbol)
+	secIdx < 0 then EditedEmit(module, prior, isEnabled, reason = "nosec:" + symbol) else WithPatched(
+		secIdx, oldWith, newWith
+	)
+IsSafeShape(type TypeEntry, baseOld EmitFunction, baseNew EmitFunction) Boolean
+	isEntry = type is module.types.First and (
+		baseNew.method.Name is module.entryName or baseNew.method.Name is DefaultInstance.Starter
+	)
+	if baseOld.IsForeign or baseNew.IsForeign or isEntry or (
+		WholeFunction(baseOld).IsWhole or WholeFunction(baseNew).IsWhole
+	)
+		return false
+	if WholeFunction(baseOld).IsCallable(1) or WholeFunction(baseNew).IsCallable(1)
+		return false
+	NarrowLoop.Problem(List(EmitFunction) + baseNew) is "" and (
+		DeviceParts.Part(baseOld) is "" and DeviceParts.Part(baseNew) is ""
+	)
+IsSameEffects(type TypeEntry, oldWith EmitFunction, newWith EmitFunction, symbol Text) Boolean
+	reuse = SafetyReuse(List(EmitFunction) + newWith, List(Numbers), memory)
+	if reuse.IsAlike(KindLearning(oldWith).Indexed, KindLearning(newWith).Indexed) is false
+		return false
+	rawPacked = memory.Flag(SafetyCache.RawKind, SafetyCache.RawKind + symbol)
+	safety = Safety(List(EmitFunction) + newWith, List(Numbers), memory)
+	if rawPacked < 0 or reuse.PackRaw(safety, 0) is not rawPacked or IsSamePurity(oldWith, safety) is false
+		return false
+	hasRoot = module.source.StartsWith("/") or module.source.IndexOf(":") > 0
+	folder = hasRoot then "" else Path(module.source).PathOnly.text
+	file = InstalledLibrary.Show(TypeSource(type).Locate(folder))
+	globals = Globals(List(EmitFunction), memory, module.source, true)
+	globals.Function(oldWith, file) is globals.Function(newWith, file)
+IsSamePurity(oldWith EmitFunction, safety Safety) Boolean
+	constant baseFn = EmitFunction(
+		pairBase, pairBase(1), goOne, typeIndex = sampleWarm.safety.Sealed, safeCalls = sampleWarm.safety.Calls
+	)
+	constant impureFn = EmitFunction(
+		pairPurity,
+		pairPurity(1),
+		pairPurity(1).methods.First,
+		typeIndex = sampleWarm.safety.Sealed,
+		safeCalls = sampleWarm.safety.Calls
+	)
+	sampleEdit.IsSamePurity(baseFn, Safety(List(EmitFunction) + baseFn, List(Numbers), sampleWarm))
+	sampleEdit.IsSamePurity(baseFn, Safety(List(EmitFunction) + impureFn, List(Numbers), sampleWarm)) is false
+	oldSafety = Safety(List(EmitFunction) + oldWith, List(Numbers), memory)
+	for (3, 2, 1)
+		if oldSafety.Purities(memory.safety.Sealed, value, List(Number) + 0) is not safety.Purities(
+			memory.safety.Sealed, value, List(Number) + 0
+		)
+			return false
+	true
+WithPatched(secIdx Number, oldWith EmitFunction, newWith EmitFunction) EditedEmit
+	oldSection = sections(secIdx)
+	rec = "  ^stackChecked:" is in oldSection then List(Text) + newWith.Symbol else List(Text)
+	newMlir = Emission(List(EmitFunction), rec).Emit(newWith)
+	oldNames = NestedEquality(Equality(oldWith, 0)).Names(List(Text) + oldSection)
+	if oldNames is not NestedEquality(Equality(newWith, 0)).Names(List(Text) + newMlir)
+		return EditedEmit(module, prior, isEnabled, reason = "nested:" + newWith.Symbol)
+	mutable nextSections = sections
+	nextSections(secIdx) = newMlir
+	EditedEmit(module, prior, isEnabled, NextMemory(newWith), true, sections = nextSections)
+NextMemory(newWith EmitFunction) EmissionMemory
+	mutable methods = memory.methods
+	methods(newWith.Symbol) = newWith.method
+	mutable added = Dictionary(Text, Text)
+	added(SafetyCache.HashMark + newWith.Symbol) = CalleeGraph.MethodDigest(newWith.method)
+	memory.RememberAll(added, methods).Note(
+		newWith.Symbol, CalleeGraph.HashInstructions(newWith.method.instructions)
+	)
+SectionIndex(symbol Text) Number
+	sampleEdit.SectionIndex("Helper_Go_1") >= 0
+	sampleEdit.SectionIndex("Missing_0") is Number.NotFound
+	listed = sections.Length > 0 then sections else module.memory.module.sections
+	pos = module.memory.Call("|closure").Split("\n").Index(symbol)
+	if pos >= 0
+		cand = 2 + TextOps.Declarations.Length + pos
+		if cand < listed.Length and IsSectionOf(listed(cand), symbol)
+			return cand
+	limit = listed.Length.Minimum(2 + TextOps.Declarations.Length + module.memory.methods.Length + 8)
+	for listed
+		if index >= 2 and index < limit and IsSectionOf(value, symbol)
+			return index
+	Number.NotFound
+IsSectionOf(section Text, symbol Text) Boolean
+	sampleEdit.IsSectionOf("  func.func private @Counter_Run_0() {", "Counter_Run_0")
+	cut = section.IndexOf("\n")
+	first = cut < 0 then section else section.Substring(0, cut)
+	first.EndsWith("{") and (
+		first.StartsWith("  func.func ") or first.StartsWith("  llvm.func ")
+	) and "@" + symbol + "(" is in first
+Warm(base EmitModule) EmissionMemory
+	mutable run = EmitModule(base.types, base.entryName, Cached = base.Cached, memory = base.memory)
+	text = run.Text
+	mod = ModuleMemory(sampleTarget, text, sections = run.memory.module.next, next = run.memory.module.next)
+	EmissionMemory(run.memory, module = mod)

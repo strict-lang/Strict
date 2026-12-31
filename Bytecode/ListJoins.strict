@@ -17,6 +17,9 @@ constant Reused = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))", "	par
 constant Looped = BodyParser("Run", "	part = (1, a)", "	for 3", "		F(part + (3, 4))").Block(1, 1)
 constant Joining = Parser(Tokenizer("(1, 2) + (3, 4)").Tokens).Parse
 constant viewed = " viewed"
+constant dictionary = "Dictionary("
+constant mapped = "Dictionary(Text, List(Text))"
+constant listed = "List("
 constant Letters = Node(NodeKind.Member, "characters", Node(NodeKind.Identifier, "word"))
 constant Spelled = CodeBlock.Empty.Declare("word", TypeName.Text)
 constant Converting = Parser(Tokenizer("(\"a\", \"b\") + (1, 2)").Tokens).Parse
@@ -154,3 +157,9 @@ Uses(node Node, name Text) Number
 	for node.children
 		count = count + Uses(value, name)
 	count
+IsMapped(collection Text, type Text) Boolean
+	ListJoins.IsMapped(listed + mapped + ")", "Dictionary(Text, Texts)") and ListJoins.IsMapped(mapped + "s", mapped)
+	ListJoins.IsMapped("Dictionary(Text, Dictionary(Text, List(Text)))", mapped) is false
+	ListJoins.IsMapped(listed + mapped + ")", "Texts") is false
+	isPlural = collection.StartsWith(dictionary) and collection.EndsWith(")s")
+	type.StartsWith(dictionary) and (isPlural or collection.StartsWith(listed + dictionary))
