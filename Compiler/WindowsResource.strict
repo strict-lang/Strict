@@ -14,7 +14,6 @@ constant assembly = "<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifest
 constant codePage = "<activeCodePage xmlns='" + schema + "2019/WindowsSettings'>UTF-8</activeCodePage>"
 constant longPaths = "<longPathAware xmlns='" + schema + "2016/WindowsSettings'>true</longPathAware>"
 constant Manifest = "1 24 { \"" + assembly + codePage + longPaths + "</windowsSettings></application></assembly>\" }"
-constant markKind = "iconMark"
 Linked Text slow
 	elsewhere or plain.Linked is " \"Examples/Sum.res\"" and plain.IsKept(plain.Script)
 	Directory.Create("obj/output/Taken.res") is not Error
@@ -51,15 +50,9 @@ Script Text
 	(File(icon).Exists then "GLFW_ICON ICON \"" + full + "\"\n" else "") + Manifest + "\n" + Details + "\n// " + Mark(icon)
 Mark(icon Text) Text
 	File(Detailed.base + rcExtension).Write("abc") is not Error and plain.Mark(Detailed.base + rcExtension) is "96354"
+	File(Detailed.base + rcExtension).Write("abd") is not Error and plain.Mark(Detailed.base + rcExtension) is not "96354"
 	plain.Mark("Missing.ico") is ""
-	file = File(icon)
-	if file.Exists is false
-		return ""
-	stamp = (file.Modified to Text) + ":" + file.Length
-	kept = Memo.Texts(icon, markKind)
-	if kept.Length is 2 and kept.First is stamp and Time.Now - file.Modified > 2
-		return kept.Last
-	Memo.Keep(icon, markKind, (stamp, HashCode(file.ReadBytes).number to Text)).Last
+	File(icon).Exists then HashCode(File(icon).ReadBytes).number to Text else ""
 Details Text
 	Directory.Create("obj/output/Detailed/Content") is not Error
 	File("obj/output/Detailed/Content/Version.txt").Write("v2.31\n") is not Error
