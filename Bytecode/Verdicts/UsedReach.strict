@@ -2,40 +2,44 @@ has files Texts
 constant Sample = UsedReach(List(Text))
 constant separator = "|"
 constant tab = "\t"
+constant shaded = "./obj/output/ReachShaded.strict"
+constant nearer = "./Mid/Shade.strict"
 Using(targets Texts) Texts slow
 	Sample.Using(List(Text)).Length is 0
 	Sample.Using(List(Text) + "A.strict").Length is 0
+	File(VerdictLog.Of(shaded).Path).Write("1\n2\n0\n./Low/Shade.strict|./Mid/Over.strict\tOver") is not Error
+	UsedReach(List(Text) + shaded).Using(List(Text) + nearer) is (shaded)
+	UsedReach(List(Text) + shaded).Using(List(Text) + "./Mid/Hade.strict").Length is 0
 	if targets.Length is 0 or files.Length is 0
 		return List(Text)
-	keys = Wrap(targets)
+	own = Normalize(targets)
+	named = NameEnds(own)
 	for files
 		normalized = FileCompiler.Normalize(value)
-		if IsOwn(normalized) and separator + normalized + separator is not in keys and LinksAny(normalized, keys)
+		if IsOwn(normalized) and normalized is not in own and LinksAny(normalized, named)
 			normalized
 IsOwn(file Text) Boolean
 	Sample.IsOwn("./Time.strict") and Sample.IsOwn("C:/s/Time.strict") is false
 	Sample.IsOwn("../Strict/Time.strict") is false
 	file.StartsWith("./")
-Wrap(targets Texts) Texts
-	Sample.Wrap(("A.strict", "./A.strict")) is ("|./A.strict|")
-	mutable keys = List(Text)
+Normalize(targets Texts) Texts
+	Sample.Normalize(("A.strict", "./B.strict")) is ("./A.strict", "./B.strict")
 	for targets
-		wrapped = separator + FileCompiler.Normalize(value) + separator
-		if wrapped is not in keys
-			keys = keys + wrapped
-	keys
-LinksAny(file Text, keys Texts) Boolean slow
-	Sample.LinksAny("./Missing.strict", List(Text) + "|./A.strict|") is false
-	if separator + file + separator is in keys
-		return false
+		FileCompiler.Normalize(value)
+NameEnds(targets Texts) Texts
+	Sample.NameEnds(("./A.strict", "./Low/B.strict")) is ("/A.strict|", "/B.strict|")
+	for targets
+		"/" + Path(value).FileName.text + separator
+LinksAny(file Text, named Texts) Boolean slow
+	Sample.LinksAny("./Missing.strict", List(Text) + "/A.strict|") is false
 	log = VerdictLog.Of(file)
 	if File(log.Path).Exists is false
 		return false
 	lines = File(log.Path).ReadLines
 	if lines.Length <= 3
 		return false
-	uses = separator + HeadUses(lines(3)) + separator
-	for keys
+	uses = HeadUses(lines(3)) + separator
+	for named
 		if uses.IndexOf(value) >= 0
 			return true
 	false
