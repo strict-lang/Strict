@@ -28073,16 +28073,25 @@
     %file = func.call @strict_file_opened(%path, %mode) : (f64, !llvm.ptr) -> !llvm.ptr
     return %file : !llvm.ptr
   }
-  // opens with the mode ("wbN" or "abN"), creating missing folders of the path when the first try fails
+  // opens with the mode ("wbN" or "abN"), tried again briefly while another process holds the file, creating missing
+  // folders of the path when that fails
   func.func private @strict_file_opened(%path: f64, %mode: !llvm.ptr) -> !llvm.ptr {
     %zero = arith.constant 0.0 : f64
     %nothing = arith.constant 0 : i64
+    %first = arith.constant 0 : i32
+    %once = arith.constant 1 : i32
     %full = func.call @strict_folder_joined(%path) : (f64) -> f64
     %name = func.call @strict_name_whole(%full) : (f64) -> !llvm.ptr
+    cf.br ^open(%first : i32)
+  ^open(%attempt: i32):
     %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %failed = llvm.icmp "eq" %file, %null : !llvm.ptr
-    cf.cond_br %failed, ^folders, ^done(%file : !llvm.ptr)
+    cf.cond_br %failed, ^refused, ^done(%file : !llvm.ptr)
+  ^refused:
+    %next = arith.addi %attempt, %once : i32
+    %isHeld = func.call @strict_file_held(%next, %name) : (i32, !llvm.ptr) -> i1
+    cf.cond_br %isHeld, ^open(%next : i32), ^folders
   ^folders:
     %length = func.call @strict_parent_length(%name) : (!llvm.ptr) -> i64
     %hasParent = arith.cmpi sgt, %length, %nothing : i64

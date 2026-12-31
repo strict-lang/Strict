@@ -722,6 +722,11 @@
     %closed = llvm.call @close(%descriptor) : (i32) -> i32
     return %state : i32
   }
+  // an open file never keeps another process from writing here
+  func.func private @strict_file_held(%attempt: i32, %name: !llvm.ptr) -> i1 {
+    %false = arith.constant false
+    return %false : i1
+  }
   // true when no file is left at name, a missing one too
   func.func private @strict_file_removed(%name: !llvm.ptr) -> i1 {
     %true = arith.constant true

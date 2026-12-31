@@ -15,6 +15,7 @@ constant retrySeconds = 0.2
 constant pdbExtension = ".pdb"
 constant htmlExtension = ".html"
 constant helloFile = "Examples/HelloLogger.strict"
+constant newBuild = ", the new build is "
 constant probe = ParallelTests(Logger, "obj/output/ParallelTests.strict", "obj/output/ParallelTests.exe", "obj/output/ParallelTests.done", "obj/output/ParallelTests.log", "obj/output/ParallelTests.new.exe")
 constant usedFile = "./obj/output/EditedBase.strict"
 constant userFile = "./obj/output/EditedUse.strict"
@@ -129,7 +130,7 @@ Finish(passed Answer, isFull Boolean) Answer slow
 	ParallelTests(Logger).Finish(Answer(Answer.Empty, code = 2), false).code is 2
 	ParallelTests(Logger).Finish(late, false).code is late.code
 	failed = passed.code % TestCodegen.SlowStep
-	code = failed is 0 then Promote(isFull) else failed + Discard
+	code = failed is 0 then (IsPromoted(isFull) then 0 else 1) else failed + Discard
 	Answer(passed, code = code is 0 and passed.code > 0 then passed.code else code)
 ChildCode(base Execute, gate Answer) Number slow
 	ParallelTests(Logger).ChildCode(Execute, Answer.Empty) is 0
@@ -273,18 +274,21 @@ FailVerdicts
 		located = TypeSource(value).Locate(folder)
 		if located is not path and Execute.IsEdited(located) is false
 			VerdictLog.Of(located).MarkFailed
-Promote(isFull Boolean) Number slow
+IsPromoted(isFull Boolean) Boolean slow
 	Directory.Create("obj/output") is not Error and File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
-	probe.Promote(false) is 0 and File("obj/output/ParallelTests.exe").Exists
+	probe.IsPromoted(false) and File("obj/output/ParallelTests.exe").Exists
+	File("obj/output/ParallelTests.new.exe").Write("x".Bytes) is not Error
+	ParallelTests(probe, exe = "obj/output/MissingFolder/ParallelTests.exe").IsPromoted(false) is false
 	if target is "" or File(target).Exists is false or target is exe
-		return 0
+		return true
 	if File(exe).Exists or target.EndsWith(htmlExtension)
-		return (target.EndsWith(htmlExtension) then IsWebPromoted else IsReplaced(isFull)) then 0 else 1
-	ignore(File(target).Rename(exe))
+		return target.EndsWith(htmlExtension) then IsWebPromoted else IsReplaced(isFull)
+	if File(target).Rename(exe) is Error
+		logger.Log(CachePrune.Refused + exe + newBuild + target)
+		return false
 	pdb = Path(target).RemoveExtension.text + pdbExtension
-	if File(pdb).Exists
-		ignore(File(pdb).Rename(Path(exe).RemoveExtension.text + pdbExtension))
-	0
+	ignore(File(pdb).Exists and File(pdb).Rename(Path(exe).RemoveExtension.text + pdbExtension) is Error)
+	true
 IsWebPromoted Boolean slow
 	Directory.Create("obj/output/WebMove/.new") is not Error and File(
 		"obj/output/WebMove/.new/App.html"
@@ -309,7 +313,7 @@ IsReplaced(isFull Boolean) Boolean
 	if problem is ""
 		return true
 	logger.Log(CachePrune.Refused + exe + ", " + problem + (
-		File(target).Exists then ", the new build is " + target else ""
+		File(target).Exists then newBuild + target else ""
 	))
 	false
 Discard Number slow

@@ -1143,6 +1143,19 @@
     %isUnwritable = arith.andi %isFound, %isRefusing : i1
     return %isUnwritable : i1
   }
+  // true after a short wait when name did not open for writing because another process (a reader or a scanner) holds it
+  func.func private @strict_file_held(%attempt: i32, %name: !llvm.ptr) -> i1 {
+    %true = arith.constant true
+    %sharingViolation = arith.constant 32 : i32
+    %isAgain = func.call @strict_file_retried(%attempt, %sharingViolation) : (i32, i32) -> i1
+    cf.cond_br %isAgain, ^judged, ^done(%isAgain : i1)
+  ^judged:
+    %isUnwritable = func.call @strict_file_unwritable(%name) : (!llvm.ptr) -> i1
+    %isWritable = arith.xori %isUnwritable, %true : i1
+    cf.br ^done(%isWritable : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
   llvm.func @SetFileInformationByHandle(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
   // replaces newName in one step: others find the old or the new file there (a busy NTFS still shows none once in about
   // 30000 reads), with MoveFileEx one open in five is refused; false when a reader does not share it or it is not supported
