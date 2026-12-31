@@ -81,7 +81,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	linker = LinkCalls.OfHost(
 		Linker(root, main, known, BinarySources(chosen).Stamped(stamped), vault = vault), value, chosen
 	)
-	reused = ready.Name is "" and selection is "" and seeds.Length > 1 then BodyReuse(
+	reused = vault.isAffected is false and ready.Name is "" and selection is "" and seeds.Length > 1 then BodyReuse(
 		linker, seeds, signatures, seeds.First, edited
 	).ForMain(source) else BodyReuse.Empty
 	linked = reused.entries.Length > 0 then reused else FrontProfile.Link(

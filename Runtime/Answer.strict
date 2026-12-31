@@ -71,8 +71,13 @@ Keep(current Text, keepTypes = false, keepAffected = false) Answer
 	Answer(
 		Edited, notes = Dictionary(("./Logger.strict", SourceNote(Logging.Sign("./Logger.strict"))))
 	).Keep(".", true).Types.Length is 2
-	Answer(Edited, notes = Dictionary(("./Logger.strict", SourceNote("other")))).Keep(".", true).Types.Length is 0
-	Answer(Edited, notes = Dictionary(("./Logger.strict", SourceNote("other")))).Keep(".", true, true).Types.Length is 2
+	constant unkeptNote = Dictionary(("./Logger.strict", SourceNote("other")))
+	Answer(Edited, notes = unkeptNote).Keep(".", true).Types.Length is 0 and BodyReuse.AffectedKey is not in Answer(
+		Edited, notes = unkeptNote
+	).Keep(".", true).digests
+	Answer(Edited, notes = unkeptNote).Keep(".", true, true).Types.Length is 2 and BodyReuse.AffectedKey is in Answer(
+		Edited, notes = unkeptNote
+	).Keep(".", true, true).digests
 	Answer(Character, stamps = SampleStamps).Keep(".", true).known.Length is 0
 	Answer(
 		Answer(Character, stamps = Dictionary(("./Holder.strict", 5))),
@@ -89,17 +94,20 @@ Keep(current Text, keepTypes = false, keepAffected = false) Answer
 	) and (
 		keepAffected or spread.Length is 0 or HeadChanges(notes, changed).AreValues(Paths)
 	) then Types else List(TypeEntry)
-	own = isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
-	base = changed.Length > 0 then DropStamps(changed) else own
-	keptInferred = isSameFolder then base.inferred else InferenceCache.None
-	keptTrial = isSameFolder then trial else TrialMachine.None
+	base = changed.Length > 0 then DropStamps(changed) else (
+		isSameFolder then value else Answer(value, stamps = Dictionary(Text, Number))
+	)
+	isAffected = kept.Length > 0 and same is false and spread.Length > 0 and HeadChanges(
+		notes, changed
+	).AreValues(Paths) is false
 	Answer(
 		base,
 		known = fresh,
 		Types = kept,
-		inferred = keptInferred,
+		inferred = isSameFolder then base.inferred else InferenceCache.None,
 		signatures = kept.Length > 0 then signatures else List(Text),
-		trial = keptTrial
+		trial = isSameFolder then trial else TrialMachine.None,
+		digests = LinkVault.AffectedDigests(base.digests, isAffected)
 	)
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1

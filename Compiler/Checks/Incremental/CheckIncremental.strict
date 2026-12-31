@@ -129,6 +129,7 @@ constant Hashes = (
 )
 constant Scenarios = (
 	Layered, Generics, Nearer, Overloads, Colliding, Inlined.Bridged, Symbols, Icons, Lanes, Tested, Shared, Hashes,
+	Hidden.Equivalence,
 	Inlined.Chained, Inlined.Laned, Inlined.Called, Inlined.Traited, Inlined.Lost, Inlined.KeptConst,
 	Inlined.Touched, Inlined.Between, Inlined.TwoServers, Inlined.Toggled, Inlined.UserTest, Inlined.BridgedTest,
 	Linked.Spread, Linked.Fields, Linked.Argument, Linked.FirstUse,
@@ -147,7 +148,9 @@ constant Scenarios = (
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
-	"Hashes", "Chained", "Laned", "Called", "Traited", "Lost", "KeptConst", "Touched", "Between", "TwoServers",
+	"Hashes",
+	"Equivalence",
+	"Chained", "Laned", "Called", "Traited", "Lost", "KeptConst", "Touched", "Between", "TwoServers",
 	"Toggled", "UserTest", "BridgedTest",
 	"Spread", "Fields", "Argument", "FirstUse", "SteadyBody", "BodyThenSig",
 	"CoveredBody", "NewType", "NewGeneric", "DropUse", "InlinedConst", "SlowBody", "ConstVal", "ConstList", "ConstType",

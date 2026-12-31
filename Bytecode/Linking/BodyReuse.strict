@@ -8,6 +8,7 @@ constant Empty = LinkRound(Linker.Sample, List(TypeEntry), List(Text))
 constant constantPrefix = "constant "
 constant ConstantKey = "const|"
 constant NativeKey = "native|"
+constant AffectedKey = "affected|"
 constant typesText = " types)"
 constant ofText = " of "
 constant helloSignature = "Strict/Bytecode/HelloLogger:"
@@ -160,9 +161,41 @@ FitsMain(entry TypeEntry, last TypeEntry) Boolean
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
-	if prior.Name is not next.Name or MethodAlignment.HasSameShape(prior.members, next.members) is false
+	Sample.Fits(
+		TypeEntry("A", List(MemberEntry) + MemberEntry.Preset(7), List(MethodEntry)),
+		TypeEntry("A", List(MemberEntry) + MemberEntry.Preset(8), List(MethodEntry))
+	) is false
+	Sample.Fits(
+		TypeEntry(
+			"A",
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry(
+				StructLanes.Validating.Name,
+				List(MemberEntry),
+				MethodAlignment.NoType,
+				List(InstructionEntry) + InstructionEntry.LoadNumber(0, 9)
+			)
+		),
+		TypeEntry(
+			"A",
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry(
+				StructLanes.Validating.Name,
+				List(MemberEntry),
+				MethodAlignment.NoType,
+				List(InstructionEntry) + InstructionEntry.LoadNumber(0, 2)
+			)
+		)
+	) is false
+	if prior.Name is not next.Name or prior.members is not next.members
 		return false
 	if MethodAlignment(prior, next).Fits is false
+		return false
+	if BinaryLinks.User.Matching(prior, StructLanes.Validating.Name) is not BinaryLinks.User.Matching(
+		next, StructLanes.Validating.Name
+	) or BinaryLinks.User.Matching(prior, Implicit.From) is not BinaryLinks.User.Matching(
+		next, Implicit.From
+	)
 		return false
 	(next.Invoked - prior.Invoked).Length is 0 and (next.UsedTypes - prior.UsedTypes).Length is 0
 ConstantsOf(path Text) Text
@@ -186,7 +219,7 @@ RecordConstants(sources Texts, prior Dictionary(Text, Text), paths Texts) Dictio
 	BodyReuse.RecordConstants(List(Text) + "a", recorded, List(Text) + "a")("const|a") is ""
 	mutable next = Dictionary(Text, Text)
 	for prior
-		if value.Key.StartsWith(ConstantKey) is false
+		if value.Key.StartsWith(ConstantKey) is false and value.Key is not AffectedKey
 			next(value.Key) = value.Value
 	constants = ReadConstants(sources, prior, paths)
 	for sources
