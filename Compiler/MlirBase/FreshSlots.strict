@@ -80,8 +80,7 @@ IsCall(at Number, depth Number) Boolean
 	entry = function.method.instructions(at)
 	arguments = PayloadDecoder(entry).Arguments
 	if entry.texts(1) is building
-		isBuilt = arguments.Length > 0 and Ownership(function).IsFresh(function, at, arguments.First, depth)
-		return Layout(function).IsStruct(entry.texts(0)) or isBuilt
+		return IsFreshBuild(at, arguments, depth)
 	if Helpers(function, at).Helper(entry.texts(0), entry.texts(1), arguments.Length) is in Helpers.Destining
 		return true
 	callees = CalleeGraph(function.types).Bodies(function, at)
@@ -89,6 +88,25 @@ IsCall(at Number, depth Number) Boolean
 		if depth >= 4 or FreshSlots(value).IsMethod(depth + 1, IsOwn(at, depth)) is false
 			return false
 	callees.Length > 0
+IsFreshBuild(at Number, arguments Numbers, depth Number) Boolean
+	Taken.IsFreshBuild(2, List(Number), 0)
+	FreshSlots(Shown).IsFreshBuild(1, List(Number) + 0, 0) is false
+	for arguments
+		kind = Layout(function).Represent(KindFacts(function).KindOf(at, value))
+		if kind is not in Scalars and Ownership(function).IsFresh(function, at, value, depth) is false
+			return false
+	true
+IsInvokeLeaked(at Number, register Number, depth Number, grown Text) Boolean
+	Taken.IsInvokeLeaked(2, 1, 0, "")
+	FreshSlots(Ownership.RebuiltFunction).IsInvokeLeaked(2, 0, 0, "") is false
+	entry = function.method.instructions(at)
+	args = PayloadDecoder(entry).Arguments
+	isGrown = PayloadDecoder(entry).Instance is register and grown is not "" and register is not in args
+	kind = Layout(function).Represent(KindFacts(function).KindOf(at, register))
+	isBuilt = entry.texts(1) is Implicit.From and kind is not in Scalars
+	isHeld = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2))) is not in Scalars
+	isReturned = isHeld and IsApart(at, register) is false and (isBuilt or IsCall(at, depth) is false)
+	OwnedCapture(function).IsInvokeRead(entry, register) and isGrown is false and (isReturned or IsSpreading(at, depth))
 Reload(at Number, name Text) Number
 	FreshSlots(Ownership.Growing).Reload(1, "seen") is 2
 	FreshSlots(Ownership.Growing).Reload(2, "seen") is Number.NotFound

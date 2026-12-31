@@ -1,0 +1,76 @@
+has Inner Dictionary(Number, Number)
+has Tag Number
+constant sampleKey = 6
+constant snapshotSeed = 4
+constant snapshotExtra = 40
+constant expectedLengthSum = 25
+constant FixedSample = Dictionary((1, 2))
+IsAllKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsAllKept
+	IsListedHeldKept and IsBoxedHeldKept and IsRemovedKept and IsSnapshotsKept and IsCollectedAndConstantKept
+IsListedHeldKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsListedHeldKept
+	mutable dict = Dictionary(Number, Number)
+	mutable kept = List(Dictionary(Number, Number))
+	for 3
+		dict(sampleKey) = index
+		kept = kept + dict
+	kept(0)(sampleKey) is 0 and kept(1)(sampleKey) is 1 and kept(2)(sampleKey) is 2
+IsBoxedHeldKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsBoxedHeldKept
+	mutable dict = Dictionary(Number, Number)
+	mutable kept = List(HeldSnapshotCases)
+	mutable indirect = List(HeldSnapshotCases)
+	for 3
+		dict(sampleKey) = index
+		kept = kept + MakeBox(dict, index)
+		held = HeldSnapshotCases(dict, index)
+		if held.Tag >= 0
+			indirect = indirect + held
+	keptOk = kept(0).Inner(sampleKey) is 0 and kept(2).Inner(sampleKey) is 2 and kept(0).Tag is 0
+	keptOk and indirect(0).Inner(sampleKey) is 0 and indirect(2).Inner(sampleKey) is 2
+MakeBox(source Dictionary(Number, Number), tag Number) HeldSnapshotCases
+	HeldSnapshotCases(Dictionary(Number, Number), 0).MakeBox(Dictionary((1, 2)), 3).Inner(1) is 2
+	HeldSnapshotCases(source, tag)
+IsRemovedKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsRemovedKept
+	mutable dict = Dictionary(Number, Number)
+	for 6
+		dict(index) = index + 1
+	mutable kept = List(HeldSnapshotCases)
+	for 5
+		dict.Remove(index)
+		kept = kept + HeldSnapshotCases(dict, index)
+	kept(0).Inner.Length is 5 and kept(4).Inner.Length is 1 and 1 is in kept(0).Inner and 1 is not in kept(1).Inner
+IsSnapshotsKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsSnapshotsKept
+	shown = MadeSnapshots
+	shown.Length is 5 and shown(0)(sampleKey).Length is 3 and SnapshotSum(shown) is expectedLengthSum
+MadeSnapshots List(Dictionary(Number, Numbers))
+	HeldSnapshotCases(Dictionary(Number, Number), 0).MadeSnapshots.Length is 5
+	mutable dict = Dictionary(Number, Numbers)
+	mutable shown = List(Dictionary(Number, Numbers))
+	dict(6) = (snapshotSeed, snapshotExtra)
+	for 5
+		if 6 is in dict
+			dict(6) = dict(6) + index
+		shown = shown + dict
+	shown
+SnapshotSum(shown List(Dictionary(Number, Numbers))) Number
+	HeldSnapshotCases(Dictionary(Number, Number), 0).SnapshotSum(List(Dictionary(Number, Numbers))) is 0
+	mutable sum = 0
+	for shown
+		sum = sum + value(sampleKey).Length
+	sum
+IsCollectedAndConstantKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsCollectedAndConstantKept
+	collected = CollectedSnapshots
+	mutable copy = FixedSample
+	copy(1) = snapshotExtra
+	collected(0)(sampleKey) is 0 and collected(2)(sampleKey) is 2 and FixedSample(1) is 2 and copy(1) is snapshotExtra
+CollectedSnapshots List(Dictionary(Number, Number))
+	HeldSnapshotCases(Dictionary(Number, Number), 0).CollectedSnapshots.Length is 3
+	mutable dict = Dictionary(Number, Number)
+	for 3
+		dict(sampleKey) = index
+		dict

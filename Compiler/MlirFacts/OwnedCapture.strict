@@ -1,0 +1,106 @@
+has function EmitFunction
+constant DictionaryPrefix = "Dictionary("
+constant listPrefix = "List("
+constant escapingKinds = (
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.ConstructValueType
+)
+constant numberMap = "Strict/Dictionary(Number, Number)"
+constant addListSteps = (
+	InstructionEntry(InstructionType.LoadConstantToRegister, numberMap, (0, 6, -1, 0)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "dict"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "dict"),
+	InstructionEntry.LoadNumber(2, 6),
+	InstructionEntry.LoadNumber(3, 1),
+	InstructionEntry.Invoke(4, (numberMap, "set", numberMap, "key", "value"), (2, 3), 1),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "dict"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "dict"),
+	InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "listResult0"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "kept"),
+	InstructionEntry.Binary(InstructionType.Add, (6, 5, 7)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 7, "kept")
+)
+constant EscapedByList = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry("Run", List(MemberEntry), "None", addListSteps)
+)
+constant EscapedByBox = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape + TypeEntry(
+		"Strict/Keeper",
+		List(MemberEntry) + MemberEntry("held", "Strict/List(Number)", List(InstructionEntry), false),
+		List(MethodEntry)
+	),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		addListSteps.Slice(0, 8) + InstructionEntry.Invoke(
+			6,
+			("Strict/Keeper", Implicit.From, "Strict/Keeper", "held"),
+			List(Number) + 5,
+			-1
+		)
+	)
+)
+constant selfAdded = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(
+			InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "items"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "items"),
+			InstructionEntry.LoadNumber(2, 5),
+			InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "items")
+		)
+	)
+)
+IsStructBuild(entry InstructionEntry) Boolean
+	OwnedCapture(selfAdded).IsStructBuild(addListSteps(5)) is false
+	entry.kind is InstructionType.Invoke and entry.texts(1) is Implicit.From and Layout(function).IsStruct(entry.texts(0))
+IsAddEscape(at Number, register Number, name Text) Boolean
+	OwnedCapture(EscapedByList).IsAddEscape(0, 0, "dict") is false
+	OwnedCapture(EscapedByList).IsAddEscape(10, 5, "dict")
+	OwnedCapture(DictionarySteps.UnownedAppend).IsAddEscape(4, 2, "dict")
+	entry = function.method.instructions(at)
+	isRead = entry.kind is InstructionType.Add and register is in LoadReuse(function.method.instructions).Reads(entry)
+	isRead and IsSelfAdd(at, register, name) is false
+IsSelfAdd(at Number, register Number, name Text) Boolean
+	OwnedCapture(EscapedByList).IsSelfAdd(0, 0, "dict") is false
+	OwnedCapture(selfAdded).IsSelfAdd(4, 1, "items")
+	entry = function.method.instructions(at)
+	kind = KindFacts(function).KindOf(at, register)
+	isList = Layout(function).Represent(kind).StartsWith(listPrefix) and kind.IndexOf(DictionaryPrefix) < 0
+	isDirect = isList and entry.payload(1) is register and entry.payload(2) is not register
+	isDirect and IsStoredTarget(at, entry.payload(3), name)
+IsStoredTarget(at Number, target Number, name Text) Boolean
+	OwnedCapture(selfAdded).IsStoredTarget(4, 3, "items")
+	OwnedCapture(EscapedByList).IsStoredTarget(10, 7, "dict") is false
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	for Range(at + 1, steps.Length)
+		step = steps(value)
+		if step.kind is InstructionType.StoreRegisterToVariable and step.payload(0) is target
+			return step.texts(0) is name
+		if step.kind is not InstructionType.CheckError and (target is in reuse.Reads(step) or reuse.Write(step) is target)
+			return false
+	false
+IsLeakedKind(at Number, register Number) Boolean
+	OwnedCapture(EscapedByList).IsLeakedKind(0, 0) is false
+	OwnedCapture(EscapedByList).IsLeakedKind(8, 5)
+	entry = function.method.instructions(at)
+	entry.kind is in escapingKinds and register is in LoadReuse(function.method.instructions).Reads(entry)
+IsInvokeRead(entry InstructionEntry, register Number) Boolean
+	OwnedCapture(EscapedByList).IsInvokeRead(addListSteps(5), 2)
+	OwnedCapture(EscapedByList).IsInvokeRead(addListSteps(5), 9) is false
+	for LoadReuse(function.method.instructions).InvokeReads(entry)
+		if entry.payload(value) is register
+			return true
+	false

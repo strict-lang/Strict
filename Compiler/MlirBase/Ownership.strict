@@ -139,7 +139,8 @@ IsOwnStore(at Number, name Text, depth Number, seed Text) Boolean
 	if seed is not "" and Load(at, stored) is seed or IsFresh(function, at, stored, depth)
 		return true
 	writer = KindFacts(function).Writer(at, stored)
-	Grown(writer) is name or FreshSlots(function).IsChanged(writer, stored, name, depth)
+	isStruct = writer >= 0 and OwnedCapture(function).IsStructBuild(function.method.instructions(writer))
+	isStruct or Grown(writer) is name or FreshSlots(function).IsChanged(writer, stored, name, depth)
 IsFresh(inspected EmitFunction, at Number, register Number, depth Number) Boolean
 	Ownership(OwnedSlot.Owner.function).IsFresh(Instances.Shapes, 2, 0, 0)
 	Ownership(OwnedSlot.Owner.function).IsFresh(Moving, 2, 0, 0)
@@ -151,7 +152,7 @@ IsFresh(inspected EmitFunction, at Number, register Number, depth Number) Boolea
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return entry.texts(0) is "forResult" or entry.texts(0).StartsWith(listResult)
 	if entry.kind is InstructionType.LoadConstantToRegister
-		return true
+		return ConstantPool(inspected, writer).IsConstant is false
 	isResult = entry.kind is InstructionType.Invoke then entry.payload(0) is register else false
 	isResult and FreshSlots(inspected).IsCall(writer, depth)
 IsReread(at Number, name Text) Boolean
@@ -186,7 +187,7 @@ IsValueRead(entry InstructionEntry, register Number, reuse LoadReuse) Boolean
 		return register is in reuse.Reads(entry)
 	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
 	owner = TypeEntry.ShortName(entry.texts(0))
-	isCollection = owner.StartsWith("Dictionary(") or owner.StartsWith(listPrefix)
+	isCollection = owner.StartsWith(OwnedCapture.DictionaryPrefix) or owner.StartsWith(listPrefix)
 	(returned is "Number" or isCollection and returned is "Boolean") is false and register is in reuse.Reads(entry)
 IsSafeRead(at Number, name Text, depth = 0) Boolean
 	Ownership(OwnedSlot.Owner.function).IsSafeRead(3, "moved")
@@ -218,9 +219,16 @@ IsEscaped(at Number, register Number, name Text, depth = 0) Boolean
 	isStored = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
 	isLooped = entry.kind is InstructionType.LoopBegin and entry.payload(0) is register
 	written = isLooped then DictionarySteps(function).IsWrittenAfter(at, name) else false
-	isAlias = isStored then entry.texts(0) is name or entry.texts(0).StartsWith("inline") else false
+	storedName = isStored then entry.texts(0) else ""
+	isInline = storedName.StartsWith("inline") and OwnedDictionary(function).IsLocalUnread(
+		at + 1,
+		function.method.instructions.Length,
+		storedName
+	)
+	isAlias = isStored then storedName is name or isInline else false
+	isAdded = entry.kind is InstructionType.Add and OwnedCapture(function).IsAddEscape(at, register, name)
 	isLeaked = IsLeaked(at, register, depth) and OwnedDictionary(function).IsSafeGet(at, register, name) is false
-	isStored and isAlias is false or written or isLeaked
+	isStored and isAlias is false or written or isAdded or isLeaked
 IsMember(at Number, register Number) Boolean
 	Ownership(FreshSlots.Shown).IsMember(1, 0)
 	Ownership(FreshSlots.Shown).IsMember(0, 0) is false
@@ -233,18 +241,13 @@ IsMember(at Number, register Number) Boolean
 IsLeaked(at Number, register Number, depth = 0) Boolean
 	Ownership(OwnedSlot.Owner.function).IsLeaked(4, 1) is false
 	Ownership(FreshSlots.Taken.function).IsLeaked(2, 1)
+	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
+	Ownership(OwnedCapture.EscapedByBox).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
+	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_remove") is "strict_dictionary_remove"
 	entry = function.method.instructions(at)
-	if entry.kind is not InstructionType.Invoke
-		return false
-	mutable isTaken = false
-	for LoadReuse(function.method.instructions).InvokeReads(entry)
-		if entry.payload(value) is register
-			isTaken = true
-	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
-	isGrown = PayloadDecoder(entry).Instance is register and Grown(at) is not ""
-	isHeld = returned is not in FreshSlots.Scalars and FreshSlots(function).IsApart(at, register) is false
-	isReturned = isHeld and FreshSlots(function).IsCall(at, depth) is false
-	isTaken and isGrown is false and (isReturned or FreshSlots(function).IsSpreading(at, depth))
+	isKind = OwnedCapture(function).IsLeakedKind(at, register)
+	isInvoke = entry.kind is InstructionType.Invoke
+	isKind or isInvoke and FreshSlots(function).IsInvokeLeaked(at, register, depth, Grown(at))
 Grown(at Number) Text
 	Ownership(Growing).Grown(6) is "seen"
 	Ownership(Growing).Grown(2) is ""

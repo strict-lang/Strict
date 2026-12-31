@@ -181,7 +181,7 @@ IsBorrowedTextAppendKept Boolean
 	tags(firstKey) = (firstKey is in tags then tags(firstKey) else List(Text)) + firstHeldKey
 	heldTags = tags(firstKey)
 	tags(firstKey) = tags(firstKey) + stationKey
-	heldTags.Length is 1 and tags(firstKey).Length is 2
+	heldTags.Length is 1 and tags(firstKey).Length is 2 and HeldSnapshotCases(Dictionary(Number, Number), 0).IsAllKept
 IsCompactedYoungValuesKept Boolean
 	CheckDictionaryFallback.IsCompactedYoungValuesKept
 	mutable compacting = Dictionary(Number, Text)
@@ -189,8 +189,8 @@ IsCompactedYoungValuesKept Boolean
 		compacting(index) = compactOldPrefix + index
 	for compactGapCount
 		compacting.Remove(index)
-	for ClosedGapsCase.CountAfterWaste(compactKeptCount, firstWasteCount)
+	for GapsCase.CountAfterWaste(compactKeptCount, firstWasteCount)
 		compacting(index + compactKeptCount) = compactNewPrefix + index
 	for compactTriggerCount
 		compacting.Remove(index + compactGapCount)
-	ClosedGapsCase.IsCompactedValuesMatched(compacting, compactNewPrefix, compactKeptCount, secondWasteCount)
+	GapsCase.IsCompactedValuesMatched(compacting, compactNewPrefix, compactKeptCount, secondWasteCount)
