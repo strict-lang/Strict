@@ -291,6 +291,11 @@
   // folder listings and Memo entries sharded 64 ways by key hash (one lock per 64-byte cache line), kept while the write
   // time of the folder or file is unchanged and older than 2 s: parallel frontend threads do not contend on one spinlock
   llvm.mlir.global internal @strict_listing_shards(dense<0.0> : tensor<64xf64>) {alignment = 64 : i64} : !llvm.array<64 x f64>
+  // each a pinned list of three: the recent listings of the shard, how many names they hold and the older listings. A Memo
+  // entry stays as long as its file (Has and Texts ask one after the other), listings are only faster: with more than
+  // 4096 names the recent ones become the older ones, an older one used again is recent again, so what is not listed any
+  // more goes: a program kept 732 MB after it had listed 90,000 folders of 50 files
+  llvm.mlir.global internal @strict_listing_holders(dense<0.0> : tensor<64xf64>) {alignment = 64 : i64} : !llvm.array<64 x f64>
   llvm.mlir.global internal @strict_listing_locks(dense<0> : tensor<512xi64>) {alignment = 64 : i64} : !llvm.array<512 x i64>
   llvm.mlir.global internal @strict_listing_count(0 : i64) : i64
   func.func private @strict_listing_shard(%key: f64) -> i64 {
@@ -510,7 +515,7 @@
   ^keep:
     %key = func.call @strict_memo_key(%file, %kind) : (f64, f64) -> f64
     %stamp = func.call @strict_listing_stamp(%file) : (f64) -> f64
-    func.call @strict_listing_kept(%key, %stamp, %texts) : (f64, f64, f64) -> ()
+    func.call @strict_memo_kept(%key, %stamp, %texts) : (f64, f64, f64) -> ()
     return %texts : f64
   }
   // the write time of the folder when a listing of it may be kept, 0 when it is missing or changed in the last 2 s
@@ -530,16 +535,45 @@
   func.func private @strict_listed(%key: f64, %stamp: f64) -> f64 {
     %shard = func.call @strict_listing_shard(%key) : (f64) -> i64
     func.call @strict_listing_acquire(%shard) : (i64) -> ()
-    %copy = func.call @strict_listing_find(%shard, %key, %stamp) : (i64, f64, f64) -> f64
+    %zero = arith.constant 0.0 : f64
+    %two = arith.constant 2.0 : f64
+    %holder = func.call @strict_listing_holder(%shard) : (i64) -> f64
+    %recent = func.call @strict_list_get(%holder, %zero) : (f64, f64) -> f64
+    %copy = func.call @strict_listing_find(%recent, %key, %stamp) : (f64, f64, f64) -> f64
+    %isRecent = arith.cmpf one, %copy, %zero : f64
+    cf.cond_br %isRecent, ^done(%copy : f64), ^look
+  ^look:
+    %older = func.call @strict_list_get(%holder, %two) : (f64, f64) -> f64
+    %found = func.call @strict_listing_find(%older, %key, %stamp) : (f64, f64, f64) -> f64
+    %isOlder = arith.cmpf one, %found, %zero : f64
+    cf.cond_br %isOlder, ^again, ^done(%zero : f64)
+  ^again:
+    func.call @strict_listing_put(%holder, %key, %stamp, %found) : (f64, f64, f64, f64) -> ()
+    cf.br ^done(%found : f64)
+  ^done(%listing: f64):
     func.call @strict_listing_release(%shard) : (i64) -> ()
-    return %copy : f64
+    return %listing : f64
   }
-  func.func private @strict_listing_find(%shard: i64, %key: f64, %stamp: f64) -> f64 {
+  func.func private @strict_listing_holder(%shard: i64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %holders = llvm.mlir.addressof @strict_listing_holders : !llvm.ptr
+    %slot = llvm.getelementptr %holders[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
+    %holder = llvm.load %slot : !llvm.ptr -> f64
+    %isMade = arith.cmpf one, %holder, %zero : f64
+    cf.cond_br %isMade, ^done(%holder : f64), ^make
+  ^make:
+    %recent = func.call @strict_list_add(%zero, %zero) : (f64, f64) -> f64
+    %counted = func.call @strict_list_add(%recent, %zero) : (f64, f64) -> f64
+    %made = func.call @strict_list_add(%counted, %zero) : (f64, f64) -> f64
+    func.call @strict_pin(%made) : (f64) -> ()
+    llvm.store %made, %slot : f64, !llvm.ptr
+    cf.br ^done(%made : f64)
+  ^done(%held: f64):
+    return %held : f64
+  }
+  func.func private @strict_listing_find(%entries: f64, %key: f64, %stamp: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant -1 : i64
-    %shards = llvm.mlir.addressof @strict_listing_shards : !llvm.ptr
-    %entriesSlot = llvm.getelementptr %shards[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
-    %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
     %isKeepable = arith.cmpf one, %stamp, %zero : f64
     %hasEntries = arith.cmpf one, %entries, %zero : f64
     %isLooked = arith.andi %isKeepable, %hasEntries : i1
@@ -566,30 +600,70 @@
   }
   // keeps a copy of listing for key, replacing an older one, when its folder stamp allows it
   func.func private @strict_listing_kept(%key: f64, %stamp: f64, %listing: f64) {
+    %zero = arith.constant 0.0 : f64
+    %isKeepable = arith.cmpf one, %stamp, %zero : f64
+    cf.cond_br %isKeepable, ^keep, ^done
+  ^keep:
     %shard = func.call @strict_listing_shard(%key) : (f64) -> i64
     func.call @strict_listing_acquire(%shard) : (i64) -> ()
-    func.call @strict_listing_store(%shard, %key, %stamp, %listing) : (i64, f64, f64, f64) -> ()
+    %holder = func.call @strict_listing_holder(%shard) : (i64) -> f64
+    func.call @strict_listing_put(%holder, %key, %stamp, %listing) : (f64, f64, f64, f64) -> ()
     func.call @strict_listing_release(%shard) : (i64) -> ()
+    cf.br ^done
+  ^done:
     return
   }
-  func.func private @strict_listing_store(%shard: i64, %key: f64, %stamp: f64, %listing: f64) {
+  func.func private @strict_listing_put(%holder: f64, %key: f64, %stamp: f64, %listing: f64) {
     %zero = arith.constant 0.0 : f64
-    %one = arith.constant 1 : i64
-    %isKeepable = arith.cmpf one, %stamp, %zero : f64
-    cf.cond_br %isKeepable, ^store, ^done
-  ^store:
-    %shards = llvm.mlir.addressof @strict_listing_shards : !llvm.ptr
-    %entriesSlot = llvm.getelementptr %shards[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
-    %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
+    %one = arith.constant 1.0 : f64
+    %two = arith.constant 2.0 : f64
+    %most = arith.constant 4096.0 : f64
+    %owned = arith.constant true
+    %recent = func.call @strict_list_get(%holder, %zero) : (f64, f64) -> f64
+    %before = func.call @strict_list_get(%holder, %one) : (f64, f64) -> f64
+    %length = func.call @strict_list_length(%listing) : (f64) -> f64
+    %added = arith.addf %length, %one : f64
+    %names = arith.addf %before, %added : f64
+    %isFull = arith.cmpf ogt, %names, %most : f64
+    cf.cond_br %isFull, ^turn, ^enter(%recent, %names : f64, f64)
+  ^turn:
+    %turned = func.call @strict_list_set(%holder, %two, %recent) : (f64, f64, f64) -> f64
+    cf.br ^enter(%zero, %added : f64, f64)
+  ^enter(%entries: f64, %held: f64):
+    %updated = func.call @strict_listing_entered(%entries, %key, %stamp, %listing, %owned) : (f64, f64, f64, f64, i1) -> f64
+    %stored = func.call @strict_list_set(%holder, %zero, %updated) : (f64, f64, f64) -> f64
+    %counted = func.call @strict_list_set(%holder, %one, %held) : (f64, f64, f64) -> f64
+    return
+  }
+  // owned: only the holder of the shard knows the entries and its lock is held, so they change in place
+  func.func private @strict_listing_entered(%entries: f64, %key: f64, %stamp: f64, %listing: f64, %owned: i1) -> f64 {
+    %isSet = arith.constant true
+    %zero = arith.constant 0.0 : f64
     %copy = func.call @strict_list_copy(%listing, %zero) : (f64, f64) -> f64
     %stamped = func.call @strict_list_add(%zero, %stamp) : (f64, f64) -> f64
     %entry = func.call @strict_list_add(%stamped, %copy) : (f64, f64) -> f64
     %hash = func.constant @strict_hash_text : (f64) -> i64
     %equal = func.constant @strict_text_equal : (f64, f64) -> f64
-    %updated = func.call @strict_dictionary_set(%entries, %key, %entry, %hash, %equal) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64
+    %updated = func.call @strict_dictionary_update(%entries, %key, %entry, %hash, %equal, %isSet, %owned) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64, i1, i1) -> f64
+    return %updated : f64
+  }
+  func.func private @strict_memo_kept(%key: f64, %stamp: f64, %texts: f64) {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1 : i64
+    %isKeepable = arith.cmpf one, %stamp, %zero : f64
+    cf.cond_br %isKeepable, ^keep, ^done
+  ^keep:
+    %shard = func.call @strict_listing_shard(%key) : (f64) -> i64
+    func.call @strict_listing_acquire(%shard) : (i64) -> ()
+    %shards = llvm.mlir.addressof @strict_listing_shards : !llvm.ptr
+    %entriesSlot = llvm.getelementptr %shards[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
+    %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
+    %shared = arith.constant false
+    %updated = func.call @strict_listing_entered(%entries, %key, %stamp, %texts, %shared) : (f64, f64, f64, f64, i1) -> f64
     func.call @strict_listing_moved(%entriesSlot, %entries, %updated) : (!llvm.ptr, f64, f64) -> ()
     %countSlot = llvm.mlir.addressof @strict_listing_count : !llvm.ptr
     %added = llvm.atomicrmw add %countSlot, %one acq_rel : !llvm.ptr, i64
+    func.call @strict_listing_release(%shard) : (i64) -> ()
     cf.br ^done
   ^done:
     return

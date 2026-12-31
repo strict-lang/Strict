@@ -2,21 +2,26 @@ has logger
 constant folder = "Compiler/Checks/Leaks/"
 constant cutting = folder + "Cutting.strict"
 constant hearing = folder + "Hearing.strict"
+constant listing = folder + "Listing.strict"
 constant seconds = 240
 constant heapLimit = 64
 constant collectionLimit = 400
 constant lineCount = 3000
 constant kept = "Kept 300 of 300 pieces, churned true, dropped "
 constant heard = "Heard 3000 lines, total "
+constant listed = "Listed true, names true"
 constant collection = "Collection: "
 constant lost = "Kept 299 of 300 pieces"
+constant heapUnit = " MB heap"
+constant markedUnit = " MB marked"
 constant enabled = "1"
+constant passed = "pieces of long texts and listed names live as long as something holds them and no longer"
 constant probe = CheckCutting(Logger)
 Run Number
-	found = Cut + Hear
+	found = Cut + Hear + ShowNames
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckCutting passed: pieces of long texts live as long as something holds them and no longer")
+	logger.Log("CheckCutting passed: " + passed)
 	0
 Cut Text slow
 	built = Build(cutting)
@@ -36,12 +41,15 @@ Hear Text slow
 	ran = Process.RunTool("cmd", command, seconds)
 	File(path).Delete
 	Judge(ran.Output, heard)
+ShowNames Text slow
+	built = Build(listing)
+	built is "" then Judge(CheckLeaks.Launch(listing, "", "", enabled).Output, listed, markedUnit) else built
 Build(source Text) Text slow
 	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source, seconds)
 	built.exitCode is 0 then "" else "NotBuilt " + source + ": " + built.Output + built.error
 Program(source Text) Text slow
 	Toolchain(Platform.Current, ".").Executable(NativeBuild.Output(source, true))
-Judge(output Text, wanted Text) Text
+Judge(output Text, wanted Text, unit = heapUnit) Text
 	probe.Judge(kept, kept) is ""
 	probe.Judge(lost, kept) is "PiecesLost: Kept 299 of 300 pieces\n"
 	probe.Judge(kept + collection + "65 MB heap", kept) is "HeapGrows: 64 MB or more\n"
@@ -51,6 +59,6 @@ Judge(output Text, wanted Text) Text
 	collections = output.Split(collection).Length - 1
 	if collections > collectionLimit
 		return "TooManyCollections: " + collections + "\n"
-	heaps = Regex("(\\d+) MB heap").FindAll(output)
+	heaps = Regex("(\\d+)" + unit).FindAll(output)
 	isHigh = collections > 0 and CheckMemory.CheckedMaxHeap(heaps, heapLimit) is Error
 	isHigh then "HeapGrows: " + heapLimit + " MB or more\n" else ""
