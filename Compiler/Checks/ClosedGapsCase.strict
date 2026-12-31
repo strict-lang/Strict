@@ -1,0 +1,20 @@
+constant wasteTextPrefix = "some waste text of a long kind "
+constant samplePrefix = "sample_"
+Waste(count Number) Number
+	ClosedGapsCase.Waste(2) > 0
+	mutable sum = 0
+	for count
+		text = wasteTextPrefix + index
+		sum = sum + text.Length + text.Split(" ").Length
+	sum
+CountAfterWaste(count Number, waste Number) Number
+	ClosedGapsCase.CountAfterWaste(5, 1) is 5
+	count + Waste(waste) * 0
+IsCompactedValuesMatched(compacting Dictionary(Number, Text), prefix Text, keptCount Number, waste Number) Boolean
+	ClosedGapsCase.IsCompactedValuesMatched(Dictionary((1, "sample_0")), samplePrefix, 1, 1)
+	ClosedGapsCase.IsCompactedValuesMatched(Dictionary((1, "other")), samplePrefix, 1, 1) is false
+	ClosedGapsCase.IsCompactedValuesMatched(Dictionary((1, "sample_0"), (2, "sample_1")), samplePrefix, 1, 1) is false
+	for CountAfterWaste(keptCount, waste)
+		if compacting(index + keptCount) is not prefix + index
+			return false
+	compacting.Length is keptCount

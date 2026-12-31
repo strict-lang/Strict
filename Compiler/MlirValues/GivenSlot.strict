@@ -51,7 +51,8 @@ Member Text
 	GivenSlot(EmitFunction(Types, Swarm, Twice), 2).Member is ""
 	GivenSlot(Structs.Collector.function, 2).Member is ""
 	steps = function.method.instructions
-	if position < 1 or steps(position).kind is not InstructionType.LoopBegin
+	isNot = steps(position).kind is not InstructionType.LoopBegin or TwoListLoop(function, position).InnerLoop >= 0
+	if position < 1 or isNot
 		return ""
 	loaded = steps(position - 1)
 	isSource = loaded.kind is InstructionType.LoadVariableToRegister and loaded.payload(0) is steps(position).payload(0)

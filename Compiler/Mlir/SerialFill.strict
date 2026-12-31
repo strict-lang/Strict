@@ -8,7 +8,9 @@ IsFilling Boolean
 	Texting.IsFilling
 	Doubling.IsFilling is false and Keeping.IsFilling is false
 	SerialFill(Texting.function.Isolate(2), 2).IsFilling is false
-	if position < 0 or position is function.FastLoop or function.method.instructions(position).payload(1) is 1
+	SerialFill(TwoListLoop.OuterSample, 2).IsFilling is false
+	isTwo = TwoListLoop(function, position).InnerLoop >= 0
+	if position < 0 or position is function.FastLoop or function.method.instructions(position).payload(1) is 1 or isTwo
 		return false
 	choice = KernelChoice(function, position)
 	isPlain = GivenSlot(function, position).Member is "" and SymbolNames(function, position).IsSpelling is false

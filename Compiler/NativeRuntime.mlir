@@ -20382,6 +20382,25 @@
     %lVal = llvm.load %lValSlot : !llvm.ptr -> f64
     return %lKey, %lVal : f64, f64
   }
+  func.func private @strict_dictionary_moved(%slot: !llvm.ptr, %value: f64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    llvm.store %value, %slot : f64, !llvm.ptr
+    %bits = arith.bitcast %value : f64 to i64
+    %target = func.call @strict_rc_target(%bits) : (i64) -> i64
+    %noTarget = arith.constant 0 : i64
+    %isRef = arith.cmpi ne, %target, %noTarget : i64
+    cf.cond_br %isRef, ^card, ^checkSpan
+  ^card:
+    func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
+    cf.br ^done
+  ^checkSpan:
+    %isSpan = func.call @strict_span_is(%bits) : (i64) -> i1
+    cf.cond_br %isSpan, ^span, ^done
+  ^span:
+    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_dictionary_compact(%holder: !llvm.ptr, %flat: !llvm.ptr, %block: !llvm.ptr, %used: i64) {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -20414,8 +20433,8 @@
     %dstValAt = arith.addi %dstKeyAt, %one : i64
     %dstKeySlot = llvm.getelementptr %flat[%dstKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %dstValSlot = llvm.getelementptr %flat[%dstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    llvm.store %k, %dstKeySlot : f64, !llvm.ptr
-    llvm.store %v, %dstValSlot : f64, !llvm.ptr
+    func.call @strict_dictionary_moved(%dstKeySlot, %k) : (!llvm.ptr, f64) -> ()
+    func.call @strict_dictionary_moved(%dstValSlot, %v) : (!llvm.ptr, f64) -> ()
     cf.br ^move(%afterSrc, %nextDst : i64, i64)
   ^clear(%pos: i64):
     %moreTail = arith.cmpi slt, %pos, %used : i64
@@ -21220,8 +21239,8 @@
     %dstValAt = arith.addi %dstPairBase, %iOne : i64
     %dstKeySlot = llvm.getelementptr %dstItems[%dstPairBase] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %dstValSlot = llvm.getelementptr %dstItems[%dstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    llvm.store %pKey, %dstKeySlot : f64, !llvm.ptr
-    llvm.store %pVal, %dstValSlot : f64, !llvm.ptr
+    func.call @strict_dictionary_moved(%dstKeySlot, %pKey) : (!llvm.ptr, f64) -> ()
+    func.call @strict_dictionary_moved(%dstValSlot, %pVal) : (!llvm.ptr, f64) -> ()
     %nextDstAt = arith.addi %dstAt, %iOne : i64
     cf.br ^copyLive(%afterAt, %nextDstAt : i64, i64)
   ^copy:
@@ -21984,8 +22003,8 @@
     %sDstValAt = arith.addi %sDstKeyAt, %iOne : i64
     %sDstKeySlot = llvm.getelementptr %found#4[%sDstKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %sDstValSlot = llvm.getelementptr %found#4[%sDstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    llvm.store %sKey, %sDstKeySlot : f64, !llvm.ptr
-    llvm.store %sVal, %sDstValSlot : f64, !llvm.ptr
+    func.call @strict_dictionary_moved(%sDstKeySlot, %sKey) : (!llvm.ptr, f64) -> ()
+    func.call @strict_dictionary_moved(%sDstValSlot, %sVal) : (!llvm.ptr, f64) -> ()
     %nextShift = arith.addi %shiftAt, %iOne : i64
     cf.br ^shiftLoop(%nextShift : i64)
   ^shiftDone:

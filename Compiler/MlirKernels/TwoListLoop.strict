@@ -1,0 +1,208 @@
+has function EmitFunction
+has position Number
+constant forResult = "forResult"
+constant outerNames = ("value", "index", "outer", "outer.index", forResult)
+constant branches = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd)
+constant outerMethod = MethodEntry(
+	"Paired",
+	List(MemberEntry) + StepFacts.Items,
+	"Strict/List(Number)",
+	(
+		StepFacts.Emptied,
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"),
+		InstructionEntry.LoopBegin(0, -1),
+		InstructionEntry.LoadNumber(1, 0),
+		InstructionEntry.LoadNumber(2, 13),
+		InstructionEntry(InstructionType.LoopBegin, List(Text), (1, 1, 2, 0)),
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "outer"),
+		InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, forResult),
+		InstructionEntry.Jump(InstructionType.LoopEnd, 3),
+		InstructionEntry.Jump(InstructionType.LoopEnd, 6)
+	)
+)
+constant OuterSample = EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, outerMethod)
+constant OuterVarSample = EmitFunction(
+	OuterSample,
+	method = MethodEntry(
+		outerMethod,
+		instructions = outerMethod.instructions.Slice(0, 4) + InstructionEntry.Named(
+			InstructionType.LoadVariableToRegister, 2, "outer"
+		) + outerMethod.instructions.Slice(5, 5)
+	)
+)
+constant WhileInnerSample = EmitFunction(
+	OuterSample,
+	method = MethodEntry(
+		outerMethod,
+		instructions = outerMethod.instructions.Slice(0, 8) + InstructionEntry(
+			InstructionType.LoopEnd, List(Text), (3, -1)
+		) + outerMethod.instructions(9)
+	)
+)
+constant NestedInnerSample = EmitFunction(
+	OuterSample,
+	method = MethodEntry(
+		outerMethod,
+		instructions = outerMethod.instructions.Slice(
+			0, 6
+		) + InstructionEntry.LoopBegin(0, -1) + outerMethod.instructions.Slice(6, 4)
+	)
+)
+constant FilteredInnerSample = EmitFunction(
+	OuterSample,
+	method = MethodEntry(
+		outerMethod,
+		instructions = outerMethod.instructions.Slice(0, 6) + InstructionEntry(
+			InstructionType.JumpToIdIfFalse, List(Text), (1, 9)
+		) + outerMethod.instructions.Slice(6, 4)
+	)
+)
+constant BranchedOuterSample = EmitFunction(
+	OuterSample,
+	method = MethodEntry(
+		outerMethod,
+		instructions = outerMethod.instructions.Slice(0, 3) + InstructionEntry(
+			InstructionType.JumpToIdIfFalse, List(Text), (0, 9)
+		) + outerMethod.instructions.Slice(3, 7)
+	)
+)
+constant MutableMemberSample = EmitFunction(
+	List(TypeEntry) + StepFacts.Rows,
+	TypeEntry(
+		StepFacts.Rows,
+		members = StepFacts.Rows.members + MemberEntry(
+			"cols", "Strict/List(Number)", List(InstructionEntry), false
+		)
+	),
+	MethodEntry(
+		outerMethod,
+		instructions = (
+			StepFacts.Emptied,
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"),
+			InstructionEntry.LoopBegin(0, -1),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "cols"),
+			InstructionEntry(InstructionType.LoopBegin, List(Text), (1, 0, 0, 0)),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "outer"),
+			InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, forResult),
+			InstructionEntry.Jump(InstructionType.LoopEnd, 3),
+			InstructionEntry.Jump(InstructionType.LoopEnd, 6)
+		)
+	)
+)
+constant ReturningSample = EmitFunction(
+	OuterSample,
+	method = MethodEntry(
+		outerMethod,
+		instructions = outerMethod.instructions.Slice(
+			0, 6
+		) + InstructionEntry.Return(3) + outerMethod.instructions.Slice(6, 4)
+	)
+)
+InnerLoop Number
+	TwoListLoop(OuterSample, 2).InnerLoop is 5
+	TwoListLoop(OuterVarSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(WhileInnerSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(NestedInnerSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(FilteredInnerSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(BranchedOuterSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(MutableMemberSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(ReturningSample, 2).InnerLoop is Number.NotFound
+	TwoListLoop(StepFacts.Doubling, 2).InnerLoop is Number.NotFound
+	if IsCollectingOuter is false or KernelChoice(function, position).HasReturn
+		return Number.NotFound
+	end = function.method.LoopEndOf(position)
+	if end >= function.method.instructions.Length or -1 is in function.method.instructions(end).payload
+		return Number.NotFound
+	inner = FirstInner(position + 1, end)
+	if inner < 0 or HasOuterWrite(inner, end) or IsInvariantInner(inner, end) is false
+		return Number.NotFound
+	HasSingleCollect(inner, function.method.LoopEndOf(inner)) then inner else Number.NotFound
+IsCollectingOuter Boolean
+	TwoListLoop(OuterSample, 2).IsCollectingOuter
+	TwoListLoop(StepFacts.Doubling, 2).IsCollectingOuter is false
+	isLoop = function.method.instructions(position).kind is InstructionType.LoopBegin and function.IsCounted is false
+	if isLoop is false or Layout(function).IsInitializer or StepEntry(function, position).IsCollecting
+		return false
+	for position
+		prev = function.method.instructions(position - 1 - index)
+		if prev.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)
+			return false
+		if prev.kind is InstructionType.StoreConstantToVariable and prev.texts.Last is forResult
+			return prev.payload(0) is 6
+	false
+FirstInner(start Number, end Number) Number
+	TwoListLoop(OuterSample, 2).FirstInner(3, 9) is 5
+	mutable found = Number.NotFound
+	for Range(start, end)
+		if function.method.instructions(value).kind is InstructionType.LoopBegin and found < 0
+			found = value
+	if found < 0
+		return Number.NotFound
+	innerEnd = function.method.LoopEndOf(found)
+	innerEnd < end and -1 is not in function.method.instructions(innerEnd).payload then found else Number.NotFound
+HasOuterWrite(inner Number, end Number) Boolean
+	TwoListLoop(OuterSample, 2).HasOuterWrite(5, 9) is false
+	TwoListLoop(BranchedOuterSample, 2).HasOuterWrite(6, 10)
+	innerEnd = function.method.LoopEndOf(inner)
+	for Range(position + 1, end)
+		if value < inner or value > innerEnd
+			entry = function.method.instructions(value)
+			if entry.kind is InstructionType.LoopBegin or entry.kind is in branches or forResult is in entry.texts
+				return true
+	false
+HasSingleCollect(inner Number, innerEnd Number) Boolean
+	TwoListLoop(OuterSample, 2).HasSingleCollect(5, 8)
+	mutable writes = 0
+	for Range(inner + 1, innerEnd)
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.LoopBegin
+			return false
+		if entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is forResult
+			if Purity(function, inner).IsCollected(value) is false
+				return false
+			writes = writes + 1
+	writes is 1
+IsInvariantInner(inner Number, end Number) Boolean
+	TwoListLoop(OuterSample, 2).IsInvariantInner(5, 9)
+	entry = function.method.instructions(inner)
+	if entry.payload(1) is 1
+		return IsInvariantReg(entry.payload(0), inner, end) and IsInvariantReg(entry.payload(2), inner, end)
+	IsInvariantCollection(entry.payload(0), inner, end)
+IsInvariantReg(register Number, inner Number, end Number) Boolean
+	TwoListLoop(OuterSample, 2).IsInvariantReg(1, 5, 9)
+	writer = KindFacts(function).Writer(inner, register)
+	if writer <= position
+		return false
+	entry = function.method.instructions(writer)
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return true
+	if entry.kind is not InstructionType.LoadVariableToRegister or entry.texts.Length is 0
+		return false
+	IsOuterConstant(entry.texts(0), end)
+IsInvariantCollection(register Number, inner Number, end Number) Boolean
+	TwoListLoop(OuterSample, 2).IsInvariantCollection(1, 5, 9) is false
+	writer = KindFacts(function).Writer(inner, register)
+	if writer <= position
+		return false
+	entry = function.method.instructions(writer)
+	if entry.kind is not InstructionType.LoadVariableToRegister or entry.texts.Length is 0
+		return false
+	kind = Layout(function).Represent(KindFacts(function).KindOf(inner, register))
+	(kind is TypeName.Text or kind.StartsWith("List(")) and IsOuterConstant(entry.texts(0), end)
+IsOuterConstant(name Text, end Number) Boolean
+	TwoListLoop(OuterSample, 2).IsOuterConstant("outer", 9) is false
+	TwoListLoop(OuterSample, 2).IsOuterConstant("cols", 9)
+	if name is in outerNames or IsMutableMember(name)
+		return false
+	for Range(position + 1, end)
+		entry = function.method.instructions(value)
+		if entry.kind is in Layout.Writers and entry.texts.Length > 0 and entry.texts.Last.Split("(").First is name
+			return false
+	true
+IsMutableMember(name Text) Boolean
+	TwoListLoop(OuterSample, 2).IsMutableMember("numbers") is false
+	TwoListLoop(OuterSample, 2).IsMutableMember("cols") is false
+	for function.type.members
+		if value.IsConstant is false and value.Name is name
+			return true
+	false

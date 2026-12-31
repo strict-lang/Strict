@@ -59,7 +59,8 @@ IsFilledInside Boolean
 	KernelChoice(nestWritten, 0).IsFilledInside and KernelChoice(nestWritten, 0).HasReturn
 	KernelChoice(nestWritten, 0).IsParallel is false
 	KernelChoice(GpuKernel.Doubling.function, 2).IsFilledInside is false
-	if StepEntry(function, position).IsCollecting
+	KernelChoice(TwoListLoop.OuterSample, 2).IsFilledInside is false
+	if StepEntry(function, position).IsCollecting or TwoListLoop(function, position).InnerLoop >= 0
 		return false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
@@ -85,7 +86,9 @@ IsFilteringValues Boolean
 	flats = KindShapes(function).Count(kinds.ElementKind(kinds.VariableKind(position, forResult)))
 	IsFiltering and (flats > 0 or IsCollected)
 IsParallel Boolean
-	KernelChoice(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2).IsParallel
+	KernelChoice(
+		EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2
+	).IsParallel and KernelChoice(TwoListLoop.OuterSample, 2).IsParallel
 	KernelChoice(GpuKernel.Doubling.function, 2).IsParallel
 	KernelChoice(EmitFunction(ParallelEmit.Logging.function, method = Purity.Written), 2).IsParallel is false
 	KernelChoice(ParallelEmit.Logging.function, 2).IsParallel is false
@@ -101,7 +104,8 @@ IsParallel Boolean
 	isSpecial = function.IsCounted or Layout(function).IsInitializer or isWhile or IsFilledInside
 	reduction = ReductionName
 	isLoop = isBegin and isSpecial is false
-	if isLoop is false or StepEntry(function, position).IsCollecting is false and reduction is "" and HasReturn is false
+	isCollect = StepEntry(function, position).IsCollecting or TwoListLoop(function, position).InnerLoop >= 0
+	if isLoop is false or isCollect is false and reduction is "" and HasReturn is false
 		return false
 	purity = Purity(function, position, true, reduction)
 	for Range(position + 1, end)
@@ -120,8 +124,11 @@ ReductionNames Texts
 	KernelChoice(DualSumming, 4).ReductionNames is ("sum", "total")
 	KernelChoice(DualSumming, 4).IsParallel
 	KernelChoice(StepFacts.Doubling, 2).ReductionNames.Length is 0
+	KernelChoice(TwoListLoop.OuterSample, 2).ReductionNames.Length is 0
 	carried = StepEntry(function, position).Carried
-	if StepEntry(function, position).IsCollecting or carried.Length is 0 or carried.Length > 4
+	if StepEntry(function, position).IsCollecting or TwoListLoop(function, position).InnerLoop >= 0 or (
+		carried.Length is 0 or carried.Length > 4
+	)
 		return List(Text)
 	for carried
 		isValue = KindFacts(function).VariableKind(position, value) is in valueKinds

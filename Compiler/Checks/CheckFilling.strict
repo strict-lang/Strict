@@ -9,6 +9,14 @@ constant sliceCount = 200
 constant sliceRounds = 80
 constant failAt = 500
 constant failCount = 1000
+constant smallRows = 8
+constant smallBoolLength = 24
+constant edgeRows = 342
+constant edgeBoolLength = 1026
+constant errRows = 40
+constant sizeRows = 400
+constant badRowError = "BadRow2: "
+constant expectedBadRow = "BadRow2: 2"
 constant lastB = "b" + (listCount - 1)
 constant lastQ = "q" + (parallelListCount - 1)
 CollectDuringFill(count Number) Texts slow
@@ -49,6 +57,32 @@ Run slow
 		return Error("ListsOrParallelFailed")
 	if IsParallelSortCombine(sortCount) is false or FailMidFill(failCount) is not Error
 		return Error("FailMidFillOrSortFailed")
-	if ListsOfLists(listCount).First.First is not "a0"
+	if ListsOfLists(listCount).First.First is not "a0" or IsPairedOk is false
 		return Error("AfterFailMidFillFailed")
 	logger.Log("CheckFilling passed")
+IsPairedOk Boolean
+	CheckFilling.IsPairedOk
+	boolsOk = PairedBooleans(smallRows).Length is smallBoolLength and PairedBooleans(edgeRows).Last
+	sizesOk = PairedSizes(smallRows).Last.Width is smallRows and PairedSizes(sizeRows).Length is sizeRows * 3
+	boolsOk and sizesOk and PairedErrors(errRows) is Error(expectedBadRow)
+PairedBooleans(rows Number) Booleans
+	CheckFilling.PairedBooleans(smallRows).Length is smallBoolLength
+	CheckFilling.PairedBooleans(edgeRows).Length is edgeBoolLength
+	for row, column in Range(0, rows), Range(0, 3)
+		row % 3 is column
+PairedSizes(rows Number) Sizes
+	CheckFilling.PairedSizes(smallRows).Length is smallBoolLength
+	CheckFilling.PairedSizes(sizeRows).Last.Width is sizeRows
+	for row, column in Range(0, rows), Range(0, 3)
+		Size(row + 1, column + 1)
+PairedErrors(rows Number) Numbers
+	CheckFilling.PairedErrors(2) is (0, 1, 2, 10, 11, 12)
+	CheckFilling.PairedErrors(errRows) is Error(expectedBadRow)
+	for row, column in Range(0, rows), Range(0, 3)
+		FailOnRow(row, column)
+FailOnRow(row Number, column Number) Number
+	CheckFilling.FailOnRow(1, 2) is 12
+	CheckFilling.FailOnRow(2, 1) is Error(expectedBadRow)
+	if row is 2 and column is 1
+		return Error(badRowError + row)
+	row is 10 and column is 0 then Error("BadRow10: " + row) else row * 10 + column

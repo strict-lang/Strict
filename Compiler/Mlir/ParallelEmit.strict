@@ -59,12 +59,13 @@ Forked Texts
 	Text.Combine(ParallelEmit(SerialFill.Texting.function, 2).Forked).IndexOf("(%t2dc, %t2pd0, %t2pn)") > 0
 	if KernelChoice(function, position).IsParallel is false
 		return List(Text)
-	count = indent + Temp("pn") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
+	two = TwoListEmit(function, position)
+	count = (List(Text) + (indent + Temp("pn") + " = arith.fptosi " + Temp("n") + " : f64 to i64")) + two.InnerCount
 	threshold = indent + Temp("pt") + arithConstant + ForkCount(function, position).Count + IrText.OfI64
 	label = loopTextText + position
 	branch = cfCondBr + Temp("pb") + ", " + label + "parallel, " + label + "serial"
 	reduce = ParallelReduce(function, position)
-	spans = ByteSpans(function, position).Creat(Temp("pk")) + FilterEmit(function, position).Holed
+	spans = two.Presized + ByteSpans(function, position).Creat(Temp("pk")) + FilterEmit(function, position).Holed
 	checked = (List(Text) + count + threshold) + Enough + branch
 	head = checked + ("  " + label + "parallel:") + (reduce.IsActive then reduce.Setup else spans) + Context + Joined
 	isDirect = SerialCall(function, position).IsDirect
@@ -80,16 +81,28 @@ Enough Texts
 	Text.Combine(Held.Forked).IndexOf("forkable") > 0 and Text.Combine(Doubling.Forked).IndexOf("forkable") < 0
 	Text.Combine(Compiling.Forked).IndexOf("forkable") < 0
 	Text.Combine(ParallelEmit(WholeKernel.Kernel.function, 5).Enough).IndexOf("forkable") < 0
-	args = "(" + Temp("pn") + ", " + Temp("pt") + ")"
-	compared = indent + Temp(pwc) + " = func.call @strict_parallel_enough" + args + " : (i64, i64) -> i1"
-	noForkable = KernelChoice(function, position).IsCompiler or WholeKernel(function, position).IsKernel
-	isGpu = noForkable then false else Cost(function, position).IsReachingGpu
+	two = TwoListEmit(function, position)
+	total = two.IsActive then Temp("ptot") else Temp("pn")
+	compared = indent + Temp(pwc) + " = func.call @strict_parallel_enough(" + total + ", " + Temp(
+		"pt"
+	) + ") : (i64, i64) -> i1"
+	guarded = two.Guard(Temp(pwc), Temp(pwc + "g"))
+	isGpu = (KernelChoice(function, position).IsCompiler or WholeKernel(
+		function, position
+	).IsKernel) then false else Cost(function, position).IsReachingGpu
 	flag = Temp(isGpu then "pwr" else "pww")
-	body = indent + Temp(pwf) + funcConstant + Symbol + colon + Shape
-	called = "(" + Temp(pwf) + ", " + Temp("pn") + closeColonOpen + Shape + ", i64) -> i1"
-	worth = (body, indent + flag + " = func.call @strict_parallel_worth" + called)
+	worth = (
+		indent + Temp(pwf) + funcConstant + Symbol + colon + Shape,
+		indent + flag + " = func.call @strict_parallel_worth(" + Temp(
+			pwf
+		) + ", " + total + closeColonOpen + Shape + ", i64) -> i1"
+	)
 	chosen = isGpu then List(Text) + (indent + flag + " = func.call @strict_parallel_forkable() : () -> i1") else worth
-	(List(Text) + compared) + chosen + (indent + Temp("pb") + " = arith.andi " + Temp(pwc) + ", " + flag + " : i1")
+	(List(Text) + compared) + guarded + chosen + (
+		indent + Temp("pb") + " = arith.andi " + (
+			two.IsActive then Temp(pwc + "g") else Temp(pwc)
+		) + ", " + flag + " : i1"
+	)
 Symbol Text
 	Doubling.Symbol is "Rows_Doubled_1_loop2"
 	child = WholeChild(function, position)
@@ -100,7 +113,8 @@ Context(prefix = "p") Texts
 	Doubling.Context("d").Last is "    llvm.store %t2dv5, %t2da5 : f64, !llvm.ptr"
 	names = Snapshot
 	reduce = ParallelReduce(function, position)
-	slots = names.Length + (reduce.IsActive then 1 else 0)
+	two = TwoListEmit(function, position)
+	slots = names.Length + (reduce.IsActive or two.IsActive then 1 else 0)
 	isHeap = prefix is "p"
 	size = indent + Temp("ps") + arithConstant + slots * 8 + IrText.OfI64
 	heap = (size, indent + Temp("pc") + " = func.call @strict_alloc(" + Temp("ps") + ") : (i64) -> !llvm.ptr")
@@ -112,7 +126,7 @@ Context(prefix = "p") Texts
 		loaded = value.StartsWith("%p") then List(Text) else List(Text) + function.Load(stored, value)
 		store = "    llvm.store " + stored + ", " + Temp(prefix + "a" + index) + " : f64, !llvm.ptr"
 		lines = lines + loaded + (address + Slot) + store
-	extra = reduce.IsActive then reduce.StoreContext(names.Length) else List(Text)
+	extra = reduce.IsActive then reduce.StoreContext(names.Length) else two.StoreContext(prefix, names.Length)
 	countedLine = MemoryEmission.Counted.Replace("%p", Temp("pc")).Replace("%z", Temp("ps"))
 	lines + extra + (isHeap then List(Text) + countedLine else List(Text))
 Joined Texts
@@ -156,7 +170,9 @@ Child Texts
 	count = function.Parameters.Length
 	nan = ParallelReduce(function, position).HasMinMax then List(Text) + ParallelReduce.RnanSlot else List(Text)
 	allocated = function.body.Allocate(function) + nan
-	List(Text) + header + Restore(0, count) + allocated + Restore(count, Snapshot.Length) + Iterated + "  }"
+	List(Text) + header + Restore(0, count) + allocated + Restore(count, Snapshot.Length) + TwoListEmit(
+		function, position
+	).LoadContext(Snapshot.Length) + Iterated + "  }"
 Restore(first Number, limit Number) Texts
 	Doubling.Restore(0, 1).Last is "    %p0 = llvm.load %t2qa0 : !llvm.ptr -> f64"
 	Doubling.Restore(2, 3).Last is "    llvm.store %t2qv2, %r0 : f64, !llvm.ptr"

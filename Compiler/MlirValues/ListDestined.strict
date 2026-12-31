@@ -111,7 +111,7 @@ IsElement(entry InstructionEntry) Boolean
 	isValue = writer >= 0 then Text.Combine(steps(writer).texts) is Implicit.Value else false
 	callees = CalleeGraph(function.types).Call(function, position)
 	isFlat = callees.Length > 0 then Destined(callees.First, 0).IsDestined else false
-	isValue and IsDestined and isFlat and IsKept(writer)
+	isValue and IsDestined and TwoListLoop(function, ResultLoop).InnerLoop < 0 and isFlat and IsKept(writer)
 IsKept(at Number) Boolean
 	Remade.IsKept(3)
 	Keeping.IsKept(3) is false
