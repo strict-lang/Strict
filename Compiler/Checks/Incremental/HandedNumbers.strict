@@ -1,0 +1,66 @@
+constant leafFile = "Leaf.strict"
+constant useFile = "Use.strict"
+constant main = "has logger\nRun\n\tlogger.Log(Use.Total(Use.Rows))"
+constant numbers = "Half(amount Number, row Number) Number"
+constant pick = "\n\tfor 9\n\t\tif index is row % 9\n\t\t\treturn "
+constant totaled = "Total(rows Bytes) Number\n\tmutable sum = 0\n\tfor rows\n\t\tsum = (sum * 3 + value) % 1000003\n\tsum"
+constant remainder = "amount % 5"
+constant seven = "987366"
+constant eight = "481046"
+constant called = "Leaf.Half(7, index)"
+constant calledNext = "Leaf.Half(8, index)"
+constant Argument = HandedNumbers.Steps((seven, eight), HandedNumbers.Pick(remainder), called, calledNext)
+constant Itself = HandedNumbers.Steps(("455772", "949455"), HandedNumbers.Pick("amount"), called, calledNext)
+constant Condition = HandedNumbers.Steps(
+	("974729", eight), HandedNumbers.Pick("amount > 7 then 3 else 4"), called, calledNext
+)
+constant Kept = HandedNumbers.Steps(
+	("902773", "396453"),
+	numbers + "\n\tmutable last = 0\n\tfor 9\n\t\tif index <= row % 9\n\t\t\tlast = (amount + index) % 200\n\tlast",
+	called,
+	calledNext
+)
+constant Bound = HandedNumbers.Steps(
+	("736344", "15749"), numbers + "\n\tfor amount\n\t\tif index is row % 8\n\t\t\treturn index\n\t0", called, calledNext
+)
+constant BoundLast = HandedNumbers.Steps(
+	("962092", "455772"), numbers + "\n\tmutable last = 0\n\tfor amount\n\t\tlast = index\n\tlast", called, calledNext
+)
+constant Summed = HandedNumbers.Steps(
+	(seven, eight), HandedNumbers.Pick(remainder), "Leaf.Half(3 + 4, index)", "Leaf.Half(5 + 3, index)"
+)
+constant Listed = HandedNumbers.Steps(
+	("734206", "354466"),
+	HandedNumbers.Pick(remainder),
+	"Leaf.Half((7, 9)(index % 2), index)",
+	"Leaf.Half((8, 9)(index % 2), index)"
+)
+constant Table = HandedNumbers.Steps(
+	("949455", "443135"), "constant Table = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)\n" + HandedNumbers.Pick("Table(amount)"),
+	called, calledNext
+)
+constant Lost = HandedNumbers.Steps(
+	("468409", "974729"), HandedNumbers.Pick(remainder), called + " + " + calledNext, called + " + Leaf.Half(7, index + 1)"
+)
+constant Truth = HandedNumbers.Steps(
+	(eight, "974729"),
+	HandedNumbers.Pick("isUp then 3 else 4").Replace("amount Number", "isUp Boolean"),
+	"Leaf.Half(true, index)",
+	"Leaf.Half(false, index)"
+)
+constant Twice = (
+	HandedNumbers.Steps((seven, eight), HandedNumbers.Pick(remainder), "Middle.Half(7, index)", "").First + (
+		"Middle.strict", HandedNumbers.Pick("Leaf.Half(amount, row)")
+	),
+	(eight, useFile, HandedNumbers.Rows("Middle.Half(8, index)"))
+)
+Pick(result Text) Text
+	HandedNumbers.Pick("amount").EndsWith("\t\t\treturn amount\n\t0")
+	numbers + pick + result + "\n\t0"
+Rows(given Text) Text
+	HandedNumbers.Rows("index").StartsWith("Rows Bytes\n\tfor 300\n\t\tByte(index)\nTotal")
+	"Rows Bytes\n\tfor 300\n\t\tByte(" + given + ")\n" + totaled
+Steps(wanted Texts, leaf Text, given Text, edited Text) List(Texts)
+	HandedNumbers.Steps(("1", "2"), "a", "b", "c").Length is 2
+	HandedNumbers.Steps(("1", "2"), "a", "b", "c").Last is ("2", useFile, HandedNumbers.Rows("c"))
+	((wanted.First, leafFile, leaf, useFile, Rows(given), "Main.strict", main), (wanted.Last, useFile, Rows(edited)))

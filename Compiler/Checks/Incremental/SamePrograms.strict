@@ -2,7 +2,7 @@ has command Text
 has quick Text
 has fresh Text
 constant probe = SamePrograms("build Main.strict", "obj/output/QuickProgram", "obj/output/FreshProgram")
-constant knownOther = ("Traited", "HandedDown")
+constant knownOther = List(Text) + "Traited"
 constant ran = "exit 0: 3\n"
 constant extension = Process.OperatingSystem is "Windows" then ".exe" else ""
 Judge(outcome Text) Text slow
