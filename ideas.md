@@ -29,6 +29,7 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 - An .ogg (Vorbis) encoder beside `ImageCodec`, DeltaEngine's synthesizer calls ffmpeg today.
 - SHA-256 and base64 of a text (BenServer, Content-Security-Policy). Today only Hmac and the digest of a file exist.
 - `Socket.Send` that gives up after a time, so one client cannot hold a single threaded server (BenServer).
+- Start a program beside the loop, like `Http.Start` and `Http.Receive`: `Process.Launch` waits until Windows has opened the program, 22 s once while it searched the map of the drive, and a server with one loop answers nobody meanwhile (strict-blocking-repro of LukeRobotArm holds a file on purpose, `Launch` 5 s and `File.ReadText` 3 s). Yes for programs: a start that returns a number at once and a question whether it runs, ended or failed, the first step is the thread of Http.c for `Process.Launch`. No for files: every read would need a second form, a server keeps its files in memory or lets such a started program read them.
 - `Http` answers a test address with status and body from the address itself, so code after a request is tested without a network (DeltaEngine).
 - Rebalancing uses `Http.Send` and `Hmac.Sha256` instead of its own (with the user, it trades live). Client certificates and TLS sockets when a program needs them.
 - CPU load, affinity and priority of a process, benchmark waits need PowerShell today (DeltaEngine).
