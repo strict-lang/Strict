@@ -11053,6 +11053,8 @@
     %stackSlot = llvm.mlir.addressof @strict_gc_stack : !llvm.ptr
     %stackBase = llvm.load %stackSlot : !llvm.ptr -> i64
     %to = arith.addi %stackBase, %sixteen : i64
+    %everyWindow = arith.constant true
+    func.call @strict_span_marking(%everyWindow) : (i1) -> ()
     func.call @strict_gc_mark_range(%from, %to) : (i64, i64) -> i64
     %pinnedSlot = llvm.mlir.addressof @strict_gc_pinned : !llvm.ptr
     %pinnedStart = llvm.load %pinnedSlot : !llvm.ptr -> i64
@@ -12590,11 +12592,12 @@
     func.call @strict_gc_run(%full) : (i1) -> ()
     return
   }
+  // before a program waits for its next line, once 1 MB was allocated since the last collection of any kind
   func.func private @strict_gc_collect_idle() {
-    %allocatedSlot = llvm.mlir.addressof @strict_gc_allocated : !llvm.ptr
-    %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
-    %threshold = arith.constant 1048576 : i64
-    %due = arith.cmpi uge, %allocated, %threshold : i64
+    %youngSlot = llvm.mlir.addressof @strict_gc_young : !llvm.ptr
+    %young = llvm.load %youngSlot : !llvm.ptr -> i64
+    %least = arith.constant 1048576 : i64
+    %due = arith.cmpi uge, %young, %least : i64
     cf.cond_br %due, ^collect, ^done
   ^collect:
     func.call @strict_gc_collect() : () -> ()
@@ -13494,7 +13497,7 @@
     func.call @strict_gc_filling_marked() : () -> ()
     func.call @strict_records_mark(%full) : (i1) -> ()
     func.call @strict_gc_drain_parallel() : () -> ()
-    func.call @strict_span_swept(%full) : (i1) -> ()
+    func.call @strict_span_swept() : () -> ()
     func.call @strict_rc_survived() : () -> ()
     %checkingSlot = llvm.mlir.addressof @strict_rc_checking : !llvm.ptr
     %checking = llvm.load %checkingSlot : !llvm.ptr -> i64
@@ -13555,10 +13558,10 @@
     llvm.store %threshold, %thresholdSlot : i64, !llvm.ptr
     %liveSlot = llvm.mlir.addressof @strict_gc_live : !llvm.ptr
     llvm.store %marked, %liveSlot : i64, !llvm.ptr
-    // the texts of all windows and what lived at a young collection wait for a full one: one that finds little alive
-    // costs little, so 64 MB of them or 8 times the live bytes are enough, not always the budget (1 GB with 128 GB of
-    // memory: a server kept the text of every answer it had split)
-    %leastWaiting = arith.constant 67108864 : i64
+    // what lived at a young collection waits for a full one: one that finds little alive costs little (under 1 ms), so
+    // 16 MB of it or 8 times the live bytes are enough, not always the budget (1 GB with 128 GB of memory). With 64 MB a
+    // server with 1 MB alive grew to 100 MB
+    %leastWaiting = arith.constant 16777216 : i64
     %mostWaiting = arith.maxui %doubled, %leastWaiting : i64
     %waiting = arith.minui %smallest, %mostWaiting : i64
     %kept = arith.maxui %marked, %waiting : i64
@@ -17025,7 +17028,7 @@
     %moved, %movedSlot = func.call @strict_list_slot_moved(%slot, %items, %holder) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> (!llvm.ptr, !llvm.ptr)
     cf.br ^kept(%movedSlot : !llvm.ptr)
   ^kept(%at: !llvm.ptr):
-    func.call @strict_span_stored(%at) : (!llvm.ptr) -> ()
+    func.call @strict_gc_card(%at) : (!llvm.ptr) -> ()
     return
   }
   func.func private @strict_list_set_moved(%list: f64, %items: !llvm.ptr, %slot: !llvm.ptr) attributes {llvm.passthrough = ["noinline"]} {
@@ -19140,7 +19143,7 @@
     %isSpan = func.call @strict_span_is(%elementBits) : (i64) -> i1
     cf.cond_br %isSpan, ^spanned, ^stored
   ^spanned:
-    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
     cf.br ^stored
   ^written:
     func.call @strict_gc_written_in(%slot, %view) : (!llvm.ptr, !llvm.ptr) -> ()
@@ -20396,7 +20399,7 @@
     %isSpan = func.call @strict_span_is(%bits) : (i64) -> i1
     cf.cond_br %isSpan, ^span, ^done
   ^span:
-    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
     cf.br ^done
   ^done:
     return
@@ -21006,7 +21009,7 @@
     %isSpan = func.call @strict_span_is(%elementBits) : (i64) -> i1
     cf.cond_br %isSpan, ^spanned, ^done
   ^spanned:
-    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
     cf.br ^done
   ^written:
     func.call @strict_gc_written_in(%slot, %container) : (!llvm.ptr, !llvm.ptr) -> ()
@@ -25536,8 +25539,9 @@
   // a span is a part of an ASCII text in one value: tag 32765, then 16 bits each for a window of its text, its start in
   // the window and its length. A window is 64 KB of one text (strict_span_bases its address, strict_span_roots the first
   // byte of the text), found by its address through strict_span_slots; each one counts its text like a heap object
-  // would, a full collection frees the windows no span was seen for. Substrings of texts of 256 bytes or more and of
-  // spans are spans, strict_ptr turns one into a text of its own for code that needs the zero byte
+  // would, a collection frees the windows no span was seen for (strict_span_used), a young one only those made since the
+  // last collection. Substrings of texts of 256 bytes or more and of spans are spans, strict_ptr turns one into a text
+  // of its own for code that needs the zero byte
   llvm.mlir.global internal @strict_span_bases(dense<0> : tensor<65536xi64>) : !llvm.array<65536 x i64>
   llvm.mlir.global internal @strict_span_roots(dense<0> : tensor<65536xi64>) : !llvm.array<65536 x i64>
   llvm.mlir.global internal @strict_span_used(dense<0> : tensor<65536xi8>) : !llvm.array<65536 x i8>
@@ -25672,8 +25676,8 @@
     llvm.store %root, %rootSlot : i64, !llvm.ptr
     %used = llvm.mlir.addressof @strict_span_used : !llvm.ptr
     %usedSlot = llvm.getelementptr %used[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %seen = arith.constant 1 : i8
-    llvm.store %seen, %usedSlot : i8, !llvm.ptr
+    %unseen = arith.constant 0 : i8
+    llvm.store %unseen, %usedSlot : i8, !llvm.ptr
     func.call @strict_span_placed(%window, %index) : (i64, i64) -> ()
     %up = arith.constant 1 : i32
     func.call @strict_rc_count(%root, %zero, %up) : (i64, i64, i32) -> ()
@@ -25935,27 +25939,17 @@
   ^missing:
     return %none : i64
   }
-  // collections: a young one keeps every window's text, a full one starts with no window seen, a span the marking
-  // finds sets its window (strict_span_seen), the windows left unseen are freed and the slots rebuilt
+  // a full collection starts with no window seen, for a young one those seen before stay so, their texts are old and
+  // marked. A span the marking finds sets its window (strict_span_seen), strict_span_swept frees the windows left unseen
   func.func private @strict_span_marking(%full: i1) {
-    %zero = arith.constant 0 : i64
-    %one = arith.constant 1 : i64
+    cf.cond_br %full, ^unseen, ^done
+  ^unseen:
     %clear = arith.constant 0 : i32
     %countSlot = llvm.mlir.addressof @strict_span_count : !llvm.ptr
     %count = llvm.load %countSlot : !llvm.ptr -> i64
-    cf.cond_br %full, ^unseen, ^keep(%one : i64)
-  ^unseen:
     %used = llvm.mlir.addressof @strict_span_used : !llvm.ptr
     %cleared = llvm.call @memset(%used, %clear, %count) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    return
-  ^keep(%index: i64):
-    %more = arith.cmpi ult, %index, %count : i64
-    cf.cond_br %more, ^mark, ^done
-  ^mark:
-    %base = func.call @strict_span_base(%index) : (i64) -> i64
-    func.call @strict_span_kept(%base) : (i64) -> ()
-    %next = arith.addi %index, %one : i64
-    cf.br ^keep(%next : i64)
+    cf.br ^done
   ^done:
     return
   }
@@ -25975,8 +25969,9 @@
   ^done:
     return
   }
-  // a span stored into a big block: the next full collection scans all of it again (strict_gc_drain keeps how far
-  // a big block held references), a span counts nothing and needs no card, young collections keep every window
+  // a span stored into a big block made just now: the next full collection scans all of it again (strict_gc_drain keeps
+  // how far a big block held references). A span counts nothing, but a store into a block that may be old needs its card
+  // (strict_gc_card) like one of a reference, else the next young collection frees its window
   func.func private @strict_span_stored(%slot: !llvm.ptr) {
     %address = llvm.ptrtoint %slot : !llvm.ptr to i64
     %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
@@ -26014,43 +26009,33 @@
   ^done:
     return
   }
-  func.func private @strict_span_swept(%full: i1) {
+  func.func private @strict_span_swept() {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %clear = arith.constant 0 : i32
     %unseen = arith.constant 0 : i8
     %down = arith.constant -1 : i32
-    cf.cond_br %full, ^start, ^done
-  ^start:
+    %no = arith.constant false
+    %yes = arith.constant true
     %countSlot = llvm.mlir.addressof @strict_span_count : !llvm.ptr
     %count = llvm.load %countSlot : !llvm.ptr -> i64
     %bases = llvm.mlir.addressof @strict_span_bases : !llvm.ptr
     %roots = llvm.mlir.addressof @strict_span_roots : !llvm.ptr
     %used = llvm.mlir.addressof @strict_span_used : !llvm.ptr
-    %slots = llvm.mlir.addressof @strict_span_slots : !llvm.ptr
-    %slotBytes = arith.constant 524288 : i64
-    %slotsCleared = llvm.call @memset(%slots, %clear, %slotBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
-    %lastSlot = llvm.mlir.addressof @strict_span_last : !llvm.ptr
-    llvm.store %zero, %lastSlot : i64, !llvm.ptr
     %freeSlot = llvm.mlir.addressof @strict_span_free : !llvm.ptr
-    cf.br ^loop(%one : i64)
-  ^loop(%index: i64):
+    cf.br ^loop(%one, %no : i64, i1)
+  ^loop(%index: i64, %released: i1):
     %more = arith.cmpi ult, %index, %count : i64
-    cf.cond_br %more, ^entry, ^done
+    cf.cond_br %more, ^entry, ^swept
   ^entry:
     %next = arith.addi %index, %one : i64
     %baseSlot = llvm.getelementptr %bases[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     %base = llvm.load %baseSlot : !llvm.ptr -> i64
-    %isFree = arith.cmpi eq, %base, %zero : i64
-    cf.cond_br %isFree, ^loop(%next : i64), ^live
-  ^live:
+    %isLive = arith.cmpi ne, %base, %zero : i64
     %usedSlot = llvm.getelementptr %used[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %flag = llvm.load %usedSlot : !llvm.ptr -> i8
     %isUnseen = arith.cmpi eq, %flag, %unseen : i8
-    cf.cond_br %isUnseen, ^release, ^keep
-  ^keep:
-    func.call @strict_span_placed(%base, %index) : (i64, i64) -> ()
-    cf.br ^loop(%next : i64)
+    %isDead = arith.andi %isLive, %isUnseen : i1
+    cf.cond_br %isDead, ^release, ^loop(%next, %released : i64, i1)
   ^release:
     %rootSlot = llvm.getelementptr %roots[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     %root = llvm.load %rootSlot : !llvm.ptr -> i64
@@ -26059,6 +26044,36 @@
     %free = llvm.load %freeSlot : !llvm.ptr -> i64
     llvm.store %free, %rootSlot : i64, !llvm.ptr
     llvm.store %index, %freeSlot : i64, !llvm.ptr
+    cf.br ^loop(%next, %yes : i64, i1)
+  ^swept:
+    cf.cond_br %released, ^rebuild, ^done
+  ^rebuild:
+    func.call @strict_span_rebuilt(%count) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  // the slots without the windows just freed, an empty slot ends every search
+  func.func private @strict_span_rebuilt(%count: i64) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %clear = arith.constant 0 : i32
+    %slotBytes = arith.constant 524288 : i64
+    %slots = llvm.mlir.addressof @strict_span_slots : !llvm.ptr
+    %slotsCleared = llvm.call @memset(%slots, %clear, %slotBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %lastSlot = llvm.mlir.addressof @strict_span_last : !llvm.ptr
+    llvm.store %zero, %lastSlot : i64, !llvm.ptr
+    cf.br ^loop(%one : i64)
+  ^loop(%index: i64):
+    %more = arith.cmpi ult, %index, %count : i64
+    cf.cond_br %more, ^entry, ^done
+  ^entry:
+    %next = arith.addi %index, %one : i64
+    %base = func.call @strict_span_base(%index) : (i64) -> i64
+    %isFree = arith.cmpi eq, %base, %zero : i64
+    cf.cond_br %isFree, ^loop(%next : i64), ^place
+  ^place:
+    func.call @strict_span_placed(%base, %index) : (i64, i64) -> ()
     cf.br ^loop(%next : i64)
   ^done:
     return

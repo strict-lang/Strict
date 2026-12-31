@@ -1,0 +1,13 @@
+has logger
+constant block = "abcdefgh"
+constant blocks = 1250
+Run
+	mutable heard = 0
+	mutable total = 0
+	mutable line = Process.InputLine
+	for 1000000
+		if line is ""
+			return logger.Log("Heard " + heard + " lines, total " + total)
+		heard = heard + 1
+		total = total + (line + block.Repeat(blocks)).Length
+		line = Process.InputLine
