@@ -30,23 +30,23 @@ Run(arguments Texts) Number
 	stepping = StepRequest(Scripted.Pack(MainFile(".").Name(arguments)))
 	asked = stepping.Ask
 	command = asked.Length > 0 then asked(0) else ""
-	later = LaterTests(logger, resident.root, asked, way = stepping.Way).Prepared
-	CommandLimit(Scripted.Pack(asked)).Begin(command)
 	if command is in (coordinatorText, serve, "linked", status, StepFollow.Command, SweepBuilds.Command)
 		Host(command, arguments, resident)
 		return 0
+	later = LaterTests(logger, resident.root, asked, way = stepping.Way).Prepared
+	CommandLimit(Scripted.Pack(asked)).Begin(command)
 	rebuilt = command is StepTests.Starting then StepTests(arguments(1)).Launch(
 		arguments
 	) else command is closed then StrangerTest(arguments).Code else later.IsOwn then (
 		later.HasAnswered then 0 else 1
 	) else SelfBuild(resident.root, Process.Current.executable).Rebuilt(arguments)
+	target = SelfTarget(SelfBuild(resident.root, Process.Current.executable))
 	if rebuilt is not SelfBuild.Current
 		return rebuilt
+	target.IsCurrent(arguments, logger) then 0 else FinishRun(arguments, resident, stepping, later)
+FinishRun(arguments Texts, resident Resident, stepping StepRequest, later LaterTests) Number slow
+	passed = later.Begin(CommandLimit(Scripted.Pack(stepping.Ask)).Armed)
 	target = SelfTarget(SelfBuild(resident.root, Process.Current.executable))
-	if target.IsUpToDate(arguments)
-		logger.Log(Process.Current.executable + " is up to date, no source changed since it was built")
-		return 0
-	passed = later.Begin(CommandLimit(Scripted.Pack(asked)).Armed)
 	unserved = stepping.IsKept then 0 else target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(
 		resident.root
 	).Forward(passed)
@@ -201,7 +201,9 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 		return Answer(command is in Command.Informing then 0 else 2, known)
 	if command is in (build, check, update, format, suggest)
 		return command is build then NativeAnswer(command, rest, last) else Tool(command, rest, known)
-	command is test then Examine(rest, last) else Answer(Command.Launch(rest, folder), known)
+	command is not test then Answer(
+		Command.Launch(rest, folder), known
+	) else "nightly" is in rest then Answer(Nightly(rest), last.known) else Testing(rest, last)
 Tool(command Text, rest Texts, known = Dictionary(Text, TypeEntry)) Answer slow
 	if command is format
 		logger.Log(Command.Format(Command.Typed is in rest then Command.Typed else rest(0)))
@@ -231,8 +233,6 @@ Check(checker ValidateCheck, rest Texts) Number slow
 	if targets.Length > 1
 		return GroupCheck(rest(1), way = StepRequest(rest).Way).Run(targets)
 	LoopHints(targets.First).Report(checker.Run(targets.First, rest(1), StepRequest(rest).Way))
-Examine(rest Texts, last Answer) Answer slow
-	"nightly" is in rest then Answer(Nightly(rest), last.known) else Testing(rest, last)
 Nightly(rest Texts) Number slow
 	if File(rest(0)).Exists is false
 		return Folders.Nightly(rest(0), rest(1)) + Command.Native(test, (rest(0), rest(1), native))

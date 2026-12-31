@@ -43,6 +43,12 @@ IsUpToDate(arguments Texts, stage = "\t") Boolean slow
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
 	isPlain = IsSelfBuild(arguments) and IsForced(arguments) is false
 	isInstalled and isPlain and build.IsHalf is false and build.IsUnchanged(".")
+IsCurrent(arguments Texts, active Logger) Boolean slow
+	Here.IsCurrent(("build", "Examples/Sum.strict"), logger) is false
+	if IsUpToDate(arguments) is false
+		return false
+	active.Log(build.executable + " is up to date, no source changed since it was built")
+	true
 IsForced(arguments Texts, since = Process.Variable(WholeFile.Since)) Boolean
 	Here.IsForced(("build", full), "")
 	Here.IsForced(plain, "1")
