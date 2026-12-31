@@ -1,6 +1,7 @@
 has root Text
 constant Rule = "PackageDependenciesMustNotCycle"
 constant Tested = ("Run Number", "\tVector2(1, 2).X is 1", "\tColor(1).Red is 1", "\tSize(1, 2).Width")
+constant split = ("Run Number", "\tVector2(", "\t\tPoint(1) + Shade.Ones, 2", "\t).IsShort", "\tColor(1).Red is 1", "\tSize(1, 2).Width")
 constant Assigned = ("Run Number", "\tsize = Size(1, 2)", "\tVector2(1, 2).X is 1", "\tsize.Width")
 constant strictFiles = "*.strict"
 constant cycled = "obj/output/Cycled/"
@@ -17,7 +18,7 @@ Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text)).Length is 0
 	if folders.Length is 0
 		return List(ValidationIssue)
-	key = Key(folders) + "\n#resolved"
+	key = Key(folders) + "\n#joined"
 	stamp = File(folders.First + "/obj/Cycles.stamp")
 	text = stamp.Exists then stamp.ReadText else ""
 	if text.StartsWith(key)
@@ -139,7 +140,7 @@ Meant(choice TypeChoice, chosen Texts) Texts
 			value
 Used(file Text) Texts slow
 	"Degrees" is in AcyclicDependencies(".").Used("Math/Vector2.strict")
-	constant kind = "writtenTypes"
+	constant kind = "joinedTypes"
 	cached = Memo.Texts(file, kind)
 	if cached.Length > 0
 		return cached.Slice(1, cached.Length - 1)
@@ -149,13 +150,17 @@ ProductionTypes(lines Texts) Texts
 	AcyclicDependencies(".").ProductionTypes(("Run Number", "\t1 is 1", "\tVector2(1, 2).X")) is ("Number", "Vector2")
 	AcyclicDependencies(".").ProductionTypes(("constant Batch = 2", "Run(width = Batch) Number", "\twidth")) is ("Number")
 	AcyclicDependencies(".").ProductionTypes(Tested) is ("Number", "Size")
+	AcyclicDependencies(".").ProductionTypes(split) is ("Number", "Size")
 	AcyclicDependencies(".").ProductionTypes(Assigned) is ("Number", "Size", "Vector2")
 	AcyclicDependencies(".").ProductionTypes(("Check", "Run(size Size) Number", "\t1")) is ("Size", "Number")
 	shape = TypeShape(lines)
+	joined = ConstantLines(lines)
+	flat = joined.Flat
+	ends = joined.Ends
 	mutable kept = List(Mutable(Text))
 	mutable isTest = false
 	for lines
-		keep = value.StartsWith("\t") is false or isTest is false or IsLeadingTest(lines, index) is false
+		keep = value.StartsWith("\t") is false or isTest is false or IsLeadingTest(lines, flat(index), ends(index)) is false
 		isTest = value.StartsWith("\t") is false then shape.IsMethodHeader(value) else keep is false
 		if keep
 			kept.Add(value)
@@ -169,9 +174,9 @@ RemoveLists(names Texts, lines Texts) Texts
 	for names
 		if text.IndexOf("List(" + value.Substring(0, value.Length - 1) + ")") < 0 or value is in Tokenizer(text).Tokens
 			value
-IsLeadingTest(lines Texts, index Number) Boolean
-	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "\t2"), 1)
-	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), 1) is false
-	AcyclicDependencies(".").IsLeadingTest(("Run", "\tx = 1", "\t2"), 1) is false
-	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "Other"), 1) is false
-	index + 1 < lines.Length and lines(index + 1).StartsWith("\t") and Duplicates.IsTest(lines(index).Trim, lines)
+IsLeadingTest(lines Texts, code Text, last Number) Boolean
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "\t2"), "\t1 is 1", 1)
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), "\t1 is 1", 1) is false
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\tx = 1", "\t2"), "\tx = 1", 1) is false
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "Other"), "\t1 is 1", 1) is false
+	last + 1 < lines.Length and lines(last + 1).StartsWith("\t") and Duplicates.IsTest(code.Trim, lines)

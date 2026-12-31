@@ -112,27 +112,10 @@ Load(path Text, keys = List(Text)) Dictionary(Text, Text) slow
 	if EmissionSlot.IsCarried(path)
 		return Dictionary(Text, Text)
 	parsed = isGpu is false and keys.Length > 64 then EmissionFile(path).LoadParts(keys) else (
-		WholeFile(path).IsFresh then Parse(File(path).ReadText) else Dictionary(Text, Text)
+		WholeFile(path).IsFresh then EmissionFile(path).Parse(File(path).ReadText) else Dictionary(Text, Text)
 	)
 	module.Store(path, parsed)
 	parsed
-Parse(text Text, wanted = Dictionary(Text, Boolean)) Dictionary(Text, Text)
-	Counting.Parse(EmissionFile.Pair).Length is 2 and Counting.Parse(EmissionFile.Pair)("b") is "y"
-	Counting.Parse(EmissionFile.Pair, Dictionary(("a", true))).Length is 1
-	Counting.Parse(EmissionFile.Pair + EmissionFile.Pair.Replace("x", "z"))("a") is "x"
-	Counting.Parse(EmissionFile.Pair.Substring(0, EmissionFile.Pair.Length - EmissionFile.Separator.Length)).Length is 1
-	Counting.Parse(EmissionFile.Pair.Replace("\nx", "\nz")).Length is 1
-	pieces = text.Split(EmissionFile.Separator)
-	mutable stored = Dictionary(Text, Text)
-	for text.EndsWith(EmissionFile.Separator) or pieces.Length < 2 then pieces else pieces.Slice(0, pieces.Length - 1)
-		end = value.IndexOf("\n")
-		marked = end > 0 then value.Substring(0, end) else ""
-		key = marked.Substring(0, marked.LastIndexOf(" ").Maximum(0))
-		if key is not "" and (wanted.Length is 0 or key is in wanted) and key is not in stored
-			body = value.Substring(end + 1)
-			if EmissionFile.Mark(key, body) is marked
-				stored(key) = body
-	stored
 Recall(all List(EmitFunction), suffix = "") Texts slow
 	Counting.Recall(EmitModule.Counters.Functions) is Counting.Keys(EmitModule.Counters.Functions)
 	Noted.Recall(EmitModule.Counters.Functions) is ("a") and Noted.Recall(List(EmitFunction)).Length is 0

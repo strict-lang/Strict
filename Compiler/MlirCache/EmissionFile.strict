@@ -18,12 +18,12 @@ IsCompared Boolean
 	Process.Variable(emissionCheck) is "1" or isFresh and EmissionSlot.IsCarried(path) is false
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
-	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
+	Written.Save(("a", "c"), ("x", "z"), Written.Parse(Pair)).Length is 3
 	File(Written.path).ReadText is Pair + added
-	Written.Save(List(Text) + "c", List(Text) + "z", EmissionCache.Counting.Parse(Pair)).Length is 1
+	Written.Save(List(Text) + "c", List(Text) + "z", Written.Parse(Pair)).Length is 1
 	File(Written.path).ReadText is added
-	Written.Save(("a", "b"), ("x", "y"), EmissionCache.Counting.Parse(Pair)).Length is 2
-	Written.Save(("c", "d"), ("u", "v"), EmissionCache.Counting.Parse(Pair)).Length is 2
+	Written.Save(("a", "b"), ("x", "y"), Written.Parse(Pair)).Length is 2
+	Written.Save(("c", "d"), ("u", "v"), Written.Parse(Pair)).Length is 2
 	Written.Save(List(Text) + "c", List(Text) + "z", Dictionary(Text, Text)).Length is 1
 	if EmissionSlot.IsCarried(path)
 		return EmissionSlot.Carry(keys, emitted, stored)
@@ -37,7 +37,7 @@ Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, 
 	isWhole = keys.Length > 0 and (missing * 2 > keys.Length or stored.Length + missing >= keys.Length * 3)
 	isWhole then Whole(keys, emitted) else Append(keys, emitted, stored)
 Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
-	Written.Append(List(Text) + "a", List(Text) + "x", EmissionCache.Counting.Parse(Pair)).Length is 2
+	Written.Append(List(Text) + "a", List(Text) + "x", Written.Parse(Pair)).Length is 2
 	EmissionFile("Any.strict/Inside.emitted").Append(List(Text) + "a", List(Text) + "x", Dictionary(Text, Text)) is Error
 	EmissionFile("obj/output/Keyed/Gone/A.emitted").Append("a", "x", Dictionary(Text, Text)).Length is 1
 	Directory.Delete("obj/output/Keyed/Gone") is not Error
@@ -113,10 +113,24 @@ Want(keys Texts) Dictionary(Text, Boolean)
 		wanted(value) = true
 	wanted
 ParsePart(part Text, wanted = Dictionary(Text, Boolean)) Dictionary(Text, Text) slow
-	File(part).Exists and WholeFile(part).IsFresh then EmissionCache.Counting.Parse(
-		File(part).ReadText,
-		wanted
-	) else Dictionary(Text, Text)
+	File(part).Exists and WholeFile(part).IsFresh then Parse(File(part).ReadText, wanted) else Dictionary(Text, Text)
+Parse(text Text, wanted = Dictionary(Text, Boolean)) Dictionary(Text, Text)
+	Written.Parse(Pair).Length is 2 and Written.Parse(Pair)("b") is "y"
+	Written.Parse(Pair, Dictionary(("a", true))).Length is 1
+	Written.Parse(Pair + Pair.Replace("x", "z"))("a") is "x"
+	Written.Parse(Pair.Substring(0, Pair.Length - Separator.Length)).Length is 1
+	Written.Parse(Pair.Replace("\nx", "\nz")).Length is 1
+	pieces = text.Split(Separator)
+	mutable stored = Dictionary(Text, Text)
+	for text.EndsWith(Separator) or pieces.Length < 2 then pieces else pieces.Slice(0, pieces.Length - 1)
+		end = value.IndexOf("\n")
+		marked = end > 0 then value.Substring(0, end) else ""
+		key = marked.Substring(0, marked.LastIndexOf(" ").Maximum(0))
+		if key is not "" and (wanted.Length is 0 or key is in wanted) and key is not in stored
+			body = value.Substring(end + 1)
+			if Mark(key, body) is marked
+				stored(key) = body
+	stored
 IsBrokenPartRejected Boolean slow
 	part = brokenDir + partsSuffix + "/" + Bucket(sampleKey) + emittedExt
 	ignore(Directory.Create(brokenDir + partsSuffix))
