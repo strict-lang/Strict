@@ -2,6 +2,7 @@ has function EmitFunction
 has position Number
 constant Sizing = KernelSamples.Sizing
 constant Sized = InstructionEntry.Invoke(2, ("Strict/Math/Sizing", "from", "Sizing", "Width", "Height"), (0, 1), -1)
+constant halfSized = InstructionEntry.Invoke(2, ("Strict/Math/Sizing", "from", "Sizing", "Width"), 0, -1)
 constant unsized = InstructionEntry.Invoke(0, ("Strict/Math/Sizing", "from", "Sizing"), List(Number), -1)
 constant Heights = InstructionEntry(InstructionType.FieldLoad, "Height", (3, 2, -1))
 constant walkers = (MemberEntry("a", "Iterator", List(InstructionEntry), false), MemberEntry("b", "Strict/Iterator", List(InstructionEntry), false), MemberEntry("c", "Number", List(InstructionEntry), false))
@@ -59,7 +60,9 @@ Single(entry InstructionEntry, kind Text) Texts
 Given(entry InstructionEntry, name Text, fallback Number, target Text) Text
 	Sample.Given(Sized, "Height", 0, "%y") is "    %y = llvm.load %r1 : !llvm.ptr -> f64"
 	Sample.Given(unsized, "Height", 1, "%y") is "    %y = arith.constant 0x0000000000000000 : f64"
-	isGiven = PayloadDecoder(entry).Arguments.Length > 0
+	Sample.Given(halfSized, "Height", 1, "%y") is Sample.Given(unsized, "Height", 1, "%y")
+	Sample.Given(halfSized, "Width", 0, "%x") is "    %x = llvm.load %r0 : !llvm.ptr -> f64"
+	isGiven = Position(entry, name, fallback) < PayloadDecoder(entry).Arguments.Length
 	defaulted = ByteLanes(function, position).Default(entry, name, target)
 	isGiven then function.Load(target, Argument(entry, name, fallback)) else defaulted
 Argument(entry InstructionEntry, name Text, fallback Number) Text
@@ -69,8 +72,12 @@ Argument(entry InstructionEntry, name Text, fallback Number) Text
 	PairCouples(FlatSlots.Made.function, 2).Construct(FlatSlots.Construction, "Tripling", Instances).Length is 3
 	constant run = MethodEntry("Run", List(MemberEntry) + Sizing.members.First, "None", List(InstructionEntry))
 	PairCouples(EmitFunction(List(TypeEntry) + Sizing, Sizing, run), 0).Unpacked.Length is 3
+	"%r" + PayloadDecoder(entry).Arguments(Position(entry, name, fallback))
+Position(entry InstructionEntry, name Text, fallback Number) Number
+	Sample.Position(Sized, "Height", 0) is 1 and Sample.Position(Sized, "Other", 0) is 0
+	Sample.Position(halfSized, "Height", 1) is 1
 	named = Invocation(entry, List(VmValue), VmValue.None).ParameterNames.Index(name)
-	"%r" + PayloadDecoder(entry).Arguments(named < 0 then fallback else named)
+	named < 0 then fallback else named
 Round(member MemberEntry, register Number, loaded Text) Texts
 	Turns.Round(Turning.members.First, 0, "%a").Last is "    %a = func.call @strict_single(%aw) : (f64) -> f64"
 	Turns.Round(Sizing.members.First, 0, "%a").Last.IndexOf("@strict_single(%aw)") > 0
