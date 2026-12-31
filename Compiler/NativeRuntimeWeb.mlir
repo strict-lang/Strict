@@ -931,6 +931,12 @@
   func.func private @strict_pool_spawn(%from: i64, %to: i64) {
     return
   }
+  llvm.func @strict_library_wait() {
+    llvm.return
+  }
+  llvm.func @strict_library_end() {
+    llvm.return
+  }
   llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64, %group: i64) {
     llvm.return
   }

@@ -19,7 +19,7 @@ constant failureReturned = ("  ^failed:", "    %code = func.call @strict_library
 constant Checked = failureBranch + failureReturned
 constant textStored = ("    %text = func.call @strict_library_text(%value) : (f64) -> !llvm.ptr", "    llvm.store %text, %result : !llvm.ptr, !llvm.ptr")
 constant flagStored = ("    %flag = arith.fptosi %value : f64 to i32", "    llvm.store %flag, %result : i32, !llvm.ptr")
-constant Finished = ("    %ok = arith.constant 0 : i32", "    return %ok : i32", "  }")
+constant Finished = ("    func.call @strict_library_leave() : () -> ()", "    %ok = arith.constant 0 : i32", "    return %ok : i32", "  }")
 constant llvmPtr = "!llvm.ptr"
 constant i32 = "i32"
 constant zeroF64 = ", %zero : f64"

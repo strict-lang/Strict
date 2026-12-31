@@ -26410,20 +26410,110 @@
   ^done:
     return %built : f64
   }
-  llvm.mlir.global internal @strict_library_error(0 : i64) : i64
+  // the error of the last call that failed is kept for each thread that calls
+  llvm.mlir.global internal thread_local @strict_library_error(0 : i64) : i64
+  // calls of a library run one at a time (strict_library_wait), a call in a call goes on without waiting. The calling
+  // thread takes the place of the main thread: its stack is the one a collection reads, the lane of its allocations and
+  // entry 0 of strict_gc_threads are its own. The collector did not know a second thread and waited for the first forever
+  llvm.mlir.global internal thread_local @strict_library_depth(0 : i64) : i64
+  llvm.mlir.global internal @strict_library_lane(-1 : i64) : i64
+  // adds step to the depth of this thread, true when that is the outermost call; a job of the pool runs inside of one
+  func.func private @strict_library_outermost(%step: i64) -> i1 {
+    %zero = arith.constant 0 : i64
+    %depthSlot = llvm.mlir.addressof @strict_library_depth : !llvm.ptr
+    %depth = llvm.load %depthSlot : !llvm.ptr -> i64
+    %changed = arith.addi %depth, %step : i64
+    llvm.store %changed, %depthSlot : i64, !llvm.ptr
+    %outer = arith.minsi %depth, %changed : i64
+    %isOuter = arith.cmpi eq, %outer, %zero : i64
+    %threadSlot = llvm.mlir.addressof @strict_gc_thread : !llvm.ptr
+    %thread = llvm.load %threadSlot : !llvm.ptr -> i64
+    %isCaller = arith.cmpi sle, %thread, %zero : i64
+    %isOutermost = arith.andi %isOuter, %isCaller : i1
+    return %isOutermost : i1
+  }
   func.func private @strict_library_enter(%stack: !llvm.ptr) {
     %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %isOutermost = func.call @strict_library_outermost(%one) : (i64) -> i1
+    cf.cond_br %isOutermost, ^wait, ^done
+  ^wait:
+    llvm.call @strict_library_wait() : () -> ()
     %tableSlot = llvm.mlir.addressof @strict_gc_table : !llvm.ptr
     %table = llvm.load %tableSlot : !llvm.ptr -> i64
     %isReady = arith.cmpi ne, %table, %none : i64
     cf.cond_br %isReady, ^ready, ^start
   ^start:
     func.call @strict_gc_init(%stack) : (!llvm.ptr) -> ()
+    func.call @strict_library_stack(%stack) : (!llvm.ptr) -> ()
     return
   ^ready:
     %stackValue = llvm.ptrtoint %stack : !llvm.ptr to i64
     %stackSlot = llvm.mlir.addressof @strict_gc_stack : !llvm.ptr
     llvm.store %stackValue, %stackSlot : i64, !llvm.ptr
+    func.call @strict_library_taken() : () -> ()
+    %bottomSlot = llvm.mlir.addressof @strict_stack_bottom : !llvm.ptr
+    %bottom = llvm.load %bottomSlot : !llvm.ptr -> i64
+    %isKnown = arith.cmpi ne, %bottom, %none : i64
+    cf.cond_br %isKnown, ^done, ^measure
+  ^measure:
+    func.call @strict_library_stack(%stack) : (!llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  // what this thread remembers of an earlier call may be gone, another thread collected since
+  func.func private @strict_library_taken() {
+    %none = arith.constant 0 : i64
+    %threadSlot = llvm.mlir.addressof @strict_gc_thread : !llvm.ptr
+    llvm.store %none, %threadSlot : i64, !llvm.ptr
+    %keptLaneSlot = llvm.mlir.addressof @strict_library_lane : !llvm.ptr
+    %lane = llvm.load %keptLaneSlot : !llvm.ptr -> i64
+    %laneSlot = llvm.mlir.addressof @strict_gc_lane : !llvm.ptr
+    llvm.store %lane, %laneSlot : i64, !llvm.ptr
+    %listSlot = llvm.mlir.addressof @strict_list_destination : !llvm.ptr
+    llvm.store %none, %listSlot : i64, !llvm.ptr
+    %flatSlot = llvm.mlir.addressof @strict_flat_destination : !llvm.ptr
+    llvm.store %none, %flatSlot : i64, !llvm.ptr
+    %structSlot = llvm.mlir.addressof @strict_struct_destination : !llvm.ptr
+    llvm.store %none, %structSlot : i64, !llvm.ptr
+    %givenSlot = llvm.mlir.addressof @strict_list_given : !llvm.ptr
+    llvm.store %none, %givenSlot : i64, !llvm.ptr
+    %pendingSlot = llvm.mlir.addressof @strict_foreign_pending : !llvm.ptr
+    llvm.store %none, %pendingSlot : i64, !llvm.ptr
+    %lastList = func.call @strict_list_last_slot() : () -> !llvm.ptr
+    llvm.store %none, %lastList : i64, !llvm.ptr
+    func.call @strict_dict_last_clear() : () -> ()
+    return
+  }
+  // a method that calls itself ends with StackOverflow when a quarter of the stack of the calling thread is left, at
+  // most the 1 MB of a program (strict_stack_short): a whole stack of a thread is often not bigger
+  func.func private @strict_library_stack(%stack: !llvm.ptr) {
+    %quarterShift = arith.constant 2 : i64
+    %margin = arith.constant 1048576 : i64
+    %lowest = func.call @strict_stack_lowest(%stack) : (!llvm.ptr) -> i64
+    %at = llvm.ptrtoint %stack : !llvm.ptr to i64
+    %room = arith.subi %at, %lowest : i64
+    %quarter = arith.shrui %room, %quarterShift : i64
+    %spare = arith.minui %quarter, %margin : i64
+    %refused = arith.addi %lowest, %spare : i64
+    %bottom = arith.subi %refused, %margin : i64
+    %bottomSlot = llvm.mlir.addressof @strict_stack_bottom : !llvm.ptr
+    llvm.store %bottom, %bottomSlot : i64, !llvm.ptr
+    return
+  }
+  func.func private @strict_library_leave() {
+    %back = arith.constant -1 : i64
+    %isOutermost = func.call @strict_library_outermost(%back) : (i64) -> i1
+    cf.cond_br %isOutermost, ^leave, ^done
+  ^leave:
+    %laneSlot = llvm.mlir.addressof @strict_gc_lane : !llvm.ptr
+    %lane = llvm.load %laneSlot : !llvm.ptr -> i64
+    %keptLaneSlot = llvm.mlir.addressof @strict_library_lane : !llvm.ptr
+    llvm.store %lane, %keptLaneSlot : i64, !llvm.ptr
+    llvm.call @strict_library_end() : () -> ()
+    cf.br ^done
+  ^done:
     return
   }
   func.func private @strict_library_text(%value: f64) -> !llvm.ptr {
@@ -26437,6 +26527,7 @@
     %textValue = llvm.ptrtoint %text : !llvm.ptr to i64
     %errorSlot = llvm.mlir.addressof @strict_library_error : !llvm.ptr
     llvm.store %textValue, %errorSlot : i64, !llvm.ptr
+    func.call @strict_library_leave() : () -> ()
     %failed = arith.constant 1 : i32
     return %failed : i32
   }

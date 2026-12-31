@@ -1,21 +1,35 @@
 has logger
 constant Twins = "Add(given Number) Number\n\tgiven + 1\nAdd(first Number, second Number) Number\n\tfirst + second"
 constant bound = "obj/Tally.cs"
+constant tally = ("Long(title Text) Number", "\ttitle.Length", "Fill(count Number) Number", "\tmutable texts = List(Mutable(Text))", "\tfor count", "\t\ttexts.Add(\"text \" + index + \" of a call\")", "\ttexts.Length", "Fail(name Text) Number", "\tError(\"Refused\" + name)", "Deep(count Number) Number", "\tcount < 1 then 0 else Deep(count - 1) + 1")
+constant systems = ("#include <stdio.h>", "#include <string.h>", "#ifdef _WIN32", "#include <windows.h>", "#define OPEN LoadLibraryA(\"obj\\\\Tally.dll\")", "#define FIND(name) (void*)GetProcAddress(library, name)", "#define BODY(name) DWORD WINAPI name(void* given)", "typedef HANDLE Thread;", "#define START(thread, body, given) thread = CreateThread(0, 0, body, given, 0, 0)", "#define JOIN(thread) WaitForSingleObject(thread, INFINITE)", "#else", "#include <dlfcn.h>", "#include <pthread.h>", "#define HMODULE void*", "#ifdef __APPLE__", "#define OPEN dlopen(\"obj/libTally.dylib\", RTLD_NOW)", "#else", "#define OPEN dlopen(\"obj/libTally.so\", RTLD_NOW)", "#endif", "#define FIND(name) dlsym(library, name)", "#define BODY(name) void* name(void* given)", "typedef pthread_t Thread;", "#define START(thread, body, given) pthread_create(&thread, 0, body, given)", "#define JOIN(thread) pthread_join(thread, 0)", "#endif")
+constant called = ("int (*Fill)(double, double*);", "int (*Fail)(const char*, double*);", "int (*Deep)(double, double*);", "const char* (*Told)(void);", "static int right[5];", "static int Failed(const char* name) {", "\tdouble result = 0;", "\treturn Fail(name, &result) == 1 && strstr(Told(), name) && !Deep(100, &result) && result == 100;", "}", "BODY(Call) {", "\tchar name[16];", "\tlong long number = (long long)given;", "\tsprintf(name, \"caller%d\", (int)number);", "\tfor (int round = 0; round < 20; round++) {", "\t\tdouble result = 0;", "\t\tright[number] += Fill(50000, &result) == 0 && result == 50000 && Failed(name);", "\t}", "\tdouble result = 0;", "\tif (number < 4) right[number] += Deep(100000000, &result) == 1 && strstr(Told(), \"StackOverflow\") != 0;", "\treturn 0;", "}")
+constant entry = ("int main() {", "\tHMODULE library = OPEN;", "\tFill = FIND(\"Tally_Fill\");", "\tFail = FIND(\"Tally_Fail\");", "\tDeep = FIND(\"Tally_Deep\");", "\tTold = FIND(\"strict_last_error\");", "\tThread threads[4];", "\tCall((void*)4);", "\tSTART(threads[0], Call, (void*)0);", "\tJOIN(threads[0]);", "\tfor (long long index = 1; index < 4; index++)", "\t\tSTART(threads[index], Call, (void*)index);", "\tCall((void*)4);", "\tfor (int index = 1; index < 4; index++) JOIN(threads[index]);", "\tprintf(\"right %d %d %d %d %d\\n\", right[0], right[1], right[2], right[3], right[4]);", "\treturn 0;", "}")
+constant callerSeconds = CommandLimit.Scale(60)
 Run slow
 	home = Directory.Current
 	tool = TypeSource.Absolute(CheckTests.Tool)
 	folder = Directory.Temporary + "/ExportChecks_" + Process.Id
-	File(folder + "/Tally.strict").Write("Long(title Text) Number\n\ttitle.Length")
+	File(folder + "/Tally.strict").Write(tally)
 	File(folder + "/Twins.strict").Write(Twins)
 	Directory.Change(folder)
 	built = CheckPaths.Expect(tool, "build Tally.strict library", 0, bound)
 	refused = CheckPaths.Expect(tool, "build Twins.strict library", 1, "Twins.strict has several public methods named Add")
 	missing = File(bound).ReadText.IndexOf("Long") > 0 then "" else "NoBinding: " + bound
+	threads = built is "" then CallFromThreads else ""
 	Directory.Change(home)
-	Finish(built + refused + missing, folder)
+	Finish(built + refused + missing + threads, folder)
+CallFromThreads Text slow
+	File("caller.c").Write(systems + called + entry)
+	clang = Toolchain(Platform.Current, ".").Locate("clang")
+	options = "-w caller.c -o caller.exe" + (Platform.Current is Platform.Windows then "" else " -ldl -lpthread")
+	linked = Process.RunTool(clang, options, callerSeconds)
+	caller = Process.RunTool(TypeSource.Absolute("caller.exe"), "", callerSeconds)
+	isRight = linked.HasFailed is false and "right 21 21 21 21 40" is in caller.Output
+	isRight then "" else " CallersDiffer: " + linked.error + caller.Output + caller.error
 Finish(problem Text, folder Text) slow
 	CheckExports.Finish("bad", "obj/output/NoExports") is Error("ExportCheck:bad")
 	Directory.Delete(folder)
 	if problem is not ""
 		return Error("ExportCheck:" + problem)
-	logger.Log("CheckExports passed: a library is built with its binding, two methods with one name are refused")
+	logger.Log("CheckExports passed: a library with its binding, twin names are refused, five threads call it")

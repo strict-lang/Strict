@@ -1691,6 +1691,17 @@
   llvm.func @pthread_cond_wait(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @pthread_cond_broadcast(!llvm.ptr) -> i32
   llvm.func @pthread_cond_signal(!llvm.ptr) -> i32
+  llvm.mlir.global internal @strict_library_lock(dense<[850045863, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>
+  llvm.func @strict_library_wait() {
+    %lock = llvm.mlir.addressof @strict_library_lock : !llvm.ptr
+    %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
+    llvm.return
+  }
+  llvm.func @strict_library_end() {
+    %lock = llvm.mlir.addressof @strict_library_lock : !llvm.ptr
+    %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
+    llvm.return
+  }
   // PTHREAD_MUTEX_INITIALIZER and PTHREAD_COND_INITIALIZER start with their signature on Darwin
   llvm.mlir.global internal @strict_pool_lock(dense<[850045863, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>
   llvm.mlir.global internal @strict_pool_signal(dense<[1018212795, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>

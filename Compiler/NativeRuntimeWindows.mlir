@@ -3153,6 +3153,17 @@
   llvm.func @SleepConditionVariableSRW(!llvm.ptr, !llvm.ptr, i32, i32) -> i32
   llvm.func @WakeAllConditionVariable(!llvm.ptr)
   llvm.func @WakeConditionVariable(!llvm.ptr)
+  llvm.mlir.global internal @strict_library_lock(0 : i64) : i64
+  llvm.func @strict_library_wait() {
+    %lock = llvm.mlir.addressof @strict_library_lock : !llvm.ptr
+    llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
+    llvm.return
+  }
+  llvm.func @strict_library_end() {
+    %lock = llvm.mlir.addressof @strict_library_lock : !llvm.ptr
+    llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
+    llvm.return
+  }
   llvm.mlir.global internal @strict_pool_lock(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_await_lock(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_signal(0 : i64) : i64
