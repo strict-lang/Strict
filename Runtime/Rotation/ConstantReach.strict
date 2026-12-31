@@ -40,7 +40,16 @@ Declared Dictionary(Text, Number)
 IsPlain(entry Text) Boolean
 	None.IsPlain("Step = 3") and None.IsPlain("Step = true") and None.IsPlain("Steps = (3, 4)") is false
 	None.IsPlain("Step = \"3\"") is false and None.IsPlain("Step = Tune.Size") is false
-	Shape(entry) is in (Name(entry) + " = 0", Name(entry) + " = true")
+	None.IsPlain("GroundLayer = -10") and None.IsPlain("Frame = 1 / 60")
+	trueShape = Name(entry) + " = true"
+	shape = Shape(entry)
+	prefix = Name(entry) + " = "
+	if shape is trueShape or shape.StartsWith(prefix) is false
+		return shape is trueShape
+	for shape.Substring(prefix.Length).Split(" ")
+		if value is not in ("0", "+", "-", "*", "/", "%", "^", "(", ")")
+			return false
+	true
 Paths Texts
 	Tuned.Paths is ("Tune.strict", "Use.strict", "Far.strict")
 	for before
@@ -119,13 +128,15 @@ Users(sources Texts, reached NamedConstants) Texts slow
 	File(loopFile).Write("Run Number\n\tfor Grades\n\t\tvalue") is not Error
 	None.Users((enumFile, loopFile), None.Reach("Grades.Low")) is (enumFile, Everything)
 	None.Users((enumFile, loopFile), None.Reach("Look.Low")) is List(Text) + enumFile
-	listed = Enums(sources, reached)
+	owners = reached.Owners(sources)
+	listed = Enums(owners.Length > 0 then owners else sources, reached)
 	for sources
-		text = Text.Combine(Fusion.Read(value), "\n")
-		if HasAny(text, listed) and IsBare(text, listed)
-			Everything
-		else if reached.IsNamed(ResolveCheck.TypeName(value), text)
-			value
+		if reached.CanSee(value, owners)
+			text = Text.Combine(Fusion.Read(value), "\n")
+			if HasAny(text, listed) and IsBare(text, listed)
+				Everything
+			else if reached.IsNamed(ResolveCheck.TypeName(value), text)
+				value
 Enums(sources Texts, reached NamedConstants) Texts slow
 	isWritten and None.Enums((tuneFile, enumFile), None.Reach("Grades.Low")) is List(Text) + "Grades"
 	None.Enums((tuneFile, enumFile), None.Reach("Tune.Step")).Length is 0

@@ -205,3 +205,48 @@ constant HandedDown = (
 	("317840", bytesFile, bytewise.Replace("(7", "(9")),
 	("880226", bytesFile, bytewise)
 )
+constant RefuseMemberType = (
+	(
+		"4",
+		"Score.strict", "has points = 2\nShow Number\n\t1",
+		useFile, "Show Number\n\tScore.points * 2",
+		mainFile, main
+	),
+	("!Use.strict", "Score.strict", "has points = \"a\"\nShow Number\n\t1")
+)
+constant RefuseRemovedMethod = (
+	(
+		"3",
+		"Helper.strict", "One Number\n\t1\nExtra Number\n\t2",
+		useFile, "Value Number\n\tHelper.One + Helper.Extra",
+		mainFile, "has logger\nRun\n\tlogger.Log(Use.Value)"
+	),
+	("!MethodNotFound: Helper.Extra", "Helper.strict", "One Number\n\t1")
+)
+constant RefuseConstantTest = (
+	(
+		"6",
+		tuneFile, "constant Step = 3\nVal Number\n\tStep",
+		useFile, "Double Number\n\tDouble is 6\n\tTune.Step * 2",
+		mainFile, "has logger\nRun\n\tCheck is 6\n\tlogger.Log(Check)\nCheck Number\n\tTune.Step * 2"
+	),
+	("?0", tuneFile, "constant Step = 3\nVal Number\n\tStep"),
+	("?1", tuneFile, "constant Step = 5\nVal Number\n\tStep"),
+	("!Check is 6", tuneFile, "constant Step = 5\nVal Number\n\tStep")
+)
+constant RefuseRenamedFile = (
+	(
+		"4",
+		"Alpha.strict", "Val Number\n\t4",
+		mainFile, "has logger\nRun\n\tlogger.Log(Alpha.Val)"
+	),
+	("!TypeNotFound: Alpha", "Alpha.strict", "-", "Beta.strict", "Val Number\n\t4")
+)
+constant RefuseNearerFile = (
+	(
+		"ok",
+		"Engine/Badge.strict", "Tag Text\n\t\"ok\"",
+		mainFile, "has logger\nRun\n\tlogger.Log(Badge.Tag)"
+	),
+	("!MethodNotFound: Badge.Tag", "Badge.strict", "Label Text\n\t\"new\"")
+)

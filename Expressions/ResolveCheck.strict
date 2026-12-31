@@ -63,23 +63,28 @@ Find(check FileCheck, bodies MethodBodies, path Text, first = 0) Texts
 	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").Length is 1
 	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A", 2) is ("")
 	(ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, "A") - "").First is "A:line 3: " + ReturnTypes.Unvalued
+	methods = bodies.Methods
 	for bodies.Statements
-		unknown = value.line < first then "" else Issue(check, bodies, value)
+		unknown = value.line < first then "" else Issue(check, bodies, value, methods)
 		unknown is "" then "" else Locate(path, value.line + 1, unknown)
-Issue(check FileCheck, bodies MethodBodies, statement ScopedStatement) Text
+Issue(check FileCheck, bodies MethodBodies, statement ScopedStatement, given = Scope(List(Text) + TypeName.None, List(Text))) Text
 	ResolveCheck.Issue(FileCheck(Counting, List(Text)), Missed, Missed.Statements.First) is "NameNotFound: missing"
 	constant selector = ("Pick(given Text) Text", "\tif given is", "\t\t4 then \"a\"", "\t\telse \"b\"")
 	constant chosen = MethodBodies("Demo", TypeShape(selector), Counting)
 	(ResolveCheck.Find(FileCheck(Counting, List(Text)), chosen, "A") - "").First.EndsWith("compares a Text with a Number")
-	found = check.Unknown(statement, bodies.Methods)
+	methods = given.names.Length is 1 and given.names.First is TypeName.None then bodies.Methods else given
+	found = check.Unknown(statement, methods)
 	line = statement.statement
 	subject = line.text is Keyword.Then then statement.scope.TypeOf(ErrorNarrowing.Cased) else ""
 	isCased = found is "" and subject is not ""
 	compared = isCased then ErrorNarrowing(check.inference).Compare(subject, line) else line
-	cased = isCased then ArgumentTypes(check.inference).Check(compared, statement.scope, bodies.Methods) else found
-	returns = ReturnTypes(check.inference)
-	returned = cased is "" then returns.Issue(statement, bodies.Methods, bodies.shape.lines) else cased
-	returned is "" then returns.CheckResult(statement, bodies.Methods, bodies.shape.lines) else returned
+	cased = isCased then ArgumentTypes(check.inference).Check(compared, statement.scope, methods) else found
+	returned = cased is "" then ReturnTypes(check.inference).Issue(
+		statement, methods, bodies.shape.lines
+	) else cased
+	returned is "" then ReturnTypes(check.inference).CheckResult(
+		statement, methods, bodies.shape.lines
+	) else returned
 LastHeader(shape TypeShape) Number
 	ResolveCheck.LastHeader(TypeShape("has a", "Run", "\t1", "Go Number", "\t2")) is 3
 	ResolveCheck.LastHeader(TypeShape("has a")) is 0

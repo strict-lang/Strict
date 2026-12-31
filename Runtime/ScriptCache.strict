@@ -155,6 +155,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	File("obj/ScriptTypes/Named/Main.strict").Write("Run Number\n\tScratch(4).number") is not Error
 	constant named = File("obj/ScriptTypes/Named/Main.strict").ReadLines
 	Empty.RanLines(named, List(VmValue), ".", Logger, "./obj/ScriptTypes/Named/Main.strict").code is 4
+	Empty.RanLines(named, List(VmValue), ".", Logger, "./obj/ScriptTypes/Named/ScratchCode.strict").code is 4
 	constant wide = ScriptCache(Empty, isLinking = true).RanLines(summing, List(VmValue), ".", Logger)
 	constant narrow = wide.RanLines(("Run", "\tlogger.Log(1)"), List(VmValue), ".", Logger)
 	wide.rawTypes.Length > narrow.rawTypes.Length and narrow.rawTypes.Length is 1
@@ -162,8 +163,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	isFit = place.IsFit(scope, kept.files) and Mentions(lines).Missing(kept.files).Length is 0
 	if isFit and IsFresh(currentRoot, Directory.Current)
 		return code is 0 then value else ScriptCache(value, code = 0)
-	missing = File(skip).Exists then "" else Path(skip).PathOnly.text + "/Scratch.strict"
-	scratch = skip is "" then Scripted.Path else missing
+	scratch = skip is "" then Scripted.Path else (File(skip).Exists then "" else skip)
 	if scratch is not ""
 		File(scratch).InMemory(Text.Combine(lines, "\n"))
 	start = scratch is "" then skip else scratch

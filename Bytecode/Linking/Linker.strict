@@ -261,11 +261,12 @@ Qualify(element Text, package Text) Text
 	Sample.Qualify("MemberEntry", "Strict/Bytecode") is "Strict/Bytecode/Binary/MemberEntry"
 	Sample.Qualify("Logger", "Strict/Bytecode") is "Strict/Logger"
 	Sample.Qualify("MemberEntrys", "Strict/Bytecode") is "Strict/Bytecode/Binary/MemberEntry"
+	Sample.Qualify("MemberEntryss", "Strict/Bytecode") is "Strict/Bytecode/Binary/MemberEntry"
 	Sample.Qualify("MemberEntry", "Strict/Compiler") is "Strict/Bytecode/Binary/MemberEntry"
 	full = MethodGroups.Qualify(packages, main.typeNames, element, package)
 	if element.EndsWith("s") is false or element is in packages or full is in main.typeNames
 		return full
-	single = MethodGroups.Qualify(packages, main.typeNames, element.Substring(0, element.Length - 1), package)
+	single = Qualify(element.Substring(0, element.Length - 1), package)
 	single is in main.typeNames then single else full
 Targets(entries List(TypeEntry)) Texts
 	Sample.Targets(Go) is ("Strict/B.Go")

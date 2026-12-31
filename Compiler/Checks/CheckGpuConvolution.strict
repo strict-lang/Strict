@@ -22,7 +22,7 @@ Run Number
 Check(folder Text) slow
 	src = folder + "/GpuConvolution.strict"
 	File(src).Write(convA + convB + convC + convD + convE + convF + convG + convH)
-	built = Process.RunTool(Process.Find("strict").executable, "build " + src, ToolSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + src, ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed: " + built.Output + built.error)
 	win = Process.OperatingSystem is "Windows"

@@ -13,6 +13,15 @@ constant settling = OpenTest(testProbe, OpenTest.Waiting, 10, folder = "obj/outp
 constant recording = OpenTest(testProbe, OpenTest.Waiting, 10, folder = "obj/output/DueBatch/Recording")
 constant settler = DueBatch(Logger, ".", begun = 20, notes = settling.folder)
 constant recorder = DueBatch(Logger, ".", notes = recording.folder)
+constant near = BinaryFile("./obj/output/DueNear.strict")
+constant isNearWritten = File(near.source).Write(("Go Number", "	Choice.Floor")) is not Error
+constant isNearKept = isNearWritten and near.Save(near.Pack(
+	BinarySources(List(Text) + near.source).Stamped.Seal(near.source),
+	List(TypeEntry) + TypeEntry.HelloLogger,
+	List(Text)
+)) is not Error
+constant unsourced = BinarySources(List(Text))
+constant shadowing = List(Text) + "./obj/output/Choice.strict"
 constant probeRound = LinkRound(
 	Linker(".", TypeCodegen("Strict/obj/output/DueBatch/Item", List(Text), TypeInference.NoInference, List(Text))),
 	List(TypeEntry),
@@ -81,10 +90,15 @@ CachedRound(path Text, files Texts, inference TypeInference, checked BinarySourc
 	DueBatch(Logger, ".").CachedRound(
 		"Missing/NoBatch.strict", List(Text), TypeInference.NoInference, BinarySources(List(Text))
 	).entries.Length is 0
+	isNearKept and recorder.CachedRound(
+		near.source, List(Text) + near.source, TypeInference.NoInference, unsourced
+	).entries.Length is 1
+	recorder.CachedRound(near.source, shadowing, TypeInference.NoInference, unsourced).entries.Length is 0
 	if VerdictLog.Of(path).IsFailed
 		return FileCompiler.Unlinked
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	entries = cache.Current(cache.Unpack(WholeFile(cache.Path).SealedBytes))
+	packed = cache.Unpack(WholeFile(cache.Path).SealedBytes)
+	entries = NamedFiles.Of(files).IsListed(cache, packed) then cache.Current(packed) else List(TypeEntry)
 	if entries.Length is 0
 		return FileCompiler.Unlinked
 	full = FileCompiler.FullName(path, root)

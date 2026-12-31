@@ -19,6 +19,9 @@ constant objEnding = "/obj"
 constant constantPrefix = "constant "
 constant probeDir = "obj/output/SupportProbe"
 constant probeApp = probeDir + "/WebApp"
+constant keyApp = probeDir + "/Keyed/App"
+constant keyFile = probeDir + "/Keyed/client_secret_1.json"
+constant isKeyWritten = Directory.Create(probeDir + "/Keyed") is not Error and File(keyFile).Write("{}") is not Error
 constant probeCode = (
 	"constant cfg = \"config.json\"",
 	"constant unused = \"fixture.json\"",
@@ -55,9 +58,16 @@ Map(root Text = TypeSource.Root) Dictionary(Text, Text) slow
 	mutable merged = DirectEntries(stem, parent)
 	for CodeEntries(stem, parent, root)
 		merged(value.Key) = value.Value
-	WithHtmlAssets(merged, parent)
+	KeyRefusal.Check(WithHtmlAssets(merged, parent))
 Sources(root Text = TypeSource.Root) Texts slow
 	SupportFiles("Missing/App.test").Sources.Length is 0
+	isKeyWritten and File(keyApp + strictEnding).Write(("Run Number", "\t\"client_secret_1.json\".Length")) is not Error
+	SupportFiles(keyApp, List(Text) + (keyApp + strictEnding)).Sources(".") is Error
+	File(keyApp + strictEnding).Write(("Run Number", "\t1")) is not Error
+	SupportFiles(keyApp, List(Text) + (keyApp + strictEnding)).Sources(".").Length is 0
+	File(keyApp + filesEnding).Write("client_secret_1.json") is not Error
+	SupportFiles(keyApp, List(Text) + (keyApp + strictEnding)).Sources(".") is Error
+	File(keyApp + filesEnding).Delete is not Error
 	mutable paths = List(Mutable(Text))
 	for Map(root)
 		if value.Value is not in paths

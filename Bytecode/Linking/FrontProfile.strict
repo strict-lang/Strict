@@ -44,6 +44,10 @@ Keep(isJudged Boolean, seeds List(TypeEntry)) List(MethodEntry)
 	FrontProfile.Keep(false, List(TypeEntry)).Length is 0 and FrontProfile.Keep(true, List(TypeEntry)).Length is 0
 	isJudged and seeds.Length > 0 then Tests(seeds.First.methods) else List(MethodEntry)
 Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false, edited = List(Text)) LinkRound
+	constant fresh = FrontProfile.Link(Linker.Knowing, LinkSeed.Called)
+	fresh.signatures.First is "Strict/Bytecode/HelloLogger:Log"
+	constant swapped = (List(TypeEntry) + LinkSeed.Called) + fresh.entries.Slice(1, fresh.signatures.Length).Reverse
+	FrontProfile.Link(Linker.Knowing, LinkSeed.Called, swapped, fresh.signatures.Reverse).signatures is fresh.signatures
 	started = Process.Elapsed
 	seeded = Seed(entry, types, signatures)
 	quick = isRepeated and seeded.Length > 1 then (
@@ -51,8 +55,7 @@ Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(
 			linker, seeded, signatures
 		) else BodyReuse(linker, seeded, signatures, types.First, edited).OfMain
 	) else BodyReuse.Empty
-	signed = seeded.Length > 1 then signatures else List(Text)
-	linked = quick.entries.Length > 0 then quick else linker.Link(seeded, signed)
+	linked = quick.entries.Length > 0 then quick else linker.Link(List(TypeEntry) + entry, List(Text))
 	Phases.Report("Linking " + linked.entries.Length + " dependency types", started)
 	linked
 IsParsed(compiler FileCompiler, sources Texts) Boolean

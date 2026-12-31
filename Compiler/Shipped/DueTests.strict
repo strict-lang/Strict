@@ -6,6 +6,7 @@ has recorded = List(Text)
 has look = GitLook
 has knownOpen = List(Text)
 has notes = OpenTest.Folder
+has isServed = false
 constant laterFolder = "obj/output/DueTests"
 constant indirectFolder = "./obj/output/DueIndirect"
 constant indirectFiles = (
@@ -54,7 +55,7 @@ SaveLinks(stale Texts) slow
 	probe.SaveLinks(List(Text)) is not Error
 	if (stale.Length > 0 or gate.pending.NeedsTests) is false
 		return
-	if gate.files.Length >= InferenceDisk.MinimumFiles and gate.known.Length > 0
+	if isServed is false and gate.files.Length >= InferenceDisk.MinimumFiles and gate.known.Length > 0
 		ignore(LinkCache(root).Save(BinarySources(gate.files).Stamped(gate.stamps, false), gate.known, List(Text) + path, 0))
 	if gate.pending.NeedsTests and gate.pending.linked.entries.Length > 0 and gate.pending.IsUnchanged
 		Execute("Go", isDeferringTests = true).Store(

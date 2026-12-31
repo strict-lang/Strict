@@ -1,8 +1,8 @@
 constant buildSeconds = 180
 constant ToolSeconds = 60
-constant programA = ("has logger", "Run", "	let file = Safetensors(\"kept.safetensors\", 32)", "	let tokens = file.Values(\"tokens\")")
+constant programA = ("has logger", "constant sums = \"sums\"", "Run", "	let file = Safetensors(\"kept.safetensors\", 32)", "	let tokens = file.Values(\"tokens\")")
 constant programB = ("	let plain = Batch(file.Quantize(\"w\"), Layer.Unbiased).Sums(tokens)", "	let kept = Batch(file.Quantize(\"w\", 32), Layer.Unbiased).Sums(tokens)")
-constant programC = ("	Safetensors(\"plain.safetensors\").Write(\"sums\", plain)", "	Safetensors(\"kept.out.safetensors\").Write(\"sums\", kept)")
+constant programC = ("	Safetensors(\"plain.safetensors\").Write(sums, plain)", "	Safetensors(\"kept.out.safetensors\").Write(sums, kept)")
 constant cHead = ("#define _CRT_SECURE_NO_WARNINGS", "#include <math.h>", "#include <stdint.h>", "#include <stdio.h>", "#include <stdlib.h>", "#include <string.h>")
 constant cHelpA = ("static uint32_t rng=7;static float uf(float a,float b){rng=rng*1664525u+1013904223u;return a+(rng>>8)*(b-a)/16777216.0f;}")
 constant cHelpB = ("static int8_t ri8(void){rng=rng*1664525u+1013904223u;return(int8_t)(-127+(int)((rng>>8)%255));}", "static float rnf(void){float u=uf(1e-7f,1),v=uf(0,1);return sqrtf(-2.0f*logf(u))*cosf(6.2831853f*v);}")
@@ -35,7 +35,7 @@ Run Number
 Check(folder Text) slow
 	src = folder + "/KeptTokens.strict"
 	File(src).Write(programA + programB + programC)
-	built = Process.RunTool(Process.Find("strict").executable, "build " + src, buildSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + src, buildSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed: " + built.Output + built.error)
 	RanCases(folder)

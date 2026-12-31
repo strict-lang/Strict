@@ -56,7 +56,8 @@ Code(last Answer) Answer native
 	constant coded = StepRequest((Scripted.Linking, "-c", "Run Number\n\t7"))
 	coded.Code(Answer.Empty).code is 0 and File(StepImage.Place(StepScript(coded.arguments(2)).Source)).Exists
 	script = StepScript(arguments(2))
-	made = Make(Scripted(arguments(2), Directory.Current).RanWith(arguments, TypeSource.Root, last), script.Source, "")
+	ran = Scripted(arguments(2), Directory.Current).RanWith(arguments, TypeSource.Root, last, ScriptPlace.Code)
+	made = Make(ran, script.Source, "")
 	script.Tidy
 	made
 Make(ran Answer, source Text, inputs Text) Answer native

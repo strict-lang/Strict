@@ -144,7 +144,9 @@ constant Scenarios = (
 	ChangedConstants.InMember, ChangedConstants.InParameter, ChangedConstants.InDefaults, ChangedConstants.InValues,
 	ChangedConstants.InLimit, ChangedConstants.InLoop, ChangedConstants.InMain,
 	ChangedConstants.InOther, ChangedConstants.InTwins, ChangedConstants.InStart,
-	ChangedConstants.HandedDown
+	ChangedConstants.HandedDown,
+	ChangedConstants.RefuseMemberType, ChangedConstants.RefuseRemovedMethod, ChangedConstants.RefuseConstantTest,
+	ChangedConstants.RefuseRenamedFile, ChangedConstants.RefuseNearerFile
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -159,7 +161,8 @@ constant names = (
 	"Swapped", "Turned", "Packaged", "MemberDefault", "NarrowMember", "AddedMember", "GrownTrait",
 	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "HiddenMoved",
 	"Settled", "Users", "Everywhere", "InMember", "InParameter",
-	"InDefaults", "InValues", "InLimit", "InLoop", "InMain", "InOther", "InTwins", "InStart", "HandedDown"
+	"InDefaults", "InValues", "InLimit", "InLoop", "InMain", "InOther", "InTwins", "InStart", "HandedDown",
+	"RefuseMemberType", "RefuseRemovedMethod", "RefuseConstantTest", "RefuseRenamedFile", "RefuseNearerFile"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
@@ -270,12 +273,13 @@ Step(work Text, expected Text, fresh Text, cutoff Text) Text slow
 	Copy(work, fresh)
 	command = Command(expected)
 	reference = Build(fresh, "0", cutoff, command)
-	ignore(Directory.Delete(fresh))
 	if Fits(reference, expected) is false
 		return "the fresh build gave [" + reference + "], written down is [" + expected + "]"
 	turn = Process.Variable(Alternated.Variable)
-	served = turn is Alternated.Direct then reference else Build(work, Alternated.Served, "", command)
-	direct = turn is Alternated.Served then reference else Build(work, Alternated.Direct, "", command)
+	same = SamePrograms(command, work, fresh)
+	served = turn is Alternated.Direct then reference else same.Judge(Build(work, Alternated.Served, "", command))
+	direct = turn is Alternated.Served then reference else same.Judge(Build(work, Alternated.Direct, "", command))
+	ignore(Directory.Delete(fresh))
 	Differs("served", served, reference, expected) + Differs("direct", direct, reference, expected)
 Differs(kind Text, quick Text, reference Text, expected Text) Text
 	probe.Differs("served", "exit 0: 3\n", "exit 0: 3\n", "3") is ""

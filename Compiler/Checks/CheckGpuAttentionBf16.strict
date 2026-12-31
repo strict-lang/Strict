@@ -25,7 +25,7 @@ Check(folder Text) slow
 	if PreparedData(folder, isWin) is Error
 		return Error("PrepareSafetensorsFailed")
 	File(folder + attentionBrainsStrict).Write(programHead + programRun + programTail)
-	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + attentionBrainsStrict, buildSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + attentionBrainsStrict, buildSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed: " + built.Output + built.error)
 	VerifiedBuild(folder, isWin)

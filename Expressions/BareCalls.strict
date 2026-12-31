@@ -174,8 +174,10 @@ Instances(bodies MethodBodies, path Text) Texts
 	readers = Readers(bodies, statements, names)
 	known = bodies.shape.MemberScope.names + bodies.shape.ConstantScope.names + Implicit.Value
 	for statements
-		read = Share(names, Names(value.statement)) + Share(readers, Reads(value.statement))
-		passed = Share(value.scope.names - known, Names(value.statement))
+		body = value.statement.HasBody is false and value.statement.Kind is not NodeKind.Reassignment
+		isPossible = body and index + 1 < statements.Length and IsTest(bodies, value)
+		read = isPossible then Share(names, Names(value.statement)) + Share(readers, Reads(value.statement)) else List(Text)
+		passed = isPossible then Share(value.scope.names - known, Names(value.statement)) else List(Text)
 		isPassed = passed.Length > 0 and value.scope.TypeOf(passed.First + " constant") is ""
 		if (read.Length > 0 or isPassed) and IsTesting(bodies, statements, index)
 			hint = read.Length is 0 then ParameterHint else read.First is in names then Hint else MethodHint
@@ -281,14 +283,15 @@ Unset(lines Texts, knownNames Texts = List(Text)) Texts
 IsTesting(bodies MethodBodies, statements ScopedStatements, at Number) Boolean
 	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 1)
 	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 2) is false
-	lines = bodies.shape.lines
 	mutable header = statements(at).line
-	for as long as lines(header).StartsWith("\t")
+	for as long as bodies.shape.lines(header).StartsWith("\t")
 		header = header - 1
-	last = FileCheck.LastLine(lines, header)
-	for statements
-		if value.line >= header and index <= at and IsLeading(bodies, statements, index, last) is false
+	last = FileCheck.LastLine(bodies.shape.lines, header)
+	mutable idx = at
+	for as long as idx >= 0 and statements(idx).line >= header
+		if IsLeading(bodies, statements, idx, last) is false
 			return false
+		idx = idx - 1
 	true
 IsLeading(bodies MethodBodies, statements ScopedStatements, at Number, last Number) Boolean
 	BareCalls.IsLeading(Plain, Plain.Statements, 0, 6) and BareCalls.IsLeading(Plain, Plain.Statements, 1, 6) is false

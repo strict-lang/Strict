@@ -90,7 +90,9 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	if gate.code % TestCodegen.SlowStep is not 0
 		return gate.code % TestCodegen.SlowStep
 	runningTests = ParallelTests(
-		isClean then ParallelTests(logger, rest(0)) else ParallelTests(logger, rest(0)).Prepare(
+		isClean then ParallelTests(logger, rest(0), isServed = answer.pending.IsServed) else ParallelTests(
+			logger, rest(0), isServed = answer.pending.IsServed
+		).Prepare(
 			gate, rest, before.Types, PendingStore.Empty.FillStamps(before.stamps, gate, answer)
 		),
 		isServed = answer.pending.IsServed
@@ -113,11 +115,12 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		digests = isClean then builder.answer.digests else gate.digests,
 		constants = runningTests.target is not "" then verified.constants else gate.constants,
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
-		pending = LaterTests.IsLater(rest) and OpenTest.Of(rest(0)).path is not "" then PendingStore.Empty else (
-			answer.pending.IsServed and verified.code is 0 then gate.pending.Later(
-				runningTests.depRounds
-			) else gate.pending
-		)
+		pending = answer.pending.IsServed and verified.code is 0 then PendingStore(
+			gate.pending.Later(runningTests.depRounds),
+			rounds = LaterTests.IsLater(rest) and OpenTest.Of(rest(0)).path is not "" then List(
+				LinkRound
+			) else runningTests.depRounds
+		) else gate.pending
 	)
 	late = SlowTests.Slow(gate.code + verified.code + builder.tested.Maximum(0))
 	code = verified.code % TestCodegen.SlowStep

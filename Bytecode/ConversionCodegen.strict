@@ -282,12 +282,14 @@ Retype(node Node, block CodeBlock) Node
 	Plain.Retype(Node(NodeKind.Call, "to", Typing.children), CodeBlock.Empty).text is "to"
 	Plain.Retype(Parser(Tokenizer("\"hi\" to HashCode").Tokens).Parse, CodeBlock.Empty).text is hashCode
 	Plain.Retype(Parser(Tokenizer("5 to HashCode").Tokens).Parse, CodeBlock.Empty) to Text is "HashCode(5)"
+	Plain.Retype(Parser(Tokenizer("Dictionary((\"a\", 1)) to HashCode").Tokens).Parse, CodeBlock.Empty).text is hashCode
 	constant hashed = Node(NodeKind.Binary, "to", (NewColor, Node(NodeKind.Identifier, hashCode)))
 	Colored.Retype(hashed, CodeBlock.Empty) is hashed
 	target = node.Kind is NodeKind.Binary and node.text is "to" then node.children(1).text else ""
 	source = target is in (typeText, hashCode) then node.children(0) else node
 	type = target is hashCode then values.TypeOf(source, block) else ""
-	if type is in ListFits.Plain or type is TypeName.Character or ListFits(values.inference.types).IsList(type)
+	isKnown = type is in ListFits.Plain or type is TypeName.Character or type.StartsWith(dictionary)
+	if isKnown or ListFits(values.inference.types).IsList(type)
 		return Node(NodeKind.Call, hashCode, List(Node) + source, node.line)
 	if target is not typeText
 		return node
