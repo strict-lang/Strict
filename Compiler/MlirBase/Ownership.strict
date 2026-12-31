@@ -243,6 +243,7 @@ IsLeaked(at Number, register Number, depth = 0) Boolean
 	Ownership(FreshSlots.Taken.function).IsLeaked(2, 1)
 	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
 	Ownership(OwnedCapture.EscapedByBox).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
+	Ownership(OwnedCapture.ConstantDictCall).Grower(5, "strict_dictionary_set") is "strict_dictionary_set"
 	Ownership(OwnedCapture.EscapedByList).Grower(5, "strict_dictionary_remove") is "strict_dictionary_remove"
 	entry = function.method.instructions(at)
 	isKind = OwnedCapture(function).IsLeakedKind(at, register)

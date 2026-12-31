@@ -45,6 +45,37 @@ constant EscapedByBox = EmitFunction(
 		)
 	)
 )
+constant ConstantDictCall = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape + TypeEntry(
+		"Strict/DictHolder",
+		List(MemberEntry) + MemberEntry("Ages", numberMap, List(InstructionEntry), true),
+		List(MethodEntry) + MethodEntry(
+			"Ages",
+			List(MemberEntry),
+			numberMap,
+			(
+				addListSteps(0),
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "listResult0"),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "listResult0"),
+				InstructionEntry.Return(0)
+			)
+		)
+	),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(
+			List(InstructionEntry) + InstructionEntry.Invoke(
+				0,
+				("Strict/DictHolder", "Ages", numberMap),
+				List(Number),
+				-1
+			)
+		) + addListSteps.Slice(1, 7)
+	)
+)
 constant selfAdded = EmitFunction(
 	List(TypeEntry) + EmitFunction.Shape,
 	EmitFunction.Shape,

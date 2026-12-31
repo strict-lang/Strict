@@ -77,6 +77,7 @@ constant building = "from"
 constant Checking = InstructionEntry.Invoke(3, ("Strict/Outer", "Validated", "Strict/Outer", "outer"), 2, 2)
 IsCall(at Number, depth Number) Boolean
 	BodyWiring.FreshChecked.IsCall(3, 0) is false and FreshSlots(Carried.Dispatching).IsCall(5, 0) is false
+	FreshSlots(OwnedCapture.ConstantDictCall).IsCall(0, 0) is false
 	entry = function.method.instructions(at)
 	arguments = PayloadDecoder(entry).Arguments
 	if entry.texts(1) is building
@@ -85,7 +86,8 @@ IsCall(at Number, depth Number) Boolean
 		return true
 	callees = CalleeGraph(function.types).Bodies(function, at)
 	for callees
-		if depth >= 4 or FreshSlots(value).IsMethod(depth + 1, IsOwn(at, depth)) is false
+		isCached = depth >= 4 or value.type.ConstantSlot(value.method) >= 0
+		if isCached or FreshSlots(value).IsMethod(depth + 1, IsOwn(at, depth)) is false
 			return false
 	callees.Length > 0
 IsFreshBuild(at Number, arguments Numbers, depth Number) Boolean
