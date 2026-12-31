@@ -129,13 +129,13 @@ WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 		isCarried = isOwn,
 		signatures = loaded.signatures
 	)
-BaseOnly(discovered Texts, skip = "") Texts
+BaseOnly(discovered Texts, skip = "", isQualified = false) Texts
 	Empty.BaseOnly((Scripted.Path, "./A.strict"), "./A.strict") is (List(Text) + Scripted.Path)
 	Empty.BaseOnly((Scripted.Path, "./B.strict")) is (List(Text) + "./B.strict")
 	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
 	skipFolder = skip is "" then "" else Path(skip).PathOnly.text
 	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
-	place = ScriptPlace(skipFolder, beside)
+	place = ScriptPlace(skipFolder, beside, isQualified)
 	own = Path(skip).FileName.RemoveExtension.text
 	sources = SourceFiles(".")
 	mutable isUsed = false
@@ -167,7 +167,10 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	if scratch is not ""
 		File(scratch).InMemory(Text.Combine(lines, "\n"))
 	start = scratch is "" then skip else scratch
-	found = InferenceDisk(currentRoot).ChosenFiles(start, SourceFiles(currentRoot).Of(start)) - scratch
+	found = place.Lead(
+		InferenceDisk(currentRoot).ChosenFiles(start, SourceFiles(currentRoot).Of(start)),
+		start
+	) - scratch
 	issue = FileCompiler.Unfound(lines, found, skip is "" then Scripted.Path else skip)
 	if scratch is not ""
 		File(scratch).InMemory("")
@@ -175,7 +178,7 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 		logger.Log(issue)
 		return ScriptCache(value, code = 1)
 	ScriptCache(
-		WithBase(BaseOnly(found, skip), currentRoot, Directory.Current),
+		WithBase(BaseOnly(found, skip, place.isQualified), currentRoot, Directory.Current),
 		scope = place.Scope(found),
 		home = home,
 		isLinking = isLinking

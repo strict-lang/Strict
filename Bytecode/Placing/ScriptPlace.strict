@@ -12,6 +12,9 @@ constant worlds = "./Examples/Worlds/"
 constant Arena = ScriptPlace(worlds + "Arena", List(Text) + "Body.strict")
 constant bodies = (worlds + "Arena/Body.strict", worlds + "Starfall/Body.strict", worlds + "Arena/Ghost.strict")
 constant starfallUser = worlds + "Starfall/Flight.strict"
+constant tries = "./obj/output/Tries/"
+constant tasting = tries + "Taste.strict"
+constant pairs = (tasting, "./Near/Mug.strict", "./Barn/Mug.strict", "./Barn/Size.strict", tries + "Size.strict")
 Of(path Text, lines = List(Text)) ScriptPlace slow
 	"Regex.strict" is in ScriptPlace.Of("./Regex/Scratch.strict").names
 	ScriptPlace.Of("").folder is "." and ScriptPlace.Of("").names.Length is 0
@@ -36,7 +39,8 @@ IsHiding(path Text, files Texts, main Text) Boolean slow
 	Arena.IsHiding(bodies.First, bodies, bodies.Last) is false
 	Arena.IsHiding(bodies(1), bodies.Slice(0, 2), bodies.Last)
 	Arena.IsHiding(bodies(1), bodies + starfallUser, bodies.Last) is false
-	if Path(path).PathOnly.text is folder or Path(path).FileName.text is not in names
+	Own.IsHiding(math.First, math, besides.First) and Naming.IsHiding(math.First, math, besides.First) is false
+	if isQualified or Path(path).PathOnly.text is folder or Path(path).FileName.text is not in names
 		return false
 	short = Path(path).FileName.RemoveExtension.text
 	folders = FolderTypes(files)
@@ -44,6 +48,27 @@ IsHiding(path Text, files Texts, main Text) Boolean slow
 	for files - same - main
 		lines = folders.LinesOf(value)
 		if TypeChoice(lines).UsedLine(short) > 0 and folders.Choice(lines).Chosen(same, value) is List(Text) + path
+			return false
+	true
+Lead(files Texts, main Text) Texts slow
+	Own.Lead(math, besides.First) is math
+	File(tasting).Write("Run\n\tBarn/Mug.Go + Size.Go") is not Error
+	Own.Lead(pairs, tasting) is (pairs.Last, pairs(0), pairs(1), pairs(2), pairs(3))
+	folders = FolderTypes(files).Repeating
+	if folders.repeated.Length is 0
+		return files
+	lines = folders.LinesOf(main)
+	wanted = folders.Names(main)
+	near = TypeChoice(List(Text)).InFolder(files, Path(main).PathOnly.text, false)
+	for (near + files).Unique - main
+		if IsAlike(wanted, folders.Names(value), lines)
+			return List(Text) + value + (files - value)
+	files
+IsAlike(wanted Texts, seen Texts, lines Texts) Boolean
+	Own.IsAlike(("A/Mug", "Size"), ("Mug", "Size"), List(Text) + "A/Mug.Go + Size.Go")
+	Own.IsAlike(("A/Mug", "Size"), ("Mug", "Size"), List(Text) + "\tMugs.Length") is false
+	for wanted
+		if value is not seen(index) and FolderTypes.HasBare(lines, TypeEntry.ShortName(value))
 			return false
 	true
 Mark Text
