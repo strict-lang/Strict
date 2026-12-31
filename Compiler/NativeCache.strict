@@ -100,6 +100,9 @@ Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache(Test, ("Math", ".", "native")).Inputs(List(Text))
 	"./Examples/Content/**" is in NativeCache(build, ("Examples/Sum.strict", ".")).Inputs(List(Text))
 	ContentBuilder.HasPacked and "./obj/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
+	constant game = ContentBuilder.Packed + "/Packed.strict"
+	ContentBuilder.HasPacked and File(game).Write("Run") is not Error
+	"./" + Packing.rest(0) is in NativeCache(build, (game, ".", webText)).Inputs(List(Text))
 	source = FileCompiler.Normalize(rest(0))
 	tools = List(Text) + (rest(1) + "/strict" + Toolchain(Platform.Current, rest(1)).Extension)
 	web = WebBuild(Toolchain(Platform.Current, rest(1), isWeb = true))
@@ -107,13 +110,17 @@ Inputs(sources Texts) Texts
 	runtimes = RuntimeFiles.IsSelf(base) then CodegenStamp(rest(1)).Runtimes else List(Text)
 	support = command is build then SupportFiles(base, sources).Sources(rest(1)) else List(Text)
 	webInputs = (webText is in NativeCompiler.Options(rest) then web.Inputs(base) else List(Text)) + support
-	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + (
+	packers = command is build then ContentBuilder(Path(source).PathOnly.text).Files(rest) else List(Text)
+	inputs = sources + packers + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + (
 		NativeInputs(Folders(sources)) + WindowsResource(base, rest(1)).Sources + (
 			command is build then ProjectRules(rest(1)).RuleFiles else List(Text)
 		)
 	)
-	isPlain = command is Test or source.EndsWith(ContentBuilder.Ending)
-	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)
+	if command is Test or source.EndsWith(ContentBuilder.Ending)
+		return inputs
+	inputs + (Path(source).PathOnly.text + content) + (
+		packers.Length is 0 then packers else ContentBuilder.Settle(NativeInputs(Folders(packers)))
+	)
 Files(known = Dictionary(Text, Number), answer = Answer.Empty, reason = "") Texts slow
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
 	"./Examples/NativeAdd/native/Adder.c" is in Adding.Inputs(Adding.Files)

@@ -168,7 +168,7 @@ Content(target Text, system Text)
 	ContentBuilder(Parent).Tell(builder, BuiltContent(builder, target, system))
 BuiltContent(builder Text, target Text, system Text) ProcessResult
 	tools = Toolchain(Platform.Current, TypeSource.Root)
-	exe = tools.Executable(TypeSource.Root + "/Strict")
+	exe = NativeCompiler.Executable(TypeSource.Root, Process.Current.executable)
 	isCurrent = NativeCache("build", (builder, TypeSource.Root)).IsCurrent
 	compiled = isCurrent then ProcessResult(0, "", "") else ToolRunner(exe).Execute("build \"" + builder + "\"")
 	if compiled.HasFailed

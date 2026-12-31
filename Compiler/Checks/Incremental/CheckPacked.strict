@@ -1,0 +1,42 @@
+has logger
+constant folder = "obj/output/CheckPacked"
+constant seconds = CommandLimit.Scale(120)
+constant builder = folder + "/ContentBuild.strict"
+constant word = folder + "/Word.strict"
+constant content = folder + "/Content/a.txt"
+constant packed = folder + "/Release/Windows/Content/a.txt"
+constant main = "has logger\nRun\n\tlogger.Log(\"game\")"
+constant packing = "constant named = \"/a.txt\"\nRun(arguments Texts) Number\n\ttext = File(arguments(0) + named).ReadText\n" + written
+constant written = "\tFile(arguments(1) + named).Write(Word.Mark + \"SIGN\" + text)\n\t0"
+constant marked = "Mark Text\n\tWord.Mark.Length is 3\n\t\"WORD\""
+constant upToDate = "Up to date: "
+constant sign = "SIGN"
+constant filled = "WORD"
+constant isAgain = true
+Run Number slow
+	if Process.OperatingSystem is not "Windows"
+		logger.Log("CheckPacked builds a released Windows program, nothing checked")
+		return 0
+	Directory.Delete(folder)
+	CheckEdits
+	Directory.Delete(folder)
+	logger.Log("CheckPacked passed: a changed content builder packs the content again")
+	0
+CheckEdits slow
+	File(folder + "/CheckPacked.strict").Write(main)
+	File(content).Write("text")
+	File(word).Write(marked.Replace(filled, "one"))
+	Change(builder, packing.Replace(sign, "-"), "one-text")
+	Change(builder, packing.Replace(sign, "+"), "one+text")
+	Change(word, marked.Replace(filled, "two"), "two+text")
+	Change(content, "more", "two+more")
+Change(path Text, code Text, wanted Text) slow
+	File(path).Write(code)
+	Expect(wanted, isAgain is false)
+	Expect(wanted, isAgain)
+Expect(text Text, isUnchanged Boolean) slow
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/CheckPacked.strict windows", seconds)
+	found = File(packed).Exists then File(packed).ReadText else ""
+	isSame = upToDate is in built.Output
+	if built.exitCode is not 0 or found is not text or isSame is not isUnchanged
+		return Error("PackedContentWrong: " + found + " for " + text + ", " + built.Output + built.error)

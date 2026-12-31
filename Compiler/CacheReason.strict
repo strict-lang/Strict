@@ -145,7 +145,9 @@ AreFilesCurrent(files Texts, reason Text, checkExists = true) Boolean native
 	isListed and Mentions(File(changed).ReadLines).Missing(files).Length is 0
 ReusedInputs(reason Text) Texts
 	CacheReason(sampleCache).ReusedInputs("none").Length is 0
-	if reason.StartsWith(changedPrefix) is false or File(cache.CacheFile).Exists is false
+	packers = ContentBuilder(Path(cache.rest(0)).PathOnly.text).Files(cache.rest)
+	isListed = reason.StartsWith(changedPrefix) and reason.Substring(changedPrefix.Length) is not in packers
+	if isListed is false or File(cache.CacheFile).Exists is false
 		return List(Text)
 	lines = File(cache.CacheFile).ReadLines
 	trim = 1 + cache.Outputs.Unique.Length * 2

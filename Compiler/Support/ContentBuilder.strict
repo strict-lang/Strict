@@ -3,6 +3,7 @@ constant Packed = "obj/output/Packed"
 constant Doubled = "obj/output/Doubled"
 constant Ending = "ContentBuild.strict"
 constant contentFolder = "/Content"
+constant packing = ("web", "windows", "linux", "macos", "android", "ios")
 constant Several = "SeveralContentBuilders"
 constant HasPacked = Directory.Create(Packed) is not Error and File(Packed + "/QuillContentBuild.strict").Write("Run") is not Error
 constant First = Directory.Create(Doubled) is not Error and File(Doubled + "/FirstContentBuild.strict").Write("Run") is not Error
@@ -19,6 +20,24 @@ Content Text slow
 	ContentBuilder("obj/output/Missing").Content is "obj/output/Missing/Content"
 	HasPacked and ContentBuilder(Packed).Content is Packed + "/Release/Content"
 	folder + (Source is "" then contentFolder else "/Release/Content")
+Files(rest Texts) Texts slow
+	constant game = Packed + "/Packed.strict"
+	ContentBuilder("obj/output/Missing").Files((game, ".", "web")).Length is 0
+	HasPacked and "./" + Packed + "/QuillContentBuild.strict" is in ContentBuilder(Packed).Files((game, ".", "web"))
+	"./" + Packed + "/QuillContentBuild.strict" is in ContentBuilder(Packed).Files((game, ".", "windows"))
+	ContentBuilder(Packed).Files((game, ".")).Length is (Platform.Current is Platform.MacOS then 1 else 0)
+	ContentBuilder(Packed).Files((Packed + "/QuillContentBuild.strict", ".", "web")).Length is 0
+	mutable isPacking = Platform.Current is Platform.MacOS
+	for rest
+		isPacking = isPacking or value is in packing
+	isPacking = isPacking and rest(0).EndsWith(Ending) is false
+	found = isPacking then Directory.Files(folder, "*" + Ending) else List(Text)
+	found.Length is 1 then SourceFiles(rest(1)).Of(FileCompiler.Normalize(found.First)) else List(Text)
+Settle(paths Texts) Texts
+	ContentBuilder.Settle(("a/b.c", "a/*", "a/", "a/.origin")) is ("a/b.c", "a/.origin")
+	for paths
+		if value.EndsWith("*") is false and value.EndsWith("/") is false
+			value
 Arguments(target Text, system Text) Text
 	ContentBuilder("A").Arguments("A/Release/Content", "Web") is "\"A/Content\" \"A/Release/Content\" \"Web\""
 	"\"" + Text.Combine((folder + contentFolder, target, system), "\" \"") + "\""
