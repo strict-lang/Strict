@@ -1,0 +1,40 @@
+has command Text
+has quick Text
+has fresh Text
+constant probe = SamePrograms("build Main.strict", "obj/output/QuickProgram", "obj/output/FreshProgram")
+constant knownOther = ("Traited", "HandedDown")
+constant ran = "exit 0: 3\n"
+constant extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+Judge(outcome Text) Text slow
+	File(probe.Program(probe.quick)).Write("one") is not Error
+	File(probe.Program(probe.fresh)).Write("two") is not Error
+	probe.Judge(ran) is ran + "another program, first other byte 0 of 3 and 3\n"
+	probe.Judge("build failed 1: x") is "build failed 1: x"
+	SamePrograms(probe.command, "obj/output/Traited", probe.fresh).Judge(ran) is ran
+	SamePrograms("check .", probe.quick, probe.fresh).Judge("exit 0") is "exit 0"
+	File(probe.Program(probe.fresh)).Write("one") is not Error and probe.Judge(ran) is ran
+	Directory.Delete(probe.quick) is not Error and Directory.Delete(probe.fresh) is not Error
+	isKnown = Path(quick).FileName.text is in knownOther
+	isBuilt = isKnown is false and command.EndsWith(RunnerText.StrictExtension) and outcome.StartsWith("exit ")
+	if isBuilt is false or CanDiffer(Process.Variable("STRICT_SYMBOLS"), Process.Variable(Stopped.ToolVariable))
+		return outcome
+	built = File(Program(quick)).ReadBytes
+	wanted = File(Program(fresh)).ReadBytes
+	if built is wanted
+		return outcome
+	lengths = " of " + built.Length + " and " + wanted.Length + "\n"
+	outcome + "another program, first other byte " + Place(built, wanted) + lengths
+CanDiffer(symbols Text, otherTool Text) Boolean
+	probe.CanDiffer("", "") is false
+	probe.CanDiffer("1", "") and probe.CanDiffer("", "strict.exe")
+	symbols is "1" or otherTool is not ""
+Program(folder Text) Text
+	probe.Program("a") is "a/Main" + extension
+	folder + "/" + command.Substring(6).Replace(RunnerText.StrictExtension, extension)
+Place(built Bytes, wanted Bytes) Number
+	probe.Place((1, 2, 3), (1, 5, 3)) is 1
+	probe.Place((1, 2), (1, 2, 3)) is 2
+	for built
+		if index >= wanted.Length or value is not wanted(index)
+			return index
+	built.Length
