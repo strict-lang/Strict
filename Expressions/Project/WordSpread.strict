@@ -1,0 +1,50 @@
+has names Texts
+has shapes List(TypeShape)
+constant Linked = WordSpread(CrossChanges.Linked.names, CrossChanges.Linked.shapes)
+constant Lower = WordSpread(("Desk", "Room", "Hall"), (TypeShape("has a"), TypeShape("constant Best = desks.First"), TypeShape("constant Most = Desktop.Size")))
+Of(changed Texts) Texts
+	Linked.Of(List(Text) + "A") is ("A", "B", "C")
+	Linked.Of(List(Text) + "C") is ("C")
+	Lower.Of(List(Text) + "Desk") is ("Desk", "Room")
+	Lower.Of(List(Text) + "Tries/Desk") is ("Tries/Desk", "Room")
+	Reach(ConstantWords, changed, Mentions.MarkNames(CrossChanges.Spellings(changed)))
+ConstantWords List(Texts)
+	Lower.ConstantWords.Last is ("constant", "Most", "Desktop", "Size")
+	for shapes
+		Words(ConstantLines(value.lines).Unindented)
+Words(lines Texts) Texts
+	WordSpread.Words(("x = Mock.Go(2)", "", "a")) is ("x", "Mock", "Go", "2", "a")
+	mutable words = List(Mutable(Text))
+	for lines
+		words = words + Cut(value)
+	words
+Cut(line Text) Texts
+	WordSpread.Cut("(a.Bc, 12)") is ("a", "Bc", "12")
+	WordSpread.Cut("a") is ("a") and WordSpread.Cut("").Length is 0
+	mutable words = List(Mutable(Text))
+	mutable start = 0
+	for line.characters
+		if Tokenizer.IsWordCode(value.number) is false
+			if index > start
+				words.Add(line.Substring(start, index - start))
+			start = index + 1
+	if start < line.Length
+		words.Add(line.Substring(start, line.Length - start))
+	words
+Reach(words List(Texts), changed Texts, spelled Dictionary(Text, Boolean)) Texts
+	Linked.Reach(Linked.ConstantWords, List(Text) + "B", Mentions.MarkNames(List(Text) + "B")) is ("B", "C")
+	mutable next = changed
+	mutable marked = spelled
+	for names
+		if value is not in next and HasKnown(words(index), marked)
+			next = next + value
+			for CrossChanges.Spellings(List(Text) + value)
+				marked(value) = true
+	next.Length is changed.Length then changed else Reach(words, next, marked)
+HasKnown(words Texts, marked Dictionary(Text, Boolean)) Boolean
+	WordSpread.HasKnown(("a", "Mocks"), Mentions.MarkNames(List(Text) + "Mock"))
+	WordSpread.HasKnown(("a", "Mocking"), Mentions.MarkNames(List(Text) + "Mock")) is false
+	for words
+		if Mentions.IsKnown(value, marked)
+			return true
+	false

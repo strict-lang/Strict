@@ -1,9 +1,22 @@
 has runners = List(TestRunner)
+has isLinking = false
 constant Older = TestWay
+constant Linking = TestWay(isLinking = true)
 constant Candidate = "Candidate"
+Choose(selection Text) TestWay
+	Older.Choose(TestCodegen.Everything).isLinking and Older.Choose(TestCodegen.Everything + "Go").isLinking
+	Older.Choose("").isLinking is false and Older.Choose("Go") is Older
+	selection.StartsWith(TestCodegen.Everything) then Linking else value
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	Older.Count(List(TypeEntry), List(TypeEntry), "Any.strict", true).IsEmpty
+	Linking.Count(List(TypeEntry), List(TypeEntry) + TypeEntry.HelloLogger, "Any.strict", true).perFile is (0)
+	if isLinking
+		return FileCounts(Skip(targets))
 	runners.Length is 0 then FileCounts.None else runners.First.Count(types, targets, path, isQuiet)
+Skip(targets List(TypeEntry)) Numbers
+	Linking.Skip(List(TypeEntry) + TypeEntry.HelloLogger) is (0)
+	for targets
+		0
 Each(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	Older.Each(List(TypeEntry), List(TypeEntry), "Any.strict", true).IsEmpty
 	counted = Count(types, targets, path, isQuiet)

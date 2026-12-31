@@ -4,6 +4,8 @@ constant repoFolder = "obj/output/Discovered"
 constant repository = "/.git"
 constant isPrepared = Directory.Create(repoFolder + "/Repo" + repository) is not Error
 constant shipped = "../Strict"
+constant foreign = "obj/output/Foreign"
+constant isBased = Directory.Create(foreign) is not Error and File(foreign + anyStrict).Write("has generic") is not Error
 constant tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
 constant alone = " This strict.exe has no Strict folder, projects like DeltaEngine need the one inside the Strict folder."
 constant apart = ", projects can only be used from the same drive, move one of them"
@@ -11,7 +13,18 @@ All Texts slow
 	shipped is in Discovery.All
 	isInside = Discovery(List(Text)).IsNested(Directory.Current.Replace("\\", "/"))
 	near = isInside then List(Text) else Discovery(TypeFolders.None.Siblings).Installed
-	near + Discovery(Discovery(near).Further(Here.above)).Installed
+	Discovery(near + Discovery(Discovery(near).Further(Here.above)).Installed).Fitting
+Fitting Texts slow
+	isBased and Discovery((shipped, repoFolder, foreign)).Fitting is (shipped, repoFolder)
+	isBased and Discovery((repoFolder, foreign)).Fitting is (repoFolder, foreign)
+	isRunning = Running is in projects
+	for projects
+		if isRunning is false or value is Running or File(value + anyStrict).Exists is false
+			value
+Running Text slow
+	Discovery(List(Text)).Running is shipped
+	shared = InstalledLibrary.Share(TypeSource.Absolute(TypeSource.Root))
+	Discovery(List(Text) + (Here.above + "/" + Path(shared).FileName.text)).Installed.First
 Installed Texts slow
 	Discovery(("../Ben", shipped)).Installed is ("../Ben", shipped)
 	home = InstalledLibrary.Share(TypeSource.Root)
@@ -35,7 +48,8 @@ Here Beside slow
 Further(above Text) Texts slow
 	isPrepared and Discovery(List(Text)).Further(repoFolder) is List(Text) + (repoFolder + "/Repo")
 	Discovery(List(Text) + shipped).Further(repoFolder).Length is 0 and Discovery(List(Text)).Further("..").Length is 0
-	Based.Length > 0 or above is ".." then List(Text) else TypeFolders.None.Siblings(above)
+	isBased and Discovery(List(Text) + foreign).Further(repoFolder).Length > 0
+	Running is in projects or above is ".." then List(Text) else TypeFolders.None.Siblings(above)
 Hint(found Text) Text slow
 	Discovery(List(Text)).Hint("") is tips
 	Discovery(List(Text)).Hint("0:/DeltaEngine/Maps") is " is in 0:/DeltaEngine/Maps" + apart
@@ -53,10 +67,8 @@ Near Texts
 Based Texts slow
 	Discovery((shipped, repoFolder)).Based is (shipped) and Discovery(List(Text) + repoFolder).Based.Length is 0
 	Discovery((".", shipped)).Based is (shipped)
-	shared = InstalledLibrary.Share(TypeSource.Absolute(TypeSource.Root))
-	running = Discovery(List(Text) + (Here.above + "/" + Path(shared).FileName.text)).Installed.First
-	if running is in projects
-		return List(Text) + running
+	if Running is in projects
+		return List(Text) + Running
 	for projects
 		if File(value + anyStrict).Exists
 			value

@@ -54,13 +54,17 @@ Allow(arguments Texts) Texts
 		return arguments
 	ignore(TestBudget.Threads(Allowing, Process.ToolSeconds))
 	arguments - Allowing
+ChooseCard(setting Text) Text
+	StepTests.ChooseCard("") is "cpu" and StepTests.ChooseCard("all") is "cpu"
+	StepTests.ChooseCard("0") is "0" and StepTests.ChooseCard("cpu") is "cpu"
+	setting is in ("", "all") then "cpu" else setting
 Launch(arguments Texts) Number native
 	sample.Save(StepProgram.Module, List(Text)) is not Error
 	StepTests(sample.Place).Launch((Starting, sample.Place)) is StepImage(File(sample.Place).ReadText).Start(sample.Place)
 	StepTests("obj/output/NoTested.steps").Launch((Starting, "")) is Error("NoSteps: obj/output/NoTested.steps")
 	if File(base).Exists is false
 		return Error("NoSteps: " + base)
-	ignore(Process.Variable(card) is "" and Process.ChangeVariable(card, "cpu") is not Error)
+	ignore(Process.ChangeVariable(card, ChooseCard(Process.Variable(card))))
 	given = Allow(arguments.Slice(1, arguments.Length - 1))
 	image = StepImage(File(base).ReadText)
 	isBatch = given.Length > 0 and given.Last.StartsWith(MutantBatch.Named)
