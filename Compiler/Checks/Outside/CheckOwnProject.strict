@@ -36,16 +36,19 @@ constant kept = (
 	("Barn/Crate.strict", "has shape\nhas count Number")
 )
 Run slow
-	home = Directory.Current
 	tool = TypeSource.Absolute(CheckTests.Tool)
 	folder = Directory.Temporary + "/OwnProject_" + Process.Id
+	tested = CheckPaths.Expect(tool, "test Time.strict unit", 0, "")
 	Write(folder)
+	Finish(tested + Answer(tool, folder), folder)
+Answer(tool Text, folder Text) Text slow
+	home = Directory.Current
 	Directory.Change(folder)
 	ran = CheckPaths.Expect(tool, "run " + script, 0, told)
 	built = CheckPaths.Expect(tool, "build " + script, 0, "")
 	answered = built is "" then CheckPaths.Expect("./Main", "", 0, told) else built
 	Directory.Change(home)
-	Finish(ran + answered, folder)
+	ran + answered
 Write(folder Text) slow
 	CheckOwnProject.Write("obj/output/OwnProject") is not Error
 	File("obj/output/OwnProject/Main.strict").ReadLines.Length is 25

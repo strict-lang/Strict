@@ -10,8 +10,12 @@ Using(targets Texts) Texts slow
 	keys = Wrap(targets)
 	for files
 		normalized = FileCompiler.Normalize(value)
-		if separator + normalized + separator is not in keys and LinksAny(normalized, keys)
+		if IsOwn(normalized) and separator + normalized + separator is not in keys and LinksAny(normalized, keys)
 			normalized
+IsOwn(file Text) Boolean
+	Sample.IsOwn("./Time.strict") and Sample.IsOwn("C:/s/Time.strict") is false
+	Sample.IsOwn("../Strict/Time.strict") is false
+	file.StartsWith("./")
 Wrap(targets Texts) Texts
 	Sample.Wrap(("A.strict", "./A.strict")) is ("|./A.strict|")
 	mutable keys = List(Text)
