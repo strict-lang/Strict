@@ -60,6 +60,14 @@ constant Sized = ProvenChanges(
 		)
 	)
 )
+constant Titled = ProvenChanges(
+	KnownTypes(
+		("Hud", "Title", "Size"),
+		(Scope(("Title", "Size"), (TypeName.Text, "Size")), KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(Scope(("Wide", "Made"), (TypeName.Number, TypeName.Number)), KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(Scope(("Wide shorts", "Made shorts"), ("Title. Length", "Size.")), KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
 constant Full = ProvenChanges(Sample.types, ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"))
 constant trait = " trait"
 constant showing = ProvenChanges(SharedArguments.Types)
@@ -171,6 +179,7 @@ IsReading(type Text, method Text, isInside = false) Boolean
 	Sized.IsReading("Hud", "Wide") and Sized.IsReading("Hud", "Twice") and Sized.IsReading("Hud", "Free") is false
 	Sized.IsReading("Size", "High") and Sized.IsReading("Size", "Flat") is false
 	ProvenChanges(Sized.types, "HudWide").IsReading("Hud", "Wide") is false
+	Titled.IsReading("Hud", "Wide") and Titled.IsReading("Hud", "Made") is false
 	marks = types.ParameterScope(type)
 	key = type + method
 	if marks.TypeOf(method + " needs") is not "" or key is in seen
@@ -178,7 +187,8 @@ IsReading(type Text, method Text, isInside = false) Boolean
 	names = marks.TypeOf(method + ChangedParameters.Short)
 	for names is "" then List(Text) else names.Split(" ")
 		name = value.Replace(".", "")
-		isType = value is not name and types.IsKnown(name)
+		isNamed = types.MembersOf(type).TypeOf(name) is not in ("", name)
+		isType = value is not name and isNamed is false and types.IsKnown(name)
 		isHere = isType is false and IsHeld(type, name, isInside)
 		if isHere or isType is false and ProvenChanges(types, seen + key).IsReading(type, name, isInside)
 			return true
