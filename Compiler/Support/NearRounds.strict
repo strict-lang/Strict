@@ -1,6 +1,13 @@
 has rounds List(LinkRound)
 constant Hello = LinkRound(Linker(".", TypeCodegen("Strict/Examples/HelloLogger", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
 constant sizing = LinkRound(Linker(".", TypeCodegen("Strict/Math/Size", List(Text), ValueCodegen.Logging, List(Text))), LinkRound.Greeting.entries, List(Text))
+constant equalPrefix = "="
+constant tab = "\t"
+constant entryPrefix = "t"
+constant metaPrefix = "m"
+constant LogPrefix = "l"
+constant under = "_"
+constant metaName = "meta"
 Groups List(List(LinkRound))
 	NearRounds(List(LinkRound)).Groups.Length is 0
 	NearRounds((Hello, sizing, Hello)).Groups.First.Length is 2 and NearRounds((Hello, sizing, Hello)).Groups.Length is 2
@@ -13,3 +20,97 @@ Groups List(List(LinkRound))
 Locate(linked LinkRound) Text
 	NearRounds.Locate(Hello) is "./Examples/HelloLogger.strict"
 	linked.linker.SourcePath(linked.linker.main.fullName)
+PackShard(known Dictionary(Text, TypeEntry)) Bytes
+	NearRounds(List(LinkRound)).PackShard(Dictionary(Text, TypeEntry)).Length > 0
+	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(metaName, ByteEncoder.Empty.UnicodeBytes(rounds.Length to Text))
+	for rounds
+		entries = entries + PackRound(index, value, known, "")
+	ZipWriter(entries, false).AsBytes
+PackRound(slot Number, round LinkRound, known Dictionary(Text, TypeEntry), logText Text) List(ZipEntry)
+	NearRounds.PackRound(0, LinkRound.Greeting, Dictionary(Text, TypeEntry), "").Length >= 1
+	NearRounds.PackRound(0, LinkRound.Greeting, Dictionary(Text, TypeEntry), "a\nb").Length >= 2
+	prefix = entryPrefix + slot + under
+	mutable meta = (
+		List(Mutable(Text)) + (round.entries.Length to Text) + (round.signatures.Length to Text)
+	) + round.linker.main.fullName + PlaceLines(round.linker.Places)
+	mutable entries = List(Mutable(ZipEntry))
+	for round.entries
+		sig = index > 0 and index <= round.signatures.Length then round.signatures(index - 1) else ""
+		isKnown = sig is not "" and sig is in known and value is known(sig)
+		meta.Add(isKnown then equalPrefix + sig else index to Text)
+		if isKnown is false
+			entries.Add(ZipEntry(prefix + index, value.Bytes))
+	(
+		logText is "" then entries else entries + ZipEntry(LogPrefix + slot, ByteEncoder.Empty.UnicodeBytes(logText))
+	) + ZipEntry(metaPrefix + slot, ByteEncoder.Empty.UnicodeBytes(Text.Combine(meta + round.signatures, "\n")))
+UnpackRound(meta ZipEntry, packed List(ZipEntry), compiler FileCompiler, checked BinarySources) LinkRound
+	NearRounds.UnpackRound(
+		ZipEntry(metaPrefix + "0", List(Byte)), List(ZipEntry), FileCompiler, BinarySources(List(Text))
+	).entries.Length is 0
+	lines = ByteEncoder(meta.content).Spell(0, meta.content.Length).Split("\n")
+	if lines.Length < 4
+		return FileCompiler.Unlinked
+	placesCount = lines(3) to Number
+	entryCount = lines(0) to Number
+	entries = DecodeEntries(meta.Name.Substring(1), lines.Slice(4 + placesCount, entryCount), packed, compiler.Known)
+	linker = Linker(
+		".",
+		TypeCodegen(lines(2), List(Text), compiler.Inferred, compiler.Files),
+		compiler.Known,
+		checked,
+		Places = ParsePlaces(lines.Slice(4, placesCount)),
+		packages = compiler.Packages
+	)
+	LinkRound(linker, entries, lines.Slice(4 + placesCount + entryCount, lines(1) to Number))
+DecodeEntries(slot Text, refs Texts, packed List(ZipEntry), known Dictionary(Text, TypeEntry)) List(TypeEntry)
+	NearRounds.DecodeEntries("0", List(Text), List(ZipEntry), Dictionary(Text, TypeEntry)).Length is 0
+	prefix = entryPrefix + slot + under
+	for refs
+		value.StartsWith(equalPrefix) then known(value.Substring(1)) else EntryDecoder.Of(
+			FindZip(packed, prefix + value)
+		).Type
+PlaceLines(places Dictionary(Text, Text)) Texts
+	NearRounds.PlaceLines(Dictionary(Text, Text)) is List(Text) + "0"
+	mutable lines = List(Mutable(Text)) + (places.Length to Text)
+	for places
+		lines.Add(value.Key + tab + value.Value)
+	lines
+ParsePlaces(lines Texts) Dictionary(Text, Text)
+	NearRounds.ParsePlaces(List(Text)).Length is 0
+	mutable result = Dictionary(Text, Text)
+	for lines
+		parts = value.Split(tab)
+		if parts.Length >= 2
+			result(parts(0)) = parts(1)
+	result
+FindZip(packed List(ZipEntry), name Text) Bytes
+	NearRounds.FindZip(List(ZipEntry), "x").Length is 0
+	for packed
+		if value.Name is name
+			return value.content
+	List(Byte)
+PackDelta(delta Dictionary(Text, TypeEntry)) Bytes
+	NearRounds.PackDelta(Dictionary(Text, TypeEntry)).Length > 0
+	mutable keys = List(Mutable(Text))
+	mutable entries = List(Mutable(ZipEntry))
+	for delta
+		keys.Add(value.Key)
+		entries.Add(ZipEntry(entryPrefix + keys.Length, value.Value.Bytes))
+	entries = entries + ZipEntry(metaName, ByteEncoder.Empty.UnicodeBytes(Text.Combine(keys, "\n")))
+	ZipWriter(entries, false).AsBytes
+UnpackDelta(packed List(ZipEntry)) Dictionary(Text, TypeEntry)
+	NearRounds.UnpackDelta(List(ZipEntry)).Length is 0
+	raw = FindZip(packed, metaName)
+	if raw.Length is 0
+		return Dictionary(Text, TypeEntry)
+	mutable result = Dictionary(Text, TypeEntry)
+	for ByteEncoder(raw).Spell(0, raw.Length).Split("\n") - ""
+		result(value) = EntryDecoder.Of(FindZip(packed, entryPrefix + (index + 1))).Type
+	result
+DeltaKnown(baseKnown Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
+	NearRounds(List(LinkRound)).DeltaKnown(Dictionary(Text, TypeEntry)).Length is 0
+	mutable delta = Dictionary(Text, TypeEntry)
+	for round, pair in rounds, round.Known(Dictionary(Text, TypeEntry))
+		if pair.Key is not in baseKnown and pair.Key is not in delta
+			delta(pair.Key) = pair.Value
+	delta

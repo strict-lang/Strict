@@ -24,6 +24,8 @@ constant status = "status"
 constant closed = "closed"
 Run(arguments Texts) Number
 	WholeFile("").Begin
+	if arguments.Length >= 4 and arguments(0) is BatchRounds.Command
+		return BatchRounds(logger).IsServed(arguments) then 0 else 1
 	resident = Resident(FaultLog(Path(Process.Current.executable).PathOnly.text).Watched)
 	stepping = StepRequest(Scripted.Pack(MainFile(".").Name(arguments)))
 	asked = stepping.Ask

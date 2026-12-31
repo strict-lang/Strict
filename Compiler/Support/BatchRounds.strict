@@ -1,0 +1,223 @@
+has logger
+has root = "."
+has lock = ""
+has begun = 0
+has notes = OpenTest.Folder
+constant Command = "round-batch"
+constant compileKind = "compile"
+constant recordKind = "record"
+constant MinimumBatch = 4
+constant twoWaveMinimum = 16
+constant maxWorkers = 12
+constant workFolder = "obj/output/BatchRounds"
+constant testFolder = "obj/output/BatchRounds/Probe"
+constant sharedSuffix = "/shared.pack"
+constant deltaSuffix = "/delta.pack"
+constant reqPrefix = "/req_"
+constant outPrefix = "/out_"
+constant packExtension = ".pack"
+constant doneExtension = ".done"
+constant textExtension = ".txt"
+constant spaceQuote = " \""
+constant quoteSpaceQuote = "\" \""
+constant closingQuote = "\""
+constant metaName = "meta"
+constant stampsName = "stamps"
+constant metaPrefix = "m"
+constant under = "_"
+constant emptyOk = "ok"
+constant tooSlowText = "Test too slow: "
+Compile(baseCompiler FileCompiler, paths Texts, checked BinarySources) List(LinkRound) slow
+	BatchRounds(Logger).Compile(FileCompiler, List(Text), BinarySources(List(Text))).Length is 0
+	if paths.Length < twoWaveMinimum
+		return CompileWave(baseCompiler, paths, checked, Dictionary(Text, TypeEntry))
+	half = (paths.Length / 2).Floor
+	firstRounds = CompileWave(baseCompiler, paths.Slice(0, half), checked, Dictionary(Text, TypeEntry))
+	if TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return firstRounds
+	delta = NearRounds(firstRounds).DeltaKnown(baseCompiler.Known)
+	secondCompiler = AdvanceAll(baseCompiler, firstRounds)
+	firstRounds + CompileWave(secondCompiler, paths.Slice(half, paths.Length - half), checked, delta)
+CompileWave(compiler FileCompiler, paths Texts, checked BinarySources, delta Dictionary(Text, TypeEntry)) List(LinkRound) slow
+	BatchRounds(Logger).CompileWave(
+		FileCompiler, List(Text), BinarySources(List(Text)), Dictionary(Text, TypeEntry)
+	).Length is 0
+	workers = paths.Length < MinimumBatch then 1 else ServerFamily.Threads.Clamp(1, maxWorkers).Minimum(paths.Length)
+	folder = workers <= 1 then "" else workFolder + "/c_" + Process.Id + under + (Time.Now * 1000).Floor
+	if folder is "" or Directory.Create(folder) is Error
+		return CompileSerial(compiler, paths, checked)
+	WriteShared(folder, compileKind, compiler, checked.stamps)
+	if delta.Length > 0
+		ignore(WholeFile(folder + deltaSuffix).Seal(NearRounds.PackDelta(delta)))
+	arguments = WriteRequests(folder, paths, workers)
+	ignore(Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = workers)))
+	rounds = ReadResults(folder, compiler, checked, paths.Length)
+	ignore(Directory.Delete(folder))
+	rounds
+CompileSerial(compiler FileCompiler, paths Texts, checked BinarySources) List(LinkRound) slow
+	BatchRounds(Logger).CompileSerial(FileCompiler, List(Text), BinarySources(List(Text))).Length is 0
+	due = DueBatch(logger, root, lock, begun, notes = notes)
+	for paths
+		linked = due.CompileRound(compiler, value, checked)
+		if linked.entries.Length > 0
+			linked
+RecordPassed(group List(LinkRound), counts FileCounts, checked BinarySources) slow
+	BatchRounds(Logger).RecordPassed(List(LinkRound), FileCounts.None, BinarySources(List(Text))) is not Error
+	mutable ready = List(Mutable(LinkRound))
+	for group
+		out = counts.Output(index)
+		if counts.At(index) is 0 and out.IndexOf(tooSlowText) < 0 and ToldSlow.IsTold(out) is false
+			ready.Add(value)
+	Record(ready, checked)
+AdvanceAll(compiler FileCompiler, rounds List(LinkRound)) FileCompiler
+	BatchRounds(Logger).AdvanceAll(FileCompiler, List(LinkRound)).isSaving
+	mutable current = compiler
+	for rounds
+		current = MethodGroups.Advance(current, value)
+	current
+Record(rounds List(LinkRound), checked BinarySources) slow
+	BatchRounds(Logger).Record(List(LinkRound), BinarySources(List(Text))) is not Error
+	if TestLanes(logger, root, begun = begun).IsStopped(lock) or rounds.Length is 0
+		return
+	due = ReadyRecords(rounds, checked)
+	workers = due.Length < MinimumBatch then 1 else ServerFamily.Threads.Clamp(1, maxWorkers).Minimum(due.Length)
+	folder = workers <= 1 then "" else workFolder + "/r_" + Process.Id + under + (Time.Now * 1000).Floor
+	if folder is "" or Directory.Create(folder) is Error
+		batch = DueBatch(logger, root, lock, begun, notes = notes)
+		for due
+			batch.SettleNoTests(value, checked)
+		return
+	RunRecord(folder, due, checked, workers)
+RunRecord(folder Text, due List(LinkRound), checked BinarySources, workers Number) slow
+	BatchRounds(Logger).RunRecord(testFolder + "/r", List(LinkRound), BinarySources(List(Text)), 1) is not Error
+	if due.Length is 0
+		return
+	WriteShared(folder, recordKind, FileCompiler(Files = checked.sources), checked.stamps)
+	arguments = WriteRecordRequests(folder, due, workers)
+	ignore(Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = workers)))
+	ignore(Directory.Delete(folder))
+	for due
+		ignore(OpenTest.Of(NearRounds.Locate(value), notes).Drop)
+ReadyRecords(rounds List(LinkRound), checked BinarySources) List(LinkRound) slow
+	BatchRounds(Logger).ReadyRecords(List(LinkRound), BinarySources(List(Text))).Length is 0
+	for rounds
+		test = OpenTest.Of(NearRounds.Locate(value), notes)
+		if test.path is not "" and test.time <= begun and LiveSources.IsUnchanged(value.linker.Sourced, checked)
+			value
+WriteShared(folder Text, mode Text, compiler FileCompiler, stamps Numbers) slow
+	Directory.Create(testFolder) is not Error
+	BatchRounds(Logger).WriteShared(testFolder, compileKind, FileCompiler, List(Number)) is not Error
+	header = (List(Text) + mode + root + (compiler.Files.Length to Text)) + compiler.Files
+	entries = (
+		List(ZipEntry) + ZipEntry(metaName, ByteEncoder.Empty.UnicodeBytes(Text.Combine(header, "\n")))
+	) + ZipEntry(stampsName, ByteEncoder.Empty.SevenBits(stamps).bytes)
+	ignore(WholeFile(folder + sharedSuffix).Seal(ZipWriter(entries, false).AsBytes))
+WriteRequests(folder Text, paths Texts, workers Number) Texts slow
+	BatchRounds(Logger).WriteRequests(testFolder, List(Text), 1).Length is 0
+	prefix = Command + spaceQuote + folder + sharedSuffix + quoteSpaceQuote
+	mutable buckets = List(Mutable(Texts))
+	for workers
+		buckets.Add(List(Text))
+	for paths
+		buckets(index % workers) = buckets(index % workers) + value
+	for workers
+		reqPath = folder + reqPrefix + index + textExtension
+		ignore(File(reqPath).Write(Text.Combine(buckets(index), "\n")))
+		prefix + reqPath + quoteSpaceQuote + folder + outPrefix + index + packExtension + closingQuote
+WriteRecordRequests(folder Text, rounds List(LinkRound), workers Number) Texts slow
+	BatchRounds(Logger).WriteRecordRequests(testFolder, List(LinkRound), 1).Length is 0
+	each = (rounds.Length / workers).Floor
+	extra = rounds.Length % workers
+	prefix = Command + spaceQuote + folder + sharedSuffix + quoteSpaceQuote
+	mutable cursor = 0
+	for workers
+		size = each + (index < extra then 1 else 0)
+		reqPath = folder + reqPrefix + index + packExtension
+		ignore(WholeFile(reqPath).Seal(NearRounds(rounds.Slice(cursor, size)).PackShard(Dictionary(Text, TypeEntry))))
+		cursor = cursor + size
+		prefix + reqPath + quoteSpaceQuote + folder + outPrefix + index + doneExtension + closingQuote
+ReadResults(folder Text, compiler FileCompiler, checked BinarySources, total Number) List(LinkRound) slow
+	BatchRounds(Logger).ReadResults(testFolder, FileCompiler, BinarySources(List(Text)), 0).Length is 0
+	count = total is 0 then 0 else ServerFamily.Threads.Clamp(1, maxWorkers).Minimum(total)
+	mutable shards = List(Mutable(List(LinkRound)))
+	for count
+		shards.Add(UnpackShard(
+			BinaryFile.Unpack(WholeFile(folder + outPrefix + index + packExtension).SealedBytes), compiler, checked
+		))
+	for total
+		col = value % count
+		row = (value / count).Floor
+		round = col < shards.Length and row < shards(col).Length then shards(col)(row) else FileCompiler.Unlinked
+		if round.entries.Length > 0
+			round
+UnpackShard(packed List(ZipEntry), compiler FileCompiler, checked BinarySources) List(LinkRound)
+	BatchRounds(Logger).UnpackShard(List(ZipEntry), FileCompiler, BinarySources(List(Text))).Length is 0
+	for packed
+		if value.Name.StartsWith(metaPrefix)
+			logRaw = NearRounds.FindZip(packed, NearRounds.LogPrefix + value.Name.Substring(1))
+			if logRaw.Length > 0
+				logger.Log(ByteEncoder(logRaw).Spell(0, logRaw.Length))
+			NearRounds(List(LinkRound)).UnpackRound(value, packed, compiler, checked)
+IsServed(arguments Texts) Boolean slow
+	BatchRounds(Logger).IsServed(List(Text)) is false
+	if arguments.Length < 4
+		return false
+	packed = BinaryFile.Unpack(WholeFile(arguments(1)).SealedBytes)
+	meta = NearRounds.FindZip(packed, metaName)
+	sharedLines = ByteEncoder(meta).Spell(0, meta.Length).Split("\n")
+	if sharedLines.Length < 3
+		return false
+	files = sharedLines.Slice(3, sharedLines(2) to Number)
+	checked = BinarySources(files, ByteEncoder(NearRounds.FindZip(packed, stampsName)).Integers)
+	worker = BatchRounds(logger, sharedLines(1))
+	compiler = worker.RebuildCompiler(arguments(1), files, checked, sharedLines(0) is compileKind)
+	sharedLines(0) is compileKind then worker.IsServeCompiled(
+		compiler, checked, arguments(2), arguments(3)
+	) else worker.IsServeRecorded(compiler, checked, arguments(2), arguments(3))
+IsServeCompiled(compiler FileCompiler, checked BinarySources, reqPath Text, outPath Text) Boolean slow
+	Directory.Create(testFolder) is not Error and File(testFolder + "/empty.txt").Write("") is not Error
+	BatchRounds(Logger).IsServeCompiled(
+		FileCompiler, BinarySources(List(Text)), testFolder + "/empty.txt", testFolder + "/out.pack"
+	)
+	due = DueBatch(logger, root, lock, begun, notes = notes)
+	mutable entries = List(Mutable(ZipEntry))
+	for File(reqPath).ReadLines - ""
+		ignore(logger.Capture(true))
+		built = due.CompileRound(compiler, value, checked)
+		entries = entries + NearRounds.PackRound(index, built, compiler.Known, logger.Capture(false))
+	WholeFile(outPath).Seal(ZipWriter(entries, false).AsBytes) is not Error
+IsServeRecorded(compiler FileCompiler, checked BinarySources, reqPath Text, outPath Text) Boolean slow
+	BatchRounds(Logger).IsServeRecorded(
+		FileCompiler, BinarySources(List(Text)), testFolder + "/empty.txt", testFolder + "/done.txt"
+	)
+	packed = BinaryFile.Unpack(WholeFile(reqPath).SealedBytes)
+	countMeta = NearRounds.FindZip(packed, metaName)
+	count = countMeta.Length is 0 then 0 else ByteEncoder(countMeta).Spell(0, countMeta.Length) to Number
+	due = DueBatch(logger, root, lock, begun, notes = notes)
+	for count
+		meta = ZipEntry(metaPrefix + value, NearRounds.FindZip(packed, metaPrefix + value))
+		round = NearRounds.UnpackRound(meta, packed, compiler, checked)
+		if round.entries.Length > 0
+			due.RecordRound(round)
+	WholeFile(outPath).Seal(emptyOk.Bytes) is not Error
+RebuildCompiler(sharedPath Text, files Texts, checked BinarySources, isCompile Boolean) FileCompiler slow
+	BatchRounds(Logger).RebuildCompiler(
+		testFolder + sharedSuffix, List(Text), BinarySources(List(Text)), false
+	).isSaving is false
+	inference = isCompile then InferenceDisk(root).Load(files, checked.Indexed) else TypeInference.NoInference
+	known = isCompile then LinkCache(root).At(
+		files, checked.stamps, Dictionary(Text, TypeEntry), false
+	) else Dictionary(Text, TypeEntry)
+	deltaFile = Path(sharedPath).PathOnly.text + deltaSuffix
+	delta = isCompile and File(deltaFile).Exists then NearRounds.UnpackDelta(
+		BinaryFile.Unpack(WholeFile(deltaFile).SealedBytes)
+	) else Dictionary(Text, TypeEntry)
+	MethodGroups.Prepare(FileCompiler(true, isSaving = false, Known = MergeKnown(known, delta)), files, root, inference)
+MergeKnown(baseKnown Dictionary(Text, TypeEntry), extra Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
+	BatchRounds(Logger).MergeKnown(Dictionary(Text, TypeEntry), Dictionary(Text, TypeEntry)).Length is 0
+	if extra.Length is 0
+		return baseKnown
+	mutable merged = baseKnown
+	for extra
+		merged(value.Key) = value.Value
+	merged

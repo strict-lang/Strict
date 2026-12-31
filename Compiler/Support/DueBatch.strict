@@ -49,16 +49,10 @@ Cover(paths Texts, files Texts) Texts
 			value
 Link(paths Texts, files Texts, checked BinarySources) List(LinkRound) slow
 	DueBatch(Logger).Link(List(Text), List(Text), BinarySources(List(Text))).Length is 0
-	mutable current = PrepareCompiler(files, checked)
-	mutable rounds = List(Mutable(LinkRound))
-	for RoundOrder(root).Sort(paths)
-		if TestLanes(logger, root, begun = begun).IsStopped(lock)
-			return rounds
-		linked = CompileRound(current, value, checked)
-		if linked.entries.Length > 0
-			current = MethodGroups.Advance(current, linked)
-			rounds.Add(linked)
-	rounds
+	if paths.Length is 0 or TestLanes(logger, root, begun = begun).IsStopped(lock)
+		return List(LinkRound)
+	ordered = RoundOrder(root).Sort(paths)
+	BatchRounds(logger, root, lock, begun, notes).Compile(PrepareCompiler(files, checked), ordered, checked)
 PrepareCompiler(files Texts, checked BinarySources) FileCompiler slow
 	DueBatch(Logger, ".").PrepareCompiler(List(Text), BinarySources(List(Text))).isSaving is false
 	inference = InferenceDisk(root).Load(files, checked.Indexed)
@@ -75,11 +69,13 @@ CompileRound(current FileCompiler, path Text, checked BinarySources) LinkRound s
 KeepSlow(rounds List(LinkRound), checked BinarySources) List(LinkRound) slow
 	DueBatch(Logger, ".").KeepSlow(List(LinkRound), BinarySources(List(Text))).Length is 0
 	mutable kept = List(Mutable(LinkRound))
+	mutable ready = List(Mutable(LinkRound))
 	for rounds
 		if SlowTests.Count(value.entries.First) > 0
 			kept.Add(value)
 		else
-			SettleNoTests(value, checked)
+			ready.Add(value)
+	BatchRounds(logger, root, lock, begun, notes).Record(ready, checked)
 	kept
 CachedRound(path Text, files Texts, inference TypeInference, checked BinarySources) LinkRound slow
 	DueBatch(Logger, ".").CachedRound(
@@ -134,10 +130,16 @@ SettleGroup(group List(LinkRound), counts FileCounts, tester Execute, checked Bi
 	for group
 		if counts.At(index) is Number.NotFound and (group.Length is 1 or counts.IsEmpty)
 			unsettled = unsettled + RunSingle(value, NearRounds.Locate(value), tester, checked)
-		else if counts.At(index) is Number.NotFound or IsSettledItem(
-			value, counts.At(index), counts.Output(index), isGroupFresh
-		) is false
-			unsettled = unsettled + NearRounds.Locate(value)
+		else if counts.At(index) is not 0 or isGroupFresh is false or group.Length < BatchRounds.MinimumBatch or (
+			counts.Output(index).IndexOf(tooSlowLine) >= 0 or ToldSlow.IsTold(counts.Output(index))
+		)
+			if counts.At(index) is Number.NotFound or IsSettledItem(
+				value, counts.At(index), counts.Output(index), isGroupFresh
+			) is false
+				unsettled = unsettled + NearRounds.Locate(value)
+	BatchRounds(logger, root, lock, begun, notes).RecordPassed(
+		isGroupFresh and group.Length >= BatchRounds.MinimumBatch then group else List(LinkRound), counts, checked
+	)
 	unsettled
 RunSingle(round LinkRound, located Text, tester Execute, checked BinarySources) Texts slow
 	DueBatch(Logger, ".").RunSingle(
