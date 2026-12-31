@@ -149,11 +149,10 @@ Lowered(build NativeBuild, mlir Text, tools Toolchain) EditedModule slow
 	if memory.isFitted is false
 		return Recorded(build, mlir, tools)
 	started = Process.Elapsed
-	parts = Parts(memory.laid)
 	tuned = Toolchain(tools, isEdited = build.isEdited, stamp = Stamp)
-	fault = mlir is "" then "" else Fault(build, parts, mlir, tools)
+	fault = mlir is "" then "" else Fault(build, Parts(memory.laid), mlir, tools)
 	isCurrent = fault is "" and build.IsUnchanged(base, "", tuned)
-	lowered = fault is not "" or isCurrent then fault else parts.Lower(base, tuned)
+	lowered = fault is not "" or isCurrent then fault else Parts(memory.laid).Lower(base, tuned)
 	Phases.Report("Host edited parts", started)
 	EditedModule(ModuleMemory(memory, isFitted = false, next = List(Text)), base, "", Stamp, true, lowered)
 Fault(build NativeBuild, parts MlirParts, mlir Text, tools Toolchain) Text
