@@ -10,6 +10,9 @@ constant jsFile = "/ui/app.js"
 constant configFile = "/config.json"
 constant ignoredFile = "/ignored.json"
 constant savedFile = "/saved.json"
+constant accountFile = "/game-123456-0a1b2c3d4e5f.json"
+constant keyAppFile = "/KeyApp.strict"
+constant refusal = "KeyFileNotCopied: "
 constant shellPrefix = "<html><script src=\"ui/app.js\"></script>"
 constant htmlOpen = "<html>"
 constant htmlClose = "</html>"
@@ -33,7 +36,7 @@ Run Number
 		return Error(problem)
 	if cleaned is false
 		return Error("FolderNotDeleted: " + folder)
-	logger.Log("CheckReleaseFiles passed: windows build copies, updates and removes support files")
+	logger.Log("CheckReleaseFiles passed: windows build copies, updates and removes support files, key files are refused")
 	0
 Verify(folder Text) Text slow
 	SeedFiles(folder, initialVersions)
@@ -57,7 +60,19 @@ VerifyDeleted(folder Text) Text slow
 		return "ThirdWindowsBuildFailed: " + third.Output + third.error
 	if File(ReleaseOf(folder) + configFile).Exists
 		return "DeletedFileKeptInRelease: " + configFile
-	File(ReleaseOf(folder) + savedFile).Exists then "" else "FileOfTheProgramDeleted: " + savedFile
+	isKept = File(ReleaseOf(folder) + savedFile).Exists
+	isKept then VerifyRefused(folder) else "FileOfTheProgramDeleted: " + savedFile
+VerifyRefused(folder Text) Text slow
+	File(folder + accountFile).Write("{}")
+	File(folder + keyAppFile).Write(("Run Number", "\tFile(\"" + accountFile.Substring(1) + "\").Length"))
+	for ("", " windows")
+		ran = Process.RunTool(CheckTests.Tool, buildPrefix + folder + keyAppFile + "\"" + value, buildSeconds)
+		told = ran.Output + ran.error
+		if ran.exitCode is 0 or told.IndexOf(refusal) < 0 or told.IndexOf(accountFile) < 0
+			return "KeyFileNotRefused by build" + value + ": " + told
+		if File(ReleaseOf(folder) + accountFile).Exists
+			return "KeyFileCopied by build" + value
+	""
 ReleaseOf(folder Text) Text
 	CheckReleaseFiles.ReleaseOf("App").StartsWith("App/Release/")
 	place = "/Release/" + Platform.NameOf(Platform.Current)

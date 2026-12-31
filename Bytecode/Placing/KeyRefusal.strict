@@ -1,0 +1,36 @@
+constant endings = (".key", ".pem", ".p12", ".pfx", ".p8", ".ppk", ".keystore", ".jks")
+constant words = ("client_secret", "credentials", "service_account", "serviceaccount", "private_key", "api_key", "apikey")
+constant accountEnding = 18
+constant hexDigits = "0123456789abcdef"
+constant plain = Dictionary(("config.json", "App/config.json"))
+constant keyed = Dictionary(("config.json", "App/config.json"), ("Own.PEM", "App/Own.PEM"))
+constant advice = " is a key file by its name: take it out of the code and the .files list, read it from a folder outside"
+Check(files Dictionary(Text, Text)) Dictionary(Text, Text)
+	KeyRefusal.Check(plain) is plain
+	KeyRefusal.Check(keyed) is Error
+	for files
+		if IsKey(value.Value.Lower)
+			return Error("KeyFileNotCopied: " + value.Value + advice)
+	files
+IsKey(path Text) Boolean
+	KeyRefusal.IsKey("a/gamedataloadercredentials.json") and KeyRefusal.IsKey("private.key")
+	KeyRefusal.IsKey("a/keys.txt") is false and KeyRefusal.IsKey("client_secrets/readme.txt") is false
+	KeyRefusal.IsKey("a/config.json") is false and KeyRefusal.IsKey("a/client_secret_1.json")
+	file = path.Split("/").Last
+	for endings
+		if file.EndsWith(value)
+			return true
+	for words
+		if file.IndexOf(value) >= 0
+			return true
+	IsAccount(file)
+IsAccount(file Text) Boolean
+	KeyRefusal.IsAccount("game-123456-0a1b2c3d4e5f.json") and KeyRefusal.IsAccount("game-0a1b2c3d4e5.json") is false
+	KeyRefusal.IsAccount("game-0a1b2c3d4e5g.json") is false and KeyRefusal.IsAccount("game-0a1b2c3d4e5f.csv") is false
+	if file.Length < accountEnding or file.EndsWith(".json") is false
+		return false
+	ending = file.Substring(file.Length - accountEnding, accountEnding - 5)
+	for ending.Substring(1)
+		if hexDigits.IndexOf("" + value) < 0
+			return false
+	ending.StartsWith("-")
