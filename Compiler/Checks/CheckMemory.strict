@@ -105,10 +105,9 @@ CheckJobAndPressure(folder Text) slow
 	comp = Process.RunTool(clang, "-O2 \"" + folder + "/job.c\" -o \"" + folder + "/job.exe\"", runSeconds)
 	if comp.exitCode is not 0
 		return Error("JobCompileFailed: " + comp.Output + comp.error)
-	job = folder + "/job.exe"
-	limited = "\"" + exe + "\" " + jobLimitMb + " "
-	r1 = Process.RunTool(job, limited + smallInput, runSeconds)
-	r2 = Process.RunTool(job, limited + oomInput, runSeconds)
+	limited = "/c set STRICT_HELD=&& \"" + folder + "/job.exe\" \"" + exe + "\" " + jobLimitMb + " "
+	r1 = Process.RunTool(cmdText, limited + smallInput, runSeconds)
+	r2 = Process.RunTool(cmdText, limited + oomInput, runSeconds)
 	hasOom = "OutOfMemory" is in r2.Output and "AccessViolation" is not in r2.Output
 	if "EXIT:1000" is not in r1.Output or not hasOom
 		return Error("JobOomFailed: " + r1.Output)
