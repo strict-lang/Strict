@@ -1,0 +1,14 @@
+has logger
+constant rounds = 300
+constant count = 100000
+Run
+	mutable total = 0
+	for rounds
+		total = total + Words(index).Last.Length
+	logger.Log("Shared " + (total > rounds))
+Words(seed Number) Texts
+	Sharing(Logger).Words(1).Length is count
+	mutable words = List(Text)
+	for count
+		words = words + ("word " + (index + seed))
+	words

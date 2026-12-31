@@ -3,8 +3,10 @@ constant folder = "Compiler/Checks/Leaks/"
 constant cutting = folder + "Cutting.strict"
 constant hearing = folder + "Hearing.strict"
 constant listing = folder + "Listing.strict"
+constant sharing = folder + "Sharing.strict"
 constant seconds = 240
 constant heapLimit = 64
+constant sharedLimit = 200
 constant collectionLimit = 400
 constant lineCount = 3000
 constant kept = "Kept 300 of 300 pieces, churned true, dropped "
@@ -13,12 +15,14 @@ constant listed = "Listed true, names true"
 constant collection = "Collection: "
 constant lost = "Kept 299 of 300 pieces"
 constant heapUnit = " MB heap"
+constant shell = "cmd"
+constant megabytes = "(\\d+)"
 constant markedUnit = " MB marked"
 constant enabled = "1"
-constant passed = "pieces of long texts and listed names live as long as something holds them and no longer"
+constant passed = "pieces of long texts and listed names live as long as something holds them, two threads share a small heap"
 constant probe = CheckCutting(Logger)
 Run Number
-	found = Cut + Hear + ShowNames
+	found = Cut + Hear + ShowNames + Share
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
 	logger.Log("CheckCutting passed: " + passed)
@@ -38,12 +42,21 @@ Hear Text slow
 	path = "obj/output/HeardLines" + 1000000.Random.Floor + ".txt"
 	File(path).Write(CheckMemory.RepeatedLine("a line", lineCount))
 	command = "/c set STRICT_GC_LOG=1&& " + Program(hearing).Replace("/", "\\") + " < " + path.Replace("/", "\\")
-	ran = Process.RunTool("cmd", command, seconds)
+	ran = Process.RunTool(shell, command, seconds)
 	File(path).Delete
 	Judge(ran.Output, heard)
 ShowNames Text slow
 	built = Build(listing)
 	built is "" then Judge(CheckLeaks.Launch(listing, "", "", enabled).Output, listed, markedUnit) else built
+Share Text slow
+	built = Build(sharing)
+	if built is not ""
+		return built
+	command = "/c set STRICT_GC_LOG=1&& set STRICT_THREADS=2&& " + Program(sharing).Replace("/", "\\")
+	ran = Process.RunTool(shell, command, seconds)
+	highest = CheckMemory.CheckedMaxHeap(Regex(megabytes + heapUnit).FindAll(ran.Output), sharedLimit)
+	isShared = "Shared true" is in ran.Output and highest is not Error
+	isShared then "" else "HeapNotShared: " + sharedLimit + " MB or more with 2 threads\n"
 Build(source Text) Text slow
 	built = Process.RunTool(TypeSource.Absolute(CheckTests.Tool), "build " + source, seconds)
 	built.exitCode is 0 then "" else "NotBuilt " + source + ": " + built.Output + built.error
@@ -59,6 +72,6 @@ Judge(output Text, wanted Text, unit = heapUnit) Text
 	collections = output.Split(collection).Length - 1
 	if collections > collectionLimit
 		return "TooManyCollections: " + collections + "\n"
-	heaps = Regex("(\\d+)" + unit).FindAll(output)
+	heaps = Regex(megabytes + unit).FindAll(output)
 	isHigh = collections > 0 and CheckMemory.CheckedMaxHeap(heaps, heapLimit) is Error
 	isHigh then "HeapGrows: " + heapLimit + " MB or more\n" else ""

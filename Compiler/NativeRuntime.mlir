@@ -4077,7 +4077,8 @@
     func.call @strict_gc_left_init(%hostBytes) : (i64) -> ()
     %budgetShift = arith.constant 7 : i64
     %hostShare = arith.shrui %hostBytes, %budgetShift : i64
-    %budget = arith.maxui %hostShare, %usualThreshold : i64
+    %hostBudget = arith.maxui %hostShare, %usualThreshold : i64
+    %budget = func.call @strict_gc_budget_shared(%hostBudget) : (i64) -> i64
     %budgetSlot = llvm.mlir.addressof @strict_gc_budget : !llvm.ptr
     llvm.store %budget, %budgetSlot : i64, !llvm.ptr
     %usualYoung = arith.constant 67108864 : i64
@@ -24317,6 +24318,32 @@
   llvm.mlir.global internal constant @strict_threads_name("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00STRICT_THREADS\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_serve_threads_name("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00STRICT_SERVE_THREADS\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal constant @strict_threads_refused("Error: StrictThreadsMustBeOneToProcessors: STRICT_THREADS is %s, this computer has %lld logical processors\0A\00") : !llvm.array<108 x i8>
+  // the heap a program fills before it collects: tests running side by side are each told their share of the threads
+  // (strict_tool_share), 16 of them filled 16 times 1/128 of the memory of a big machine with garbage (18 GB); 16 MB for
+  // each thread it was given, at least 64 MB, never more than without STRICT_THREADS
+  func.func private @strict_gc_budget_shared(%budget: i64) -> i64 {
+    %nameLengths = llvm.mlir.addressof @strict_threads_name : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %text = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isSet = llvm.icmp "ne" %text, %null : !llvm.ptr
+    cf.cond_br %isSet, ^given, ^whole
+  ^given:
+    %most = arith.constant 512 : i64
+    %none = arith.constant 0 : i64
+    %threads = func.call @strict_threads_chosen(%text, %most) : (!llvm.ptr, i64) -> i64
+    %isTaken = arith.cmpi sgt, %threads, %none : i64
+    cf.cond_br %isTaken, ^shared, ^whole
+  ^shared:
+    %each = arith.constant 16777216 : i64
+    %least = arith.constant 67108864 : i64
+    %own = arith.muli %threads, %each : i64
+    %enough = arith.maxui %own, %least : i64
+    %share = arith.minui %enough, %budget : i64
+    return %share : i64
+  ^whole:
+    return %budget : i64
+  }
   // how many threads a STRICT_THREADS text asks for: 0 the default (also an empty text), -1 when it is no number or not
   // between 1 and the logical processors (TestBudget.Threads asks the same, no thread is started)
   func.func private @strict_threads_chosen(%text: !llvm.ptr, %processors: i64) -> i64 {
