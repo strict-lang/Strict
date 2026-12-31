@@ -43,8 +43,8 @@ Fit(build NativeBuild, text Text) ModuleMemory
 	reason = isAsked is false then "not kept" else isSame then Unfit(differing) else ""
 	edited = reason is not "" then EditedParts(
 		MlirParts.Sample, reason
-	) else isSame then Edit(differing) else EditedGlobals(Laid.parts).Apply(
-		EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
+	) else isSame then Edit(differing) else ApplyGlobals(
+		Laid.parts, EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
 	)
 	note = edited.Refused is "" then "" else ", " + edited.Refused
 	Phases.Report("Host sections (" + differing.Length + " of " + memory.next.Length + " differ" + note + ")", started)
@@ -68,8 +68,8 @@ Edit(differing Numbers) EditedParts
 	Sample.Edit((3, 4)).parts.ends is (7, 10)
 	reversed.Edit(List(Number) + 3).Refused is "KeptLinesDiffer"
 	if Globals(differing).Length > 0
-		return EditedGlobals(Laid.parts).Apply(
-			EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
+		return ApplyGlobals(
+			Laid.parts, EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
 		)
 	mutable current = Laid
 	for differing
@@ -81,10 +81,33 @@ Globals(differing Numbers) Numbers
 	for differing
 		if memory.sections(value).StartsWith(MlirSplit.Visible)
 			value
-Pick(texts Texts, at Numbers) Texts
-	EditedModule.Pick(("a", "b", "c"), (2, 0)) is ("c", "a")
-	for at
-		texts(value)
+ApplyGlobals(parts MlirParts, diff EditedDiff, hasText Boolean) EditedParts
+	Sample.ApplyGlobals(MlirParts.Sample, EditedDiff(("a", "b"), ("a", "c")), false).Refused is not ""
+	Sample.ApplyGlobals(MlirParts.Sample, EditedDiff(("a", going, "c"), ("a", longer, "c")), true).Refused is ""
+	Sample.ApplyGlobals(
+		MlirParts.Sample, EditedDiff(("a", going, "c"), ("a", going.Replace("@B()", "@C()"), "c")), true
+	).Refused is "OutlineChanged"
+	applied = EditedGlobals(
+		parts.split.lines, parts.shared, parts.placed, parts.starts, parts.ends, parts.sharedMap, parts.declMap
+	).Apply(diff, hasText)
+	if applied.Refused is not ""
+		return EditedParts(parts, applied.Refused)
+	updated = MlirParts(
+		parts,
+		split = MlirSplit(applied.lines),
+		starts = applied.starts,
+		ends = applied.ends,
+		shared = applied.shared,
+		placed = applied.placed,
+		sharedMap = applied.sharedMap
+	)
+	mutable current = EditedParts(updated)
+	for applied.oldFuncs
+		if current.Refused is ""
+			current = current.Swapped(value, applied.newFuncs(index))
+	if current.Refused is not "" or applied.removed is false
+		return current
+	EditedParts(MlirParts(current.parts, sharedMap = MlirScan(current.parts.split).IndexNames(current.parts.shared)))
 Laid EditedParts
 	Sample.Laid.parts.known.Length is 2
 	Sample.Laid.parts.starts is (3, 7)
@@ -133,10 +156,12 @@ Keep(parts MlirParts) ModuleMemory
 Digests Texts
 	Sample.Digests(3) is LinkStamp.Digest(longer)
 	digested.Digests.First is "a" and digested.Digests(3) is LinkStamp.Digest(longer)
-	if memory.digests.Length is memory.sections.Length and memory.sections.Length is not memory.next.Length
-		return EditedDiff(memory.sections, memory.next).Digests(memory.digests)
+	changed = memory.digests.Length is memory.sections.Length and memory.sections.Length is not memory.next.Length
+	reused = changed then EditedDiff(memory.sections, memory.next).Digests(memory.digests) else List(Text)
 	for memory.next
-		memory.IsSame(index) then memory.digests(index) else LinkStamp.Digest(value)
+		changed then (reused(index) is "" then LinkStamp.Digest(value) else reused(index)) else (
+			memory.IsSame(index) then memory.digests(index) else LinkStamp.Digest(value)
+		)
 Stamp Text
 	EditedModule(ModuleMemory("obj/A", "", "t", digests = ("a", "b")), "obj/A").Stamp is LinkStamp.Digest("a\nb\nt")
 	LinkStamp.Digest(Text.Combine(memory.digests + memory.tail, "\n"))
