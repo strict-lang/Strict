@@ -7,9 +7,29 @@ has look = GitLook
 has knownOpen = List(Text)
 has notes = OpenTest.Folder
 constant laterFolder = "obj/output/DueTests"
+constant indirectFolder = "./obj/output/DueIndirect"
+constant indirectFiles = (
+	indirectFolder + "/Square.strict",
+	indirectFolder + "/Holder.strict",
+	indirectFolder + "/User.strict",
+	indirectFolder + "/Main.strict"
+)
 constant laterMain = laterFolder + "/DueMain.strict"
 constant isPassed = Directory.Create(laterFolder) is not Error and (
 	File(laterMain).Write("Run Number\n\t1") is not Error and Execute.Test(laterMain, ".") is 0
+)
+constant indirectReady = Directory.Create(indirectFolder) is not Error and (
+	File(indirectFiles(0)).Write("has side = 2\nArea Number\n\tSquare(3).Area is 9\n\tside * side") is not Error and (
+		File(indirectFiles(1)).Write(
+			"has inner = Square\nShown Number\n\tHolder(Square(3)).Shown is 9\n\tinner.Area"
+		) is not Error and File(indirectFiles(2)).Write(
+			"Shown Number\n\tUser.Shown is 4\n\tHolder.Shown"
+		) is not Error and File(indirectFiles(3)).Write("has logger\nRun\n\tlogger.Log(User.Shown)") is not Error and (
+			Execute.Test(indirectFiles(0), ".") is 0 and Execute.Test(indirectFiles(1), ".") is 0 and Execute.Test(
+				indirectFiles(2), "."
+			) is 0 and Execute.Test(indirectFiles(3), ".") is 0
+		)
+	)
 )
 constant probe = DueTests(
 	Logger,
@@ -59,12 +79,15 @@ FinishUnproven slow
 	Phases.Report("Frontend / tests for later (unproven)", started)
 ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number), tests OpenTests) Texts slow
 	isPassed and probe.ComputeStale(List(Text), List(TypeEntry), Dictionary((laterMain, 2)), List(OpenTest)).Length is 0
+	indirectReady and indirectFiles(2) is in ReachIndirect(indirectFolder, List(Text) + indirectFiles(0))
 	users = EditedUsers.None.Of(gate, stamps, recorded, root).Safe(oldTypes, gate.Types, recorded)
 	all = users.All
 	near = users.Near(all) - changed - FileCompiler.Normalize(path)
-	candidates = (near + changed + all + Red(gate.files, tests) + FileCompiler.Normalize(path)).Unique
+	candidates = (
+		near + changed + all + UserTests.Reach(users) + Red(gate.files, tests) + FileCompiler.Normalize(path)
+	).Unique
 	named = candidates.Length <= 1 then NamedFiles.None else NamedFiles.Project(candidates).Stamped(
-		candidates, gate.stamps
+		gate.files, gate.stamps
 	)
 	nearStale = near.Length is 0 then List(Text) else Execute.Stale(near, false, named)
 	rest = candidates - nearStale
@@ -97,3 +120,13 @@ Names(types List(TypeEntry)) Texts
 	probe.Names(List(TypeEntry) + TypeEntry.HelloLogger) is ("HelloLogger")
 	for types
 		value.Name
+ReachIndirect(folder Text, targets Texts) Texts slow
+	probe.ReachIndirect(indirectFolder, List(Text)).Length is 0
+	if indirectReady is false or targets.Length is 0
+		return List(Text)
+	if File(indirectFiles(0)).Write("has side = 5\nArea Number\n\tSquare(3).Area is 9\n\tside * side") is Error
+		return List(Text)
+	stamps = Dictionary((indirectFiles(0), 2), (indirectFiles(1), 1), (indirectFiles(2), 1), (indirectFiles(3), 1))
+	oldStamps = Dictionary((indirectFiles(0), 1), (indirectFiles(1), 1), (indirectFiles(2), 1), (indirectFiles(3), 1))
+	tester = DueTests(Logger, indirectFiles(3), folder, Answer(Answer.Empty, stamps = stamps, files = indirectFiles))
+	tester.ComputeStale(targets, List(TypeEntry), oldStamps, List(OpenTest))

@@ -1,0 +1,41 @@
+has files Texts
+constant Sample = UsedReach(List(Text))
+constant separator = "|"
+constant tab = "\t"
+Using(targets Texts) Texts slow
+	Sample.Using(List(Text)).Length is 0
+	Sample.Using(List(Text) + "A.strict").Length is 0
+	if targets.Length is 0 or files.Length is 0
+		return List(Text)
+	keys = Wrap(targets)
+	for files
+		normalized = FileCompiler.Normalize(value)
+		if separator + normalized + separator is not in keys and LinksAny(normalized, keys)
+			normalized
+Wrap(targets Texts) Texts
+	Sample.Wrap(("A.strict", "./A.strict")) is ("|./A.strict|")
+	mutable keys = List(Text)
+	for targets
+		wrapped = separator + FileCompiler.Normalize(value) + separator
+		if wrapped is not in keys
+			keys = keys + wrapped
+	keys
+LinksAny(file Text, keys Texts) Boolean slow
+	Sample.LinksAny("./Missing.strict", List(Text) + "|./A.strict|") is false
+	if separator + file + separator is in keys
+		return false
+	log = VerdictLog.Of(file)
+	if File(log.Path).Exists is false
+		return false
+	lines = File(log.Path).ReadLines
+	if lines.Length <= 3
+		return false
+	uses = separator + HeadUses(lines(3)) + separator
+	for keys
+		if uses.IndexOf(value) >= 0
+			return true
+	false
+HeadUses(line Text) Text
+	Sample.HeadUses("a|b\tMethod") is "a|b" and Sample.HeadUses("a|b") is "a|b"
+	at = line.IndexOf(tab)
+	at >= 0 then line.Substring(0, at) else line

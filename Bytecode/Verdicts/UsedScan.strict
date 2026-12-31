@@ -1,0 +1,133 @@
+has parts List(UsedPart)
+has words = Dictionary(Text, Boolean)
+has needed = Dictionary(Text, Boolean)
+has targets = Dictionary(Text, Texts)
+has consts = Dictionary(Text, Texts)
+has done = Dictionary(Number, Boolean)
+has found = Texts
+constant Sample = UsedScan(List(UsedPart) + UsedPart.Plain)
+constant supplyScan = UsedScan(List(UsedPart) + UsedPart.Supply)
+constant pluralSuffix = "s"
+constant stride = 100000
+Prepare UsedScan
+	Sample.Prepare.targets("Supply").First is "Supply"
+	UsedScan(parts, words, needed, TargetMap, ConstantMap)
+ResolveNeeded(initialNeeded Dictionary(Text, Boolean), initialWords Dictionary(Text, Boolean)) UsedScan
+	Sample.Prepare.ResolveNeeded(Dictionary(Text, Boolean), Dictionary(Text, Boolean)).needed.Length is 0
+	mutable scan = UsedScan(value, words = CopyDict(initialWords), needed = CopyDict(initialNeeded))
+	for as long as true
+		scan = scan.CollectStep
+		if scan.found.Length is 0
+			return scan
+		scan = scan.AddNeeded
+	scan
+AddNeeded UsedScan
+	Sample.AddNeeded.needed.Length is 0
+	mutable nextNeeded = CopyDict(needed)
+	for found
+		nextNeeded(value) = true
+	UsedScan(value, needed = nextNeeded)
+ResolveAll(initialNeeded Dictionary(Text, Boolean), seed Texts) UsedScan
+	"Base" is in supplyScan.Prepare.ResolveAll(Dictionary(Text, Boolean), UsedPart.Supply.Direct).words
+	mutable scan = UsedScan(value, needed = CopyDict(initialNeeded)).MergeFresh(seed)
+	for as long as true
+		fresh = scan.found
+		scan = scan.CollectStep
+		if scan.found.Length is 0 and fresh.Length is 0
+			return scan
+		scan = scan.StepWords(fresh)
+	scan
+StepWords(fresh Texts) UsedScan
+	Sample.StepWords(List(Text)).found.Length is 0
+	next = AddNeeded
+	next.MergeFresh(next.FollowFresh(fresh) + DirectWords(next.found))
+MergeFresh(candidates Texts) UsedScan
+	"A" is in Sample.MergeFresh(List(Text) + "A").words
+	mutable nextWords = CopyDict(words)
+	mutable fresh = List(Text)
+	for candidates
+		if value is not "" and value is not in nextWords
+			nextWords(value) = true
+			fresh = fresh + value
+	UsedScan(value, words = nextWords, found = fresh)
+FollowFresh(fresh Texts) Texts
+	supplyScan.Prepare.FollowFresh(List(Text) + "Base") is ("constant", "Base")
+	mutable next = List(Text)
+	for fresh
+		if value is in consts
+			next = next + consts(value)
+	next
+CollectStep UsedScan
+	Sample.Prepare.CollectStep.found.Length is 0
+	mutable nextDone = CopyNumbers(done)
+	mutable nextFound = List(Text)
+	for parts
+		pOffset = index * stride
+		part = value
+		for part.Starts
+			if pOffset + value is not in nextDone and IsActiveBlock(part, value, words, part.typeName is in needed)
+				nextDone(pOffset + value) = true
+				nextFound = CollectWords(part.WordsAt(value), part.typeName, nextFound)
+	UsedScan(value, done = nextDone, found = nextFound)
+CollectWords(blockWords Texts, owner Text, currentFound Texts) Texts
+	Sample.Prepare.CollectWords(List(Text) + "Supply", "Other", List(Text)) is ("Supply")
+	mutable result = currentFound
+	for blockWords
+		if value is in targets
+			for targets(value)
+				if value is not owner and value is not in needed and value is not in result
+					result = result + value
+	result
+IsActiveBlock(part UsedPart, start Number, currentWords Dictionary(Text, Boolean), isNeeded Boolean) Boolean
+	Sample.IsActiveBlock(UsedPart.Plain, 2, Dictionary(Text, Boolean), false) is false
+	name = part.kept(start)
+	part.kept(start + 1) is SourceBlock.Declared then isNeeded else name is not "" and (
+		part.isLinked and name is in part.linked or name is in currentWords
+	)
+DirectWords(added Texts) Texts
+	supplyScan.DirectWords(List(Text) + "Supply") is UsedPart.Supply.Direct
+	mutable result = List(Text)
+	for parts
+		if value.typeName is in added
+			result = result + value.Direct(true)
+	result
+TargetMap Dictionary(Text, Texts)
+	"Supply" is in Sample.TargetMap
+	mutable map = Dictionary(Text, Texts)
+	for parts
+		type = value.typeName
+		lower = type.Lower
+		keys = lower is type then (type, type + pluralSuffix) else (
+			type, type + pluralSuffix, lower, lower + pluralSuffix
+		)
+		for keys
+			existing = value is in map then map(value) else List(Text)
+			if type is not in existing
+				map(value) = existing + type
+	map
+ConstantMap Dictionary(Text, Texts)
+	supplyScan.ConstantMap("Base") is ("constant", "Base")
+	mutable map = Dictionary(Text, Texts)
+	for parts
+		part = value
+		for part.Starts
+			if part.kept(value + 1) is SourceBlock.Constant and part.kept(value) is not ""
+				key = part.kept(value)
+				wordsList = part.WordsAt(value)
+				map(key) = key is in map then (map(key) + wordsList).Unique else wordsList
+	map
+CopyDict(source Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	Sample.CopyDict(Dictionary(("A", true))) is Dictionary(("A", true))
+	mutable copy = Dictionary(Text, Boolean)
+	for source.keysAndValues
+		copy(value.Key) = value.Value
+	copy
+CopyNumbers(source Dictionary(Number, Boolean)) Dictionary(Number, Boolean)
+	Sample.CopyNumbers(Dictionary((1, true))) is Dictionary((1, true))
+	mutable copy = Dictionary(Number, Boolean)
+	for source.keysAndValues
+		copy(value.Key) = value.Value
+	copy
+HasText(lowerText Text, typeName Text) Boolean
+	Sample.HasText("a = supply", "Supply") and Sample.HasText("a = other", "Supply") is false
+	typeName.Length > 0 and lowerText.IndexOf(typeName.Lower) >= 0

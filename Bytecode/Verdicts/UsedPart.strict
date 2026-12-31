@@ -66,15 +66,24 @@ DeclaredWords Texts
 				if value is not "" and value is not in declaredSkip and value is not in words
 					words.Add(value)
 	words
+IsAllSafe(names Texts) Boolean
+	Supply.IsAllSafe(List(Text) + "Derived") and Supply.IsAllSafe(("Derived", "Give")) is false
+	hasMembers = HasDeclared
+	declared = DeclaredWords
+	for names
+		if IsSafeWith(value, hasMembers, declared, List(Text)) is false
+			return false
+	true
 IsStaticSafe(name Text, seen = List(Text)) Boolean
 	Supply.IsStaticSafe("Derived") and Supply.IsStaticSafe("Give") is false and staticPart.IsStaticSafe("Clip")
 	staticPart.IsStaticSafe("Tuned") is false and staticPart.IsStaticSafe("Scaled")
 	Supply.IsStaticSafe("Missing") is false
 	methodPart.IsStaticSafe("Shown") is false and methodPart.IsStaticSafe("Implicit") is false
+	IsSafeWith(name, HasDeclared, DeclaredWords, seen)
+IsSafeWith(name Text, hasMembers Boolean, declared Texts, seen Texts) Boolean
+	Supply.IsSafeWith("Derived", true, Supply.DeclaredWords, List(Text))
 	if name is in specialCalls or name is in seen
 		return name is in seen
-	hasMembers = HasDeclared
-	declared = DeclaredWords
 	nextSeen = seen + name
 	mutable found = false
 	for Starts

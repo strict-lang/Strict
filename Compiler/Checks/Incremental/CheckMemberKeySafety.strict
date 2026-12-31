@@ -28,13 +28,15 @@ constant itemsFirst = "\n\titems.First to Text"
 constant mainCalls = "DirectUser.Shown + SampleUser.Shown + IndirectUser.Shown + MethodUser.Shown + NestedUser.Shown + ValueUser.Shown + EqualUser.Shown"
 constant pluralMainCalls = " + PluralUser.Shown(MemberHolder.Pair) + PluralFieldUser.Shown"
 constant chainUserFile = "Sub/ChainUser.strict"
+constant indirectUserFile = "Sub/ChainDeepUser.strict"
 constant holderTypeFile = "Sub/Holder.strict"
 constant chainRed = "ChainUser.strict:line 2"
+constant indirectRed = "ChainDeepUser.strict:line 2"
 constant holderBase = "has size = 2\nconstant Kept = Dot.far\nSpare Number\n\tHolder.Spare is 3\n\t3"
 constant holderChanged = "has size = 5\nconstant Kept = Dot.far\nSpare Number\n\tHolder.Spare is 3\n\t3"
 constant holderAdded = "has size = 2\nhas other = 3\nconstant Kept = Dot.far\nSpare Number\n\tHolder.Spare is 3\n\t3"
 constant checkChainCommand = "check " + chainUserFile
-constant mainCode = "has logger\nRun\n\tlogger.Log(StaticUser.Scaled + " + mainCalls + ")\n\tlogger.Log(ChainUser.Shown" + pluralMainCalls + ")"
+constant mainCode = "has logger\nRun\n\tlogger.Log(StaticUser.Scaled + " + mainCalls + ")\n\tlogger.Log(ChainUser.Shown + ChainDeepUser.Shown" + pluralMainCalls + ")"
 Check slow
 	Setup
 	CheckAdded
@@ -48,6 +50,17 @@ CheckChains slow
 	ExpectCheck(false, chainRed)
 	File(holderTypeFile).Write(holderBase)
 	ExpectCheck(true, "")
+	CheckIndirectLast
+CheckIndirectLast slow
+	File(chainUserFile).Write("Shown Text\n\tChainUser.Shown.Length > 0\n\tHolder.Kept + Middle.Go")
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
+	File(holderTypeFile).Write(holderChanged)
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, false, indirectRed)
+	File(holderTypeFile).Write(holderBase)
+	CheckDueSafety(logger).Expect(buildMember, true, "")
+	CheckDueSafety(logger).Expect(LastTests.Asking, true, LastTests.Passed)
 ExpectCheck(isGood Boolean, wanted Text) slow
 	CheckDueSafety(logger).Expect(checkChainCommand, isGood, wanted)
 CheckAdded slow
@@ -125,6 +138,7 @@ SetupChains slow
 	)
 	File("Sub/Middle.strict").Write("Go Text\n\tMiddle.Go.Length > 0\n\tOuter.Fixed + (Outer to Text)")
 	File(chainUserFile).Write("Shown Text\n\tChainUser.Shown is \"77(2, 2, (2, 2))\"\n\tHolder.Kept + Middle.Go")
+	File(indirectUserFile).Write("Shown Text\n\tChainDeepUser.Shown is \"7(2, 2, (2, 2))\"\n\tMiddle.Go")
 UserFile(user Text) Text
 	CheckMemberKeySafety(Logger).UserFile("A") is "Sub/A.strict"
 	"Sub/" + user + ".strict"

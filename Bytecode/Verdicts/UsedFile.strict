@@ -6,10 +6,13 @@ Kept Texts slow
 	File(sample).Write("Go Number\n	1") is not Error and UsedFile(sample).Kept is Summarize(("Go Number", "	1"))
 	File(sample).Write("Go Number\n	2") is not Error and UsedFile(sample).Kept is Summarize(("Go Number", "	2"))
 	UsedFile("./.gitignore").Kept.Length > Head
-	if path.EndsWith(".strict") is false
-		return Summarize(List(Text) + ("has stamp = " + BinarySources.Track(path)))
 	stored = Memo.Texts(path, Kind)
-	stored.Length > 0 then stored else Memo.Keep(path, Kind, Summarize(File(path).ReadLines))
+	if stored.Length > 0
+		return stored
+	lines = path.EndsWith(".strict") then File(path).ReadLines else List(Text) + (
+		"has stamp = " + BinarySources.Track(path)
+	)
+	Memo.Keep(path, Kind, Summarize(lines))
 Summarize(lines Texts) Texts
 	UsedFile.Summarize(UsedPart.SupplyLines).Length is Head + 6 * SourceBlock.Size
 	UsedFile.Summarize(List(Text) + "Go Number").First is "1" and UsedFile.Summarize(UsedPart.SupplyLines).First is "0"

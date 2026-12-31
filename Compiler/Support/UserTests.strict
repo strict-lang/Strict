@@ -7,7 +7,10 @@ constant unlinked = "obj/output/UserWeights/Plain.strict"
 Due(users EditedUsers, found Texts, path Text) Texts slow
 	UserTests.Due(EditedUsers.None, List(Text), "Missing.strict").Length is 0
 	near = users.Near(found)
-	Execute.Stale(near + (users.Failed - near) - FileCompiler.Normalize(path))
+	Execute.Stale((near + Reach(users) + (users.Failed - near)).Unique - FileCompiler.Normalize(path))
+Reach(users EditedUsers) Texts slow
+	UserTests.Reach(EditedUsers.None).Length is 0
+	users.edited.Length is 0 then List(Text) else UsedReach(users.files).Using(users.edited)
 Start(users EditedUsers, path Text) UserTests slow
 	UserTests.Start(EditedUsers.None, "Missing.strict") is None
 	users.edited.Length is 0 then value else Of(Due(users, users.All, path), true)

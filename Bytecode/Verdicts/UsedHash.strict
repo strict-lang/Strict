@@ -84,13 +84,13 @@ Digest Text
 	).Digest
 	if parts.Length is 0
 		return ""
-	words = Words
 	isTracing = IsTracing
-	needed = Need(words, isTracing)
+	base = Need(Dictionary(Text, Boolean), isTracing)
+	resolved = UsedScan(parts).Prepare.ResolveAll(base, SeedWords(base))
 	mutable entries = List(Mutable(Text))
 	for parts
 		named = value.typeName + (isTracing then value.kept(1) else "")
-		entries.Add(named + ":" + value.Digest(words, value.typeName is in needed))
+		entries.Add(named + ":" + value.Digest(resolved.words, value.typeName is in resolved.needed))
 	Digest128.Hash(Text.Combine(entries, "\n"))
 NeedsValue(part UsedPart, words Dictionary(Text, Boolean), isTracing Boolean) Boolean
 	UsedHash(staticUser, List(UsedPart) + staticPart).NeedsValue(staticPart, Dictionary(Text, Boolean), false) is false
@@ -108,15 +108,12 @@ NeedsValue(part UsedPart, words Dictionary(Text, Boolean), isTracing Boolean) Bo
 Need(words Dictionary(Text, Boolean), isTracing Boolean) Dictionary(Text, Boolean)
 	UsedHash(staticUser, List(UsedPart) + staticPart).Need(Dictionary(Text, Boolean), false).Length is 0
 	"Hud" is in UsedHash(instanceUser, List(UsedPart) + staticPart).Need(Dictionary(Text, Boolean), false)
+	ownLower = Text.Combine(own, "\n").Lower
 	mutable needed = Dictionary(Text, Boolean)
 	for parts
-		if UsesOwnValue(value, isTracing)
+		if UsesOwnValue(value, isTracing, ownLower)
 			needed(value.typeName) = true
-	mutable growth = ExpandNeeded(words, needed)
-	for as long as growth.Length > 0
-		needed = MergedParts(needed, growth)
-		growth = ExpandNeeded(words, needed)
-	needed
+	UsedScan(parts).Prepare.ResolveNeeded(needed, words).needed
 ExpandNeeded(words Dictionary(Text, Boolean), needed Dictionary(Text, Boolean)) List(UsedPart)
 	UsedHash(staticUser, List(UsedPart) + staticPart).ExpandNeeded(
 		Dictionary(Text, Boolean), Dictionary(Text, Boolean)
@@ -134,14 +131,15 @@ IsUsedAsValue(typeName Text, words Dictionary(Text, Boolean), needed Dictionary(
 		)
 			return true
 	false
-UsesOwnValue(part UsedPart, isTracing Boolean) Boolean
+UsesOwnValue(part UsedPart, isTracing Boolean, ownLower = "") Boolean
 	UsedHash(staticUser, List(UsedPart) + staticPart).UsesOwnValue(staticPart, false) is false
 	UsedHash(List(Text) + "	game.hud.Clicked", List(UsedPart) + staticPart).UsesOwnValue(staticPart, false)
 	if isTracing or part.kept.First is in ("1", "3")
 		return true
-	for part.isLinked then part.linked else List(Text)
-		if part.IsStaticSafe(value) is false
-			return true
+	if part.isLinked and part.IsAllSafe(part.linked) is false
+		return true
+	if ownLower is not "" and UsedScan(parts).HasText(ownLower, part.typeName) is false
+		return false
 	for own
 		if IsLineUsingValue(value, part)
 			return true
@@ -198,16 +196,8 @@ IsTracing Boolean
 Words Dictionary(Text, Boolean)
 	"Base" is in Plain.Words and "from" is in Plain.Words and "Spare" is not in Plain.Words
 	"" is not in UsedHash(List(Text) + "Run\n	1", List(UsedPart) + UsedPart.Plain).Words
-	mutable words = Dictionary(Text, Boolean)
-	mutable needed = Need(words, IsTracing)
-	mutable found = SeedWords(needed)
-	for as long as found.Length > 0
-		fresh = Fresh(found, words)
-		words = MergedWords(words, fresh)
-		expanded = ExpandNeeded(words, needed)
-		needed = MergedParts(needed, expanded)
-		found = Follow(fresh) + DirectAll(expanded)
-	words
+	base = Need(Dictionary(Text, Boolean), IsTracing)
+	UsedScan(parts).Prepare.ResolveAll(base, SeedWords(base)).words
 SeedWords(needed Dictionary(Text, Boolean)) Texts
 	"Derived" is in Plain.SeedWords(Dictionary(Text, Boolean))
 	mutable seed = SourceBlock("", "", own).Words + implicit
