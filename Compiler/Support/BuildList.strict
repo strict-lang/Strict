@@ -1,5 +1,7 @@
 has folder Text
-constant trial = "obj/output/BuildList/obj"
+constant home = "obj/output/BuildList"
+constant unlisted = "Missing"
+constant trial = home + "/obj"
 constant Sample = BuildList(trial)
 constant first = trial + "/A.o"
 constant second = trial + "/B.o"
@@ -7,6 +9,8 @@ constant lists = (Known, Taken, written)
 constant Known = "/Builds.known"
 constant Taken = "/Builds.taken"
 constant written = "/" + StoredFile.WrittenList
+constant muchText = "1\t5\tA.o\n".Repeat(15000)
+constant much = 100000
 constant lock = "/Builds.known.lock"
 constant isMade = Directory.Create(trial) is not Error and File(first).Write("a") is not Error and File(second).Write("b") is not Error
 constant isEmpty = File(trial + Known).Delete is not Error and File(trial + Taken).Delete is not Error
@@ -14,14 +18,16 @@ Line(file ListedFile) Text
 	Sample.Line(ListedFile(first, 1, 5)) is "1\t5\tA.o"
 	"" + file.Size + "\t" + file.Time + "\t" + file.Place.Substring(folder.Length + 1)
 Order(places Texts) Texts slow
-	isMade and File(trial + Known).Write("") is not Error and BuildList.Order(("obj/output/BuildList", "Missing")) is (
-		"Missing", "obj/output/BuildList"
-	)
+	isMade and File(trial + Known).Write("") is not Error and BuildList.Order((home, unlisted)) is (unlisted, home)
+	File(trial + written).Write(muchText) is not Error and BuildList.Order((unlisted, home)) is (home, unlisted)
+	File(trial + written).Delete is not Error and BuildList.Order((home, unlisted)) is (unlisted, home)
 	places.SortedBy(FindTimes(places))
 FindTimes(places Texts) Numbers slow
-	BuildList.FindTimes(List(Text) + "Missing") is (0)
+	BuildList.FindTimes(List(Text) + unlisted) is (0)
 	for places
-		File(value + "/obj" + Known).Modified
+		list = BuildList(value + "/obj")
+		size = File(list.folder + written).Length + File(list.folder + Taken).Length
+		size > much then -size else File(list.folder + Known).Modified
 DescribeFile(place Text) Text slow
 	isMade and Sample.DescribeFile(first) is "1\t" + File(first).Modified + "\tA.o"
 	Line(ListedFile(place, File(place).Length, File(place).Modified))
