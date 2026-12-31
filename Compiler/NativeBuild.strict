@@ -17,6 +17,7 @@ mutable cached EmissionMemory = EmissionMemory.Empty
 mutable module EmitModule = EmitModule.Counters
 mutable answer = Answer.Empty
 mutable delivered = ""
+constant emissionCheck = "STRICT_EMISSION_CHECK"
 constant Logged = List(TypeEntry) + TypeEntry.HelloLogger
 constant uncrossed = "only a Windows build also builds Linux"
 constant Crossed = "obj/output/Crossed/Strict"
@@ -89,7 +90,9 @@ Emit(base Text, root Text) Text
 	direct = EditedEmit(
 		module,
 		cached.inlined.Split,
-		EditedEmit.IsSafe and isStepped is false and EditedModule(module.memory.module, base).IsHosted(value)
+		EditedEmit.IsSafe and isStepped is false and EditedModule(module.memory.module, base).IsHosted(value) and (
+			Process.Variable(emissionCheck) is not "1"
+		)
 	).Applied
 	initial = direct.isApplied then EditedModule.Skipped else module.Text
 	Phases.Report("MLIR emission (" + (direct.isApplied then "edited" else direct.reason) + ")", started)
@@ -100,7 +103,7 @@ Emit(base Text, root Text) Text
 	text = direct.isApplied and kept.isFitted is false then module.Text else initial
 	fitted = text is initial then kept else EditedModule(module.memory.module, base).Fit(value, text)
 	ready = fitted.isFitted and isStepped is false and Process.Variable(
-		"STRICT_EMISSION_CHECK"
+		emissionCheck
 	) is not "1" then EditedModule.Skipped else Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
 	saveAt = Process.Elapsed

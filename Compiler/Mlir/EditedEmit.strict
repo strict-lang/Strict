@@ -105,7 +105,7 @@ Refused(why Text) EditedEmit
 WhyIneligible Text
 	EditedEmit(sampleBase, InlinedMemory.MapOf(pairBase)).WhyIneligible is not ""
 	sampleEdit.WhyIneligible is ""
-	if isEnabled is false or Process.Variable("STRICT_EMISSION_CHECK") is "1"
+	if isEnabled is false
 		return "disabled"
 	if module.entries is not 1 or module.countedFiles.Length is not 0 or module.platform is Platform.Web
 		return "platform"

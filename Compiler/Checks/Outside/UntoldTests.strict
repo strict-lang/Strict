@@ -1,16 +1,15 @@
 has name Text
 constant seconds = CommandLimit.Scale(60)
-constant untold = "has logger\nRun\n\tlogger.Log(OWNER.Dated)\n"
-constant dated = "Dated Text\n\tOWNER.Dated is not \"\"\n\tTime(0).IsoDate + Duration(\"a\").word"
+constant untold = "has logger\nRun\n\tlogger.Log(OWNER.IsBefore(3))\n"
+constant ordered = "IsBefore(count Number) Boolean\n\tOWNER.IsBefore(3)\n\t(\"a\", (1, count)) < (\"b\", (1, 2))"
 constant plain = "has number\nTwice Number\n\tPlain(2).Twice is 4\n\tnumber * 2"
 constant testing = "test "
 constant unit = " unit"
-constant reason = "Text operator 14 in Time_Date_0"
+constant reason = "comparison of a Numbers or Text in List_Numbers_or_Text__Less_1"
 constant told = "do not know this yet: " + reason
 Judge slow
 	Directory.Create(name)
-	File(name + "/" + name + ".strict").Write((untold + dated).Replace("OWNER", name))
-	File(name + "/Duration.strict").Write("has word Text")
+	File(name + "/" + name + ".strict").Write((untold + ordered).Replace("OWNER", name))
 	File(name + "/Plain.strict").Write(plain)
 	file = name + "/" + name + ".strict"
 	Expect("run " + file, told)
