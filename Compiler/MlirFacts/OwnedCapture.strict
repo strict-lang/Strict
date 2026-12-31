@@ -123,7 +123,7 @@ IsStoredTarget(at Number, target Number, name Text) Boolean
 	OwnedCapture(selfReturned).IsStoredTarget(4, 3, "items")
 	OwnedCapture(EscapedByList).IsStoredTarget(10, 7, "dict") is false
 	steps = function.method.instructions
-	isLoaded = Ownership(function).Load(at, steps(at).payload(1)) is name
+	isLoaded = Load(at, steps(at).payload(1)) is name
 	reuse = LoadReuse(steps)
 	for Range(at + 1, steps.Length)
 		step = steps(value)
@@ -146,3 +146,19 @@ IsInvokeRead(entry InstructionEntry, register Number) Boolean
 		if entry.payload(value) is register
 			return true
 	false
+Load(at Number, register Number) Text
+	OwnedCapture(selfAdded).Load(2, 1) is "items"
+	OwnedCapture(EscapedByList).Load(0, 0) is ""
+	writer = KindFacts(function).Writer(at, register)
+	loaded = writer >= 0 then function.method.instructions(writer) else function.method.instructions(at)
+	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
+IsConstant(entry InstructionEntry) Boolean
+	OwnedCapture(selfAdded).IsConstant(addListSteps(0)) is false
+	OwnedCapture(selfAdded).IsConstant(InstructionEntry.LoadNumber(0, 7)) is false
+	OwnedCapture(selfAdded).IsConstant(PayloadDecoder.Ones.entry)
+	OwnedCapture(selfAdded).IsConstant(InstructionEntry.LoadText(0, "a"))
+	IsConstantLiteral(PayloadDecoder(entry).Value(entry.kind is InstructionType.LoadConstantToRegister then 1 else 0))
+IsConstantLiteral(literal VmValue) Boolean
+	OwnedCapture(selfAdded).IsConstantLiteral(VmValue.OfText("a"))
+	OwnedCapture(selfAdded).IsConstantLiteral(VmValue.OfNumber(1)) is false
+	literal.kind is TypeName.Text or literal.kind is "List" and literal.items.Length > 0

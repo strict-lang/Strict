@@ -152,7 +152,7 @@ IsFresh(inspected EmitFunction, at Number, register Number, depth Number) Boolea
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return entry.texts(0) is "forResult" or entry.texts(0).StartsWith(listResult)
 	if entry.kind is InstructionType.LoadConstantToRegister
-		return ConstantPool(inspected, writer).IsConstant is false
+		return OwnedCapture(inspected).IsConstant(entry) is false
 	isResult = entry.kind is InstructionType.Invoke then entry.payload(0) is register else false
 	isResult and FreshSlots(inspected).IsCall(writer, depth)
 IsReread(at Number, name Text) Boolean
@@ -280,9 +280,7 @@ Load(at Number, register Number) Text
 	Ownership(Dying.Seeding).Load(4, 0) is "listResult0"
 	Ownership(Dying.Seeding).Load(0, 5) is "start"
 	Ownership(Dying.Dropping.function).Load(3, 2) is ""
-	writer = KindFacts(function).Writer(at, register)
-	loaded = writer >= 0 then function.method.instructions(writer) else function.method.instructions(at)
-	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
+	OwnedCapture(function).Load(at, register)
 Argument(entry InstructionEntry, member MemberEntry, slot Number, owner TypeEntry) Number
 	Ownership(OwnedSlot.Rebuilt.function).Argument(OwnedSlot.Rebuilding(7), Outer.members.Last, 0, Outer) is 1
 	Ownership(OwnedSlot.Rebuilt.function).Argument(Structs.ProbeMade, Structs.Probe.members.Last, 1, Structs.Probe) is -1

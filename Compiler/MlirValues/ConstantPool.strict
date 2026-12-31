@@ -45,8 +45,7 @@ IsConstant Boolean
 		return IsShared
 	if kind is not in (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
 		return false
-	constant literal = Constant
-	literal.kind is TypeName.Text or literal.kind is "List" and literal.items.Length > 0
+	OwnedCapture(function).IsConstantLiteral(Constant)
 Constant VmValue
 	ConstantPool(TextOps.Joined, 0).Constant.text is "a%"
 	if position >= function.method.instructions.Length
