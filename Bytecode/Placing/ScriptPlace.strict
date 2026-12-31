@@ -15,6 +15,10 @@ constant starfallUser = worlds + "Starfall/Flight.strict"
 constant tries = "./obj/output/Tries/"
 constant tasting = tries + "Taste.strict"
 constant pairs = (tasting, "./Near/Mug.strict", "./Barn/Mug.strict", "./Barn/Size.strict", tries + "Size.strict")
+Code(own = "./Scratch.strict") Text slow
+	ScriptPlace.Code(tries + "Missing.strict") is ""
+	File(tasting).Write("Run") is not Error and ScriptPlace.Code(tasting) is "./ScratchCode.strict"
+	File(own).Exists then "./ScratchCode.strict" else ""
 Of(path Text, lines = List(Text)) ScriptPlace slow
 	"Regex.strict" is in ScriptPlace.Of("./Regex/Scratch.strict").names
 	ScriptPlace.Of("").folder is "." and ScriptPlace.Of("").names.Length is 0
