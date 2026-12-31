@@ -34,7 +34,7 @@ Other programs need clang on PATH: add `C:\Program Files\LLVM\bin` and start the
 Use real paths in place of Policy, Games/App, A.strict and B.txt. Run game commands from the game checkout.
 ```
 strict Examples/Sum.strict 5 10 20        run Examples/Sum.exe with these arguments, built first when outdated (or `strict Sum` in Examples)
-strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. Without a name, with . or a folder it takes the program strict build takes there
+strict run [Examples/Sum.strict]          run the program on the VM, no tests, no build, a saved change of a method, constant or member is in the running program at once. It says when a change needs a new start: in a method that does not end, as one with the loop of a game, or a member added to values the program holds. Without a name, with . or a folder it takes the program strict build takes there
 strict run -c "logger.Log((1 + 2) to Text)"  run these lines as the body of Run on the VM of the resident server, no file is written
 strict test Examples/Sum.strict           explicitly run this file, including Slow tests, on the VM of strict run
 strict test Examples/Sum.strict Run       explicitly run the tests of one method

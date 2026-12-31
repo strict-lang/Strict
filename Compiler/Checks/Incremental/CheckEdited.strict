@@ -13,6 +13,28 @@ constant main = Text.Combine((
 	"Change slow\n\tFile(\"Desk.strict\").Delete\n\tProcess.Wait(AWAY)",
 	"\tFile(\"Desk.strict\").Write(File(\"Later.txt\").ReadText)"
 ), "\n")
+constant starting = "run Main.strict"
+constant laterFile = "Later.txt"
+constant mainFile = "Main.strict"
+constant lampFile = "Lamp.strict"
+constant lamp = "has bright Number\nGlow Number\n\tLamp(1).Glow is 2\n\tbright * 2"
+constant desk = "has done = 0\nStep Desk\n\tDesk(done + 1)\nTold Text\n\t\"v\" + Lamp(2).Glow"
+constant looping = Text.Combine((
+	"has logger\nRun\n\tmutable desk = Desk\n\tfor 60\n\t\tif index is 5",
+	"\t\t\tFile(\"GIVEN\").Write(File(\"Later.txt\").ReadText)\n\t\tdesk = desk.Step\n\t\tif Process.Edits > 0",
+	"\t\t\tProcess.Wait(1.5)\n\t\t\tlogger.Log(desk.Told)\n\t\t\treturn\n\t\tProcess.Wait(0.1)"
+), "\n")
+constant running = looping.Replace("GIVEN", mainFile)
+constant stays = "Main.Run still runs with the code before, start the program again to use its change"
+constant Messages = (
+	(
+		lampFile,
+		looping.Replace("GIVEN", lampFile),
+		"has bright Number\nhas warm = 4\nGlow Number\n\tLamp(1).Glow is 6\n\tbright * 2 + warm",
+		"1 methods and 0 constants changed\nv8"
+	),
+	(mainFile, running, running.Replace("desk.Told", "\"new \" + desk.Told"), stays + "\nv4")
+)
 constant Edits = (
 	("a2 1003", textual, numbered, called),
 	("1002 a3", numbered, textual, called),
@@ -34,22 +56,36 @@ Run Number
 	if problems is not ""
 		return Error(problems + "\nthe projects are kept in " + root + ", tested with " + tool)
 	ignore(Directory.Delete(root) is not Error)
-	logger.Log("CheckEdited passed: " + Edits.Length + " edits of a running program, tested with " + tool)
+	count = Edits.Length + Messages.Length
+	logger.Log("CheckEdited passed: " + count + " edits of a running program, tested with " + tool)
 	0
 TryAll(root Text) Text slow
 	home = Directory.Current
 	mutable problems = ""
 	for Edits
 		problems = problems + Try(root + "/" + index, value, index % 2)
+	for Messages
+		problems = problems + Tell(root + "/told" + index, value)
 	Directory.Change(home)
 	problems
 Try(folder Text, edit Texts, away Number) Text slow
 	Directory.Create(folder)
 	Directory.Change(folder)
-	File("Main.strict").Write(main.Replace("GIVEN", edit(3)).Replace("AWAY", (away * 0.6) to Text))
+	File(mainFile).Write(main.Replace("GIVEN", edit(3)).Replace("AWAY", (away * 0.6) to Text))
 	File(deskFile).Write(edit(1))
-	File("Later.txt").Write(edit(2))
-	result = Process.RunTool(tool, "run Main.strict", toolSeconds)
+	File(laterFile).Write(edit(2))
+	result = Process.RunTool(tool, starting, toolSeconds)
 	last = result.Output.Trim.Lines.Last
 	changed = "\n" + edit(1) + "\nchanged to\n" + edit(2) + "\nends with "
 	last is edit.First then "" else changed + last + " instead of " + edit.First + result.error
+Tell(folder Text, edit Texts) Text slow
+	Directory.Create(folder)
+	Directory.Change(folder)
+	File(mainFile).Write(edit(1))
+	File(lampFile).Write(lamp)
+	File(deskFile).Write(desk)
+	File(laterFile).Write(edit(2))
+	result = Process.RunTool(tool, starting, toolSeconds)
+	told = result.Output.Replace("\r", "").Trim
+	changed = "\nan edit of " + edit.First + " told\n"
+	told is edit(3) then "" else changed + told + "\ninstead of\n" + edit(3) + result.error

@@ -18,7 +18,8 @@ constant using = "method StepTop_0 3\ncall_d_ 1 @StepKept_0Cached\nreturn 1\n\nm
 constant counting = "method StepSeen_0 5\ncount 1 @lStepSeen_0_1 $1\nsitofp 2 1\nreturn 2\n\n"
 constant Whole = slots + keeping + counting + asking + using + "sitofp 2 1\nreturn 2\n\nmethod StepKept_0 1\nreturn #7"
 constant asking = "method StepEdits_0 6\ncall_d_d 1 @strict_process_edits #0\nreturn 1\n\n"
-constant Reshaped = Whole.Replace("shape StepBox 1", "shape StepBox 2").Replace("StepKept_0 1\nreturn #7", "StepKept_0 9\nreturn #9")
+constant Grown = Whole.Replace("shape StepBox 1", "shape StepBox 2")
+constant Reshaped = Grown.Replace("StepKept_0 1\nreturn #7", "StepKept_0 9\nreturn #9")
 constant noInputs = List(Number)
 Place(source Text) Text
 	StepImage.Place("./Examples/Sum.strict") is "./Examples/obj/Sum.steps"
@@ -144,4 +145,5 @@ Renew Text native
 	StepImage(Reshaped).Renew.IndexOf(" changed, StepBox has other members") > 0 and (
 		StepCode.Enter("StepTop_0", noInputs) is 7 and StepCode.Enter("StepValue_0", noInputs) is 5 and
 		StepImage(Reshaped).Renew.StartsWith("StepBox has other members"))
+	StepImage(Grown.Replace("cStep $5", "cStep $6")).Renew.EndsWith(" constants changed")
 	StepCode.Renew(text)
