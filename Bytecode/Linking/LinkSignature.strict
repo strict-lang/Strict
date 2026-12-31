@@ -102,12 +102,12 @@ MarkOwned(names Texts, exclude = List(Text), isUnique = false) Dictionary(Text, 
 			if value + "s" is not in skipped
 				owned(value + "s") = true
 	owned
-IsProjectGeneric(entry TypeEntry, unique Dictionary(Text, Boolean)) Boolean
+IsProjectGeneric(entry TypeEntry, unique Dictionary(Text, Boolean), used = List(Text)) Boolean
 	LinkSignature.IsProjectGeneric(subList, LinkSignature.MarkOwned(("List", "Supply", "None"), isUnique = true))
 	LinkSignature.IsProjectGeneric(subEmpty, LinkSignature.MarkOwned(("List", "Supply", "None"), isUnique = true)) is false
 	if entry.methods.Length is 0 or entry.Name.EndsWith("()")
 		return false
-	for entry.UsedTypes + entry.Name
+	for (used.Length > 0 then used else entry.UsedTypes) + entry.Name
 		if IsOwned(value, unique) is false
 			return false
 	true
@@ -136,9 +136,13 @@ Select(known Dictionary(Text, TypeEntry), baseFiles Texts, exclude Texts, isProj
 	twinned = Mentions.MarkNames(Ambiguous(names))
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
-		isCached = IsCached(value.Value, owned, base, isProject) or isProject and IsProjectGeneric(value.Value, unique)
-		if isCached and PlacedNames.IsApart(value.Value.UsedTypes, twinned) is false
-			kept(value.Key) = value.Value
+		entry = value.Value
+		isPlain = isProject and entry.Name.IndexOf("(") < 0
+		used = isPlain and twinned.Length is 0 then List(Text) else entry.UsedTypes
+		isBase = isPlain or LinkCache.Sample.IsBaseEntry(entry, base, used = used)
+		isOk = IsOwned(entry.Name, owned) and isBase or isProject and IsProjectGeneric(entry, unique, used)
+		if isOk and (twinned.Length is 0 or PlacedNames.IsApart(used, twinned) is false)
+			kept(value.Key) = entry
 	kept
 Keys(known Dictionary(Text, TypeEntry)) Texts
 	LinkSignature.Keys(Dictionary(("a", TypeEntry.HelloLogger))) is ("a")

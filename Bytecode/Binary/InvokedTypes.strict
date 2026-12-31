@@ -17,23 +17,29 @@ Types Texts
 	InvokedTypes((Listed, Spelled)).Types is ("Strict/List(Tag)")
 	mutable types = List(Mutable(Text))
 	for instructions
-		if value.kind is InstructionType.Invoke
-			types = types + Call(value)
-		else if IsMadeList(value)
+		if value.kind is InstructionType.Invoke and value.texts(1) is conversion and value.texts.First.EndsWith(")")
 			types.Add(value.texts.First)
-		else if value.kind is InstructionType.FieldLoad
-			types = types + Read(value)
+		found = value.kind is InstructionType.Invoke then value.texts(2) else (
+			IsMadeList(value) then value.texts.First else value.kind is InstructionType.FieldLoad then ReadOne(value) else ""
+		)
+		if found is not ""
+			types.Add(found)
 	types
-Read(entry InstructionEntry) Texts
-	InvokedTypes(List(InstructionEntry) + Making).Read(Reading) is ("Strict/A/Desk")
-	InvokedTypes(List(InstructionEntry)).Read(Reading).Length is 0
+ReadOne(entry InstructionEntry) Text
+	InvokedTypes(List(InstructionEntry) + Making).ReadOne(Reading) is "Strict/A/Desk"
+	InvokedTypes(List(InstructionEntry)).ReadOne(Reading) is ""
 	if entry.texts.First is "Stacktraces"
-		return List(Text) + "Strict/Stacktrace"
+		return "Strict/Stacktrace"
 	owner = "/" + entry.texts.Last + "("
 	for instructions
 		if value.kind is InstructionType.Invoke and value.texts.First.IndexOf(owner) > 0
-			return List(Text) + value.texts.First.Substring(0, value.texts.First.IndexOf("("))
-	List(Text)
+			return value.texts.First.Substring(0, value.texts.First.IndexOf("("))
+	""
+Read(entry InstructionEntry) Texts
+	InvokedTypes(List(InstructionEntry) + Making).Read(Reading) is ("Strict/A/Desk")
+	InvokedTypes(List(InstructionEntry)).Read(Reading).Length is 0
+	found = ReadOne(entry)
+	found is "" then List(Text) else List(Text) + found
 IsMadeList(entry InstructionEntry) Boolean
 	InvokedTypes.IsMadeList(Rows) and InvokedTypes.IsMadeList(Listed) and InvokedTypes.IsMadeList(Spelled) is false
 	isLoaded = entry.kind is InstructionType.LoadConstantToRegister and entry.texts.Length > 0 and entry.payload(1) is 6

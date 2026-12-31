@@ -56,18 +56,16 @@ SaveProject(cache LinkCache, sourced BinarySources, known Dictionary(Text, TypeE
 	base = cache.Base(files)
 	selected = LinkSignature(files).Select(known, base, excluded, true)
 	needProj = files.Length - base.Length is not 1 and stored < known.Length and stored < selected.Length
-	needShared = selected.Length > 0 and ShouldWrite(files.Length, selected.Length)
+	needShared = selected.Length > 0 and ShouldWrite(files.Length, selected.Length, files, sourced.stamps)
 	if needProj or needShared
 		encoded = EntryNames.EncodeTypes(selected)
-		payload = EntryNames.Flatten(encoded)
 		keys = files + LinkSignature.Keys(selected)
-		lengths = EntryNames.Lengths(encoded)
 		sigs = LinkSignature(files).Sigs(sourced.stamps)
+		data = EntryNames.FlattenBytes(cache.Header(keys, sourced.stamps, EntryNames.Lengths(encoded), sigs), encoded)
+		sealed = data + WholeFile(Path).Mark(data)
 		Directory.Create(root + "/obj")
-		ignore(needProj and WholeFile(cache.CachePath(files, true)).Seal(
-			cache.Header(keys, sourced.stamps, lengths, sigs) + payload
-		) is Error)
-		ignore(needShared and WholeFile(Path).Seal(cache.Header(keys, sourced.stamps, lengths, sigs) + payload) is Error)
+		ignore(needProj and WholeFile(cache.CachePath(files, true)).Write(sealed) is Error)
+		ignore(needShared and WholeFile(Path).Write(sealed) is Error)
 	Phases.Report("Frontend / link cache save", started)
 Save(sourced BinarySources, known Dictionary(Text, TypeEntry), excluded Texts) slow
 	allReady and File(supplyFile).Write("constant Limit = 1\nGo Number\n\t1") is not Error
@@ -90,19 +88,23 @@ Save(sourced BinarySources, known Dictionary(Text, TypeEntry), excluded Texts) s
 	kept = LinkSignature(files).Select(known, LinkCache(root).Base(files), excluded, true)
 	if kept.Length > 0 and ShouldWrite(files.Length, kept.Length)
 		WriteShared(files, sourced.stamps, kept)
-ShouldWrite(fileCount Number, keptCount Number) Boolean slow
+ShouldWrite(fileCount Number, keptCount Number, files = List(Text), stamps = List(Number)) Boolean slow
 	SharedLinks("obj/output/MissingLinks").ShouldWrite(12, 1)
 	bytes = WholeFile(Path).SealedBytes
 	meta = HeaderMeta(bytes)
 	if meta.Length < 4 or keptCount > meta(3)
 		return true
-	fileCount * 2 >= meta(2) and keptCount * 2 >= meta(3) and IsStale(bytes, meta)
-IsStale(bytes Numbers, meta Numbers) Boolean slow
+	fileCount * 2 >= meta(2) and keptCount * 2 >= meta(3) and IsStale(bytes, meta, files, stamps)
+IsStale(bytes Numbers, meta Numbers, files = List(Text), stamps = List(Number)) Boolean slow
 	Sample.IsStale(List(Number), List(Number))
 	if meta.Length < 4
 		return true
 	names = EntryDecoder.Of(bytes.Slice(4, HeaderSize(bytes))).names
-	names.Length < meta(2) or BinarySources(names.Slice(0, meta(2))).Stamped.stamps is not meta.Slice(4, meta(2))
+	if names.Length < meta(2)
+		return true
+	stored = names.Slice(0, meta(2))
+	current = stored is files and stamps.Length is files.Length then stamps else BinarySources(stored).Stamped.stamps
+	current is not meta.Slice(4, meta(2))
 WriteShared(files Texts, stamps Numbers, kept Dictionary(Text, TypeEntry)) slow
 	allReady and File(supplyFile).Write("constant Limit = 1\nGo Number\n\t1") is not Error
 	constant lateFiles = baseTen + extraFile + supplyFile + depFile

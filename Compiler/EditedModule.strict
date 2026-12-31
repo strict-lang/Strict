@@ -38,9 +38,14 @@ Fit(build NativeBuild, text Text) ModuleMemory
 	Sample.Fit(NativeBuild(false), "unsupported: x") is kept
 	started = Process.Elapsed
 	isAsked = IsHosted(build) and memory.IsComparable(base) and (text.StartsWith("module {") or text is Skipped)
-	differing = isAsked then memory.Differing else List(Number)
-	reason = isAsked then Unfit(differing) else "not kept"
-	edited = reason is "" then Edit(differing) else EditedParts(MlirParts.Sample, reason)
+	isSame = isAsked and memory.sections.Length is memory.next.Length
+	differing = isSame then memory.Differing else List(Number)
+	reason = isAsked is false then "not kept" else isSame then Unfit(differing) else ""
+	edited = reason is not "" then EditedParts(
+		MlirParts.Sample, reason
+	) else isSame then Edit(differing) else EditedGlobals(Laid.parts).Apply(
+		EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
+	)
 	note = edited.Refused is "" then "" else ", " + edited.Refused
 	Phases.Report("Host sections (" + differing.Length + " of " + memory.next.Length + " differ" + note + ")", started)
 	edited.Refused is "" then Keep(edited.parts) else memory
@@ -62,11 +67,13 @@ Edit(differing Numbers) EditedParts
 	Sample.Edit(List(Number) + 3).Refused is ""
 	Sample.Edit((3, 4)).parts.ends is (7, 10)
 	reversed.Edit(List(Number) + 3).Refused is "KeptLinesDiffer"
-	globals = Globals(differing)
-	mutable current = Laid.Renewed(Pick(memory.sections, globals), Pick(memory.next, globals))
+	if Globals(differing).Length > 0
+		return EditedGlobals(Laid.parts).Apply(
+			EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
+		)
+	mutable current = Laid
 	for differing
-		isFunction = value is not in globals and current.Refused is ""
-		current = isFunction then current.Swapped(memory.sections(value), memory.next(value)) else current
+		current = current.Refused is "" then current.Swapped(memory.sections(value), memory.next(value)) else current
 	current
 Globals(differing Numbers) Numbers
 	Sample.Globals((2, 3)) is (2)
@@ -126,6 +133,8 @@ Keep(parts MlirParts) ModuleMemory
 Digests Texts
 	Sample.Digests(3) is LinkStamp.Digest(longer)
 	digested.Digests.First is "a" and digested.Digests(3) is LinkStamp.Digest(longer)
+	if memory.digests.Length is memory.sections.Length and memory.sections.Length is not memory.next.Length
+		return EditedDiff(memory.sections, memory.next).Digests(memory.digests)
 	for memory.next
 		memory.IsSame(index) then memory.digests(index) else LinkStamp.Digest(value)
 Stamp Text
