@@ -85,11 +85,7 @@ Overloads(types KnownTypes) List(Scope)
 Spread(changed Texts) Texts
 	Linked.Spread(List(Text) + "A") is ("A", "B", "C")
 	Linked.Spread(List(Text) + "C") is ("C")
-	mutable next = changed
-	for names
-		if value is not in next and HasAny(ConstantLines(shapes(index).lines).Unindented, next)
-			next = next + value
-	next.Length is changed.Length then changed else Spread(next)
+	WordSpread(names, shapes).Of(changed)
 HasAny(lines Texts, targets Texts) Boolean
 	CrossChanges.HasAny(List(Text) + "x + Mock.Go", List(Text) + "Mock")
 	CrossChanges.HasAny(List(Text) + "x + Mocking.Go(Hammock)", List(Text) + "Mock") is false
@@ -135,6 +131,12 @@ MarkTouched(changed Numbers, spread Texts) Booleans
 	Writing.MarkTouched(List(Number) + 0, List(Text) + "File") is (true, false, false)
 	for shapes
 		index is in changed or HasAny(value.lines, spread)
+IsWide(changed Numbers) Boolean
+	Linked.IsWide(List(Number) + 2) and Linked.IsWide(List(Number) + 0) is false
+	CrossChanges(List(Text) + "A", Linked.shapes).IsWide(List(Number) + 0)
+	if names.Length is not shapes.Length
+		return true
+	MarkTouched(changed, Spread(Select(changed))).Count(true) * 2 > shapes.Length
 PartialMembers(inferring Inferring, folders FolderTypes, old TypeInference, touched Booleans) List(Scope)
 	Writing.PartialMembers(Inferring.Writing, WritingFolder, Inferring.Writing.Raw, (true, false, false)).Length is 3
 	positions = folders.Positions(names)

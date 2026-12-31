@@ -201,7 +201,8 @@ Delta(old TypeInference, changed Numbers) TypeInference
 	Writing.Delta(Writing.Refine(Writing.Raw), List(Number) + 0) is Writing.Refine(Writing.Raw)
 	remade.Delta(Aliased.Refine(Aliased.Raw), List(Number) + 0) is remade.Refine(remade.Raw)
 	counted.Delta(passing.Refine(passing.Raw), List(Number) + 2) is counted.Refine(counted.Raw)
-	RefineChanged(Renew(old, changed), old, changed)
+	isWide = CrossChanges(old.types.names, shapes).IsWide(changed)
+	isWide then Refine(Raw) else RefineChanged(Renew(old, changed), old, changed)
 Renew(old TypeInference, changed Numbers) TypeInference
 	Writing.Renew(Writing.Raw, List(Number) + 0) is Writing.Raw
 	remade.Renew(Aliased.Raw, List(Number) + 0) is remade.Raw
