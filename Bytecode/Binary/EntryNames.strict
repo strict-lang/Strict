@@ -49,3 +49,14 @@ Flatten(blocks List(Numbers)) Numbers
 	EntryNames.Flatten(((1, 2), (3, 4, 5))) is (1, 2, 3, 4, 5)
 	for block, item in blocks, block
 		item
+FlattenBytes(header Numbers, blocks List(Numbers)) Bytes
+	EntryNames.FlattenBytes((1, 2), List(Numbers) + (3, 4)) is (Byte(1), Byte(2), Byte(3), Byte(4))
+	ToBytes(header) + FlattenBlockBytes(blocks)
+ToBytes(numbers Numbers) Bytes
+	EntryNames.ToBytes((1, 2)) is (Byte(1), Byte(2))
+	for numbers
+		Byte(value)
+FlattenBlockBytes(blocks List(Numbers)) Bytes
+	EntryNames.FlattenBlockBytes(List(Numbers) + (3, 4)) is (Byte(3), Byte(4))
+	for block, item in blocks, block
+		Byte(item)

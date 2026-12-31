@@ -153,14 +153,16 @@ KeptCount(known Dictionary(Text, TypeEntry), files Texts, exclude Texts, isProje
 	Sample.KeptCount(Dictionary(("App/Other/Supply:", subEntry)), FileCompiler.Logging, List(Text)) is 0
 	Sample.KeptCount(textList, FileCompiler.Logging + "./List.strict", List(Text), true) is 1
 	LinkSignature(files).Select(known, Base(files), exclude, isProject).Length
-IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = TypeSource.Root) Boolean
+IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = TypeSource.Root, used = List(Text)) Boolean
 	Sample.IsBaseEntry(sampleLogger, sampleShorts)
 	Sample.IsBaseEntry(textListEntry, Mentions.MarkNames(("List", "Text")))
 	Sample.IsBaseEntry(textsListEntry, LinkSignature.MarkOwned(("List", "Text")))
 	Sample.IsBaseEntry(textsListEntry, LinkSignature.MarkOwned(("List", "Text"), List(Text) + "Text")) is false
 	Sample.IsBaseEntry(subEntry, Mentions.MarkNames(("Supply", "Number"))) is false
 	Sample.IsBaseEntry(TypeEntry(sampleLogger, Name = "Strict/Project/Logger"), sampleShorts, "C:/s") is false
-	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
+	Sample.IsBaseEntry(sampleLogger, sampleShorts, ".", List(Text) + "Strict/TextWriter")
+	items = (used.Length > 0 then used else entry.UsedTypes) + entry.Name
+	for item, part in items, item.Replace("(", ",").Replace(")", "").Split(",")
 		trimmed = part.Trim
 		isRoot = baseRoot is not "." or trimmed.LastIndexOf("/") < strictPrefix.Length
 		isStrict = trimmed.StartsWith(strictPrefix) and isRoot and trimmed.StartsWith(TypeEntry.OwnFolder) is false

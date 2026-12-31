@@ -1,0 +1,128 @@
+has sections Texts
+has next Texts
+constant maxLookahead = 128
+constant funcStart = "  func.func "
+constant llvmStart = "  llvm.func "
+constant closeBrace = "}"
+constant Sample = EditedDiff(("a", "b", "c", closeBrace), ("a", "b2", "c", "d", closeBrace))
+constant baseFn = Text.Combine(MlirSplit.CallingFunction, "\n")
+constant localGlobalOld = "  llvm.mlir.global internal constant @sA_2(\"x\\00\") : !llvm.array<2 x i8>"
+constant localGlobalNew = "  llvm.mlir.global internal constant @sA_4(\"x\\00\") : !llvm.array<2 x i8>"
+Prefix Number
+	Sample.Prefix is 1
+	limit = sections.Length.Minimum(next.Length)
+	for limit
+		if sections(index) is not next(index)
+			return index
+	limit
+Suffix(prefix Number) Number
+	Sample.Suffix(1) is 1
+	limit = (sections.Length - prefix).Minimum(next.Length - prefix)
+	for limit
+		if sections(sections.Length - 1 - index) is not next(next.Length - 1 - index)
+			return index
+	limit
+MatchIn(lines Texts, start Number, limit Number, target Text) Number
+	Sample.MatchIn(("a", "b", "c"), 1, 3, "c") is 1
+	Sample.MatchIn(("a", "b", "c"), 1, 3, "z") is Number.NotFound
+	for Range(start, limit.Minimum(start + maxLookahead))
+		if lines(value) is target
+			return value - start
+	Number.NotFound
+Step(sPos Number, nPos Number, sEnd Number, nEnd Number) Numbers
+	Sample.Step(1, 1, 3, 4) is (2, 2)
+	if sPos + 1 < sEnd and nPos + 1 < nEnd and sections(sPos + 1) is next(nPos + 1)
+		return (sPos + 1, nPos + 1)
+	inNext = nPos + 1 < nEnd then MatchIn(next, nPos + 1, nEnd, sections(sPos)) else Number.NotFound
+	inOld = sPos + 1 < sEnd then MatchIn(sections, sPos + 1, sEnd, next(nPos)) else Number.NotFound
+	if inNext >= 0 and (inOld < 0 or inNext <= inOld)
+		return (sPos, nPos + 1 + inNext)
+	inOld >= 0 then (sPos + 1 + inOld, nPos) else (sPos + 1, nPos + 1)
+Digests(oldDigests Texts) Texts
+	Sample.Digests(("d0", "d1", "d2", "d3")).Length is 5
+	Sample.Digests(("d0", "d1", "d2", "d3")).First is "d0"
+	Sample.Digests(("d0", "d1", "d2", "d3")).Last is "d3"
+	prefix = Prefix
+	suffix = Suffix(prefix)
+	head = oldDigests.Slice(0, prefix)
+	tail = oldDigests.Slice(sections.Length - suffix, suffix)
+	head + MidDigests(oldDigests, prefix, suffix) + tail
+MidDigests(oldDigests Texts, prefix Number, suffix Number) Texts
+	Sample.MidDigests(("d0", "d1", "d2", "d3"), 1, 1).Length is 3
+	sEnd = sections.Length - suffix
+	mutable result = List(Mutable(Text))
+	mutable pos = (prefix, prefix)
+	for as long as pos.Last < next.Length - suffix
+		isMatch = pos.First < sEnd and sections(pos.First) is next(pos.Last)
+		step = isMatch then (pos.First + 1, pos.Last + 1) else NextStep(pos.First, pos.Last, sEnd)
+		if isMatch or step.Last > pos.Last
+			result.Add(isMatch then oldDigests(pos.First) else LinkStamp.Digest(next(pos.Last)))
+		pos = isMatch is false and step.Last > pos.Last + 1 then (pos.First, pos.Last + 1) else step
+	result
+NextStep(sPos Number, nPos Number, sEnd Number) Numbers
+	Sample.NextStep(1, 1, 3) is (2, 2)
+	nEnd = next.Length - Suffix(Prefix)
+	sPos < sEnd then Step(sPos, nPos, sEnd, nEnd) else (sPos, nEnd)
+Collect(prefix Number, suffix Number) List(Texts)
+	EditedDiff(
+		("module {", localGlobalOld, closeBrace), ("module {", localGlobalNew, closeBrace)
+	).Collect(1, 1).First.Length is 0
+	sEnd = sections.Length - suffix
+	nEnd = next.Length - suffix
+	mutable items = (List(Text), List(Text))
+	mutable newPos = List(Number)
+	mutable pos = (prefix, prefix)
+	for as long as pos.First < sEnd or pos.Last < nEnd
+		isMatch = pos.First < sEnd and pos.Last < nEnd and sections(pos.First) is next(pos.Last)
+		step = isMatch then (pos.First + 1, pos.Last + 1) else CollectStep(pos.First, pos.Last, sEnd, nEnd)
+		items = isMatch then items else (
+			items.First + sections.Slice(pos.First, step.First - pos.First),
+			items.Last + next.Slice(pos.Last, step.Last - pos.Last)
+		)
+		newPos = isMatch then newPos else newPos + IndexRange(pos.Last, step.Last)
+		pos = step
+	SplitChanges(items.First, items.Last, newPos)
+CollectStep(sPos Number, nPos Number, sEnd Number, nEnd Number) Numbers
+	Sample.CollectStep(1, 1, 3, 4) is (2, 2)
+	sPos < sEnd and nPos < nEnd then Step(sPos, nPos, sEnd, nEnd) else (sEnd, nEnd)
+IndexRange(first Number, finish Number) Numbers
+	Sample.IndexRange(2, 4) is (2, 3)
+	for Range(first, finish)
+		value
+SplitChanges(oldItems Texts, newItems Texts, newPos Numbers) List(Texts)
+	Sample.SplitChanges(List(Text) + "a", List(Text) + "b", List(Number) + 1).Length is 0
+	Sample.SplitChanges(List(Text) + baseFn, List(Text) + localGlobalNew, List(Number) + 1).Length is 5
+	if AreAllSwappable(oldItems) is false or AreAllSwappable(newItems) is false
+		return List(Texts)
+	(Pick(oldItems, true), Pick(newItems, true), Pick(oldItems, false), Pick(newItems, false), Anchors(newItems, newPos))
+AreAllSwappable(items Texts) Boolean
+	Sample.AreAllSwappable(List(Text) + baseFn + localGlobalOld)
+	Sample.AreAllSwappable(List(Text) + "bad") is false
+	for items
+		if IsFunction(value) is false and IsGlobal(value) is false
+			return false
+	true
+Pick(items Texts, wantFunc Boolean) Texts
+	Sample.Pick(List(Text) + baseFn + localGlobalOld, true).Length is 1
+	Sample.Pick(List(Text) + baseFn + localGlobalOld, false).Length is 1
+	for items
+		if wantFunc then IsFunction(value) else IsGlobal(value)
+			value
+Anchors(items Texts, newPos Numbers) Texts
+	Sample.Anchors(List(Text) + localGlobalNew, List(Number) + 1) is ("c")
+	for items
+		if IsGlobal(value)
+			AnchorOf(newPos(index), items)
+AnchorOf(pos Number, newItems Texts) Text
+	Sample.AnchorOf(1, List(Text) + "b2") is "c"
+	for Range(pos + 1, next.Length)
+		line = next(value)
+		if line is not in newItems
+			return line.Split("\n").First
+	""
+IsFunction(line Text) Boolean
+	EditedDiff.IsFunction(baseFn) and EditedDiff.IsFunction("module {") is false
+	line.EndsWith(closeBrace) and (line.StartsWith(funcStart) or line.StartsWith(llvmStart))
+IsGlobal(line Text) Boolean
+	EditedDiff.IsGlobal(localGlobalOld) and EditedDiff.IsGlobal("module {") is false
+	line.StartsWith(MlirSplit.Visible) and line.IndexOf("\n") < 0
