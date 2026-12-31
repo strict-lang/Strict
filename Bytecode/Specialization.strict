@@ -152,11 +152,13 @@ IsPlain(owner Text) Boolean
 	Plain.IsPlain("Strict/Wrapped(Halver)") is false
 	Plain.IsPlain("Wrapped") is false
 	Plain.IsPlain("Strict/Halver(Number)") is false
-	Plain.IsPlain("Halver")
+	Plain.IsPlain("Halver") and Plain.IsPlain("List(List(Text, Number))") is false
 	traited.IsPlain("Many") is false
 	short = TypeEntry.ShortName(owner)
-	members = Text.Combine(values.target.types.MembersOf(short).types)
-	values.target.types.BaseName(short) is short and members.IndexOf(TypeName.Generic) < 0
+	base = values.target.types.BaseName(short)
+	members = Text.Combine(values.target.types.MembersOf(base).types)
+	isOpened = base is not in (TypeName.List, TypeName.Dictionary) and TypePaths(values.inference).Value(short) is short
+	members.IndexOf(TypeName.Generic) < 0 and (base is short or isOpened)
 IsGeneric(type Text) Boolean
 	Plain.IsGeneric("Wrapped")
 	Plain.IsGeneric("Halver") is false

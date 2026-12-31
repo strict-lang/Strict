@@ -35,7 +35,7 @@ constant chosen = "either is Number then either else either is Text then 1 else 
 constant ToText = Node(NodeKind.Binary, "to", (NoNode, Node(NodeKind.Identifier, "Text")))
 constant Pairs = Parser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
 constant Typed = Parser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse
-constant hashing = TypeInference(KnownTypes(("Hash", "B"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(("from", "from types"), ("generic", "Generic")), KnownTypes.NoMembers)), NoShapes)
+constant Hashing = TypeInference(KnownTypes(("Hash", "B"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(("from", "from types"), ("generic", "Generic")), KnownTypes.NoMembers)), NoShapes)
 constant pairScaling = Scope(("Scaled", "Scaled types", "Scaled", "Scaled types", "Scaled", "Scaled types", "Scaled", "Scaled types"), ("factor", "Number", "other", "Other", "factor,offset", "Number,Number", "other,offset", "Other,Number"))
 constant Scaling = TypeInference(KnownTypes(List(Text) + "Pair", List(Scope) + NoShape, List(Scope) + Scope(("Scaled", "Scaled", "Scaled", "Scaled"), ("Pair", "Number", "Pair", "Number")), List(Scope) + pairScaling), List(Scope) + NoShape)
 constant Paired = Scope(List(Text) + "p", List(Text) + "Pair")
@@ -173,7 +173,7 @@ Call(node Node, scope Scope, current Scope) Text
 		NoShape,
 		NoShape
 	) is "Dictionary(Text, Number or Text)"
-	hashing.Call(Node(NodeKind.Call, "Hash", Node(NodeKind.Number, "5")), NoShape, NoShape) is "Hash(Number)"
+	Hashing.Call(Node(NodeKind.Call, "Hash", Node(NodeKind.Number, "5")), NoShape, NoShape) is "Hash"
 	isOwn = node.text is in ConstantCalls.Built and current.TypeOf(node.text) is not ""
 	isBuilt = isOwn is false or ConstantCalls(value).IsConstructor(node, scope, current)
 	instances = Instantiation(types)
@@ -183,7 +183,7 @@ Call(node Node, scope Scope, current Scope) Text
 		return node.children.Length is 2 then ConstructedType(node) else instances.Plural(ConstructedType(node.children(0)))
 	if node.text is TypeName.Mutable and node.children.Length is 1
 		return TypeOf(node.children(0), scope, current)
-	instantiated = instances.Name(node, value, scope, current)
+	instantiated = TypePaths(value).Value(instances.Name(node, value, scope, current))
 	overloaded = instantiated is "" then Overloads(types).CheckReturn(node, value, scope, current) else instantiated
 	called = overloaded is "" then CallType(node.text, scope, current) else overloaded
 	called is unknown then HiddenType(value).Place(node, IdentifierType(node.text, scope, current)) else called
@@ -229,7 +229,7 @@ MemberCallType(node Node, scope Scope, current Scope) Text
 	if node.Kind is methodCall and node.children(0).Kind is "Type" and instanceType.Split("/").Last is node.text
 		plain = Node(NodeKind.Call, node.text, node.children.Slice(1, node.children.Length - 1))
 		pathed = Instantiation(types).Name(Node(plain.Kind, instanceType, plain.children), value, scope, current)
-		built = node.text is in ConstantCalls.Built then Call(plain, scope, current) else pathed
+		built = node.text is in ConstantCalls.Built then Call(plain, scope, current) else TypePaths(value).Value(pathed)
 		return built is "" then instanceType else built
 	precedence = node.Kind is NodeKind.MethodCall then Node(NodeKind.Binary, node.text).Precedence else 0
 	methods = types.MethodsOf(instanceType)

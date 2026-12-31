@@ -27,6 +27,7 @@ constant Seeded = TypePaths(
 		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	)
 )
+constant made = Parser(Tokenizer("Hash(5)").Tokens).Parse
 constant seedCall = Parser(Tokenizer("Seed(1)").Tokens).Parse
 constant None = KnownTypes.NoMembers
 constant scaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
@@ -63,6 +64,38 @@ TakesValue(type Text) Boolean
 	types = inference.types
 	isUnfilled = types.IsKnown(type) and types.MembersOf(type).names.Length is 0 and types.MethodsOf(type).names.Length > 0
 	isUnfilled is false or types.ParameterScope(type).TypeOf("from types") is not ""
+Value(kind Text) Text
+	TypePaths(TypeInference.Hashing).Value("Hash(Number)") is "Hash"
+	TypePaths(TypeInference.Hashing).Value("A/Hash(List(Text, Number))") is "A/Hash"
+	Sample.Value("Item") is "Item" and Sample.Value("") is ""
+	TypePaths(Instantiation.Inferring).Value("Couple(Text, Number)") is "Couple(Text, Number)"
+	base = kind.Split("(").First
+	instances = Instantiation(inference.types)
+	for inference.types.MembersOf(base).types
+		if instances.IsGeneric(value) or TypeName.Generic is in value
+			return kind
+	base
+Making(node Node, scope Scope, current Scope) Text
+	TypePaths(TypeInference.Hashing).Making(made, None, None) is "Hash(Number)"
+	TypeInference.Hashing.TypeOf(made, None, None) is "Hash"
+	Sample.Making(Parser(Tokenizer("Item(1)").Tokens).Parse, None, None) is "Item"
+	constant placed = Node(NodeKind.MethodCall, "Hash", (Node(NodeKind.Type, "Hash"), Node(NodeKind.Number, "5")))
+	TypePaths(TypeInference.Hashing).Making(placed, None, None) is "Hash(Number)"
+	TypeInference.Hashing.TypeOf(placed, None, None) is "Hash"
+	isPlaced = node.Kind is NodeKind.MethodCall and node.children(0).Kind is NodeKind.Type
+	rest = isPlaced then node.children.Slice(1, node.children.Length - 1) else node.children
+	call = isPlaced then Node(NodeKind.Call, node.children(0).text, rest) else node
+	kind = call.Kind is not NodeKind.Call then "" else Instantiation(inference.types).Name(call, inference, scope, current)
+	kind is "" then inference.TypeOf(node, scope, current) else kind
+Own(node Node, type Text, scope Scope, current Scope) Text
+	TypePaths(TypeInference.Hashing).Own(made, "Hash(Number)", None, None) is "Hash(Number)"
+	TypePaths(TypeInference.Hashing).Own(made, "Hash(Text)", None, None) is "Hash"
+	Sample.Own(made, "Item", None, None) is "Item"
+	base = Value(type)
+	mutable kinds = List(Mutable(Text))
+	for base is type then List(Node) else node.children
+		kinds.Add(Composition.Widen(inference.TypeOf(value, scope, current)))
+	base + "(" + Text.Combine(kinds) + ")" is type then type else base
 Slash(node Node, scope Scope, current Scope) Node
 	Sample.Slash(Parser(Tokenizer("A/Item.Zero").Tokens).Parse, None, None).Kind is NodeKind.Member
 	Sample.Slash(Parser(Tokenizer("Ben/A/Item(1)").Tokens).Parse, None, None).Kind is NodeKind.MethodCall

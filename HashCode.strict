@@ -14,6 +14,8 @@ from(generic)
 		else (generic to HashCode).number
 Combine(elements Generic) Number
 	HashCode((1, 2)).Combine((3, 4)) is 97
+	HashCode("Benja").Combine(1) is 0 and HashCode("Benja").Combine(3) is 33
+	HashCode(5).Combine((1, 2)) is 33 and HashCode((1, 2)).Combine("ab") is 3105
 	mutable hash = 0
 	for elements
 		hash = (hash * Multiplier + HashCode(value).number) % UnsignedRange

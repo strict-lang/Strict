@@ -1,0 +1,11 @@
+has inner Any
+Tell(other Generic) Text
+	OpenHolder(5).Tell("ab") is "5 ab" and OpenHolder("ab").Tell(5) is "ab 5"
+	(inner to Text) + " " + other
+Largest(elements Generic) Number
+	OpenHolder("ab").Largest((3, 4)) is 4 and OpenHolder(5).Largest((7, 4)) is 7
+	OpenHolder((1, 2)).Largest(4) is 3
+	mutable most = 0
+	for elements
+		most = most.Maximum(value)
+	most

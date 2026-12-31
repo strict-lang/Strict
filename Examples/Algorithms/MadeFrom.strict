@@ -1,0 +1,25 @@
+has number
+from(generic)
+	MadeFrom(5).number is 5 and MadeFrom("abc").number is 3 and MadeFrom((1, 2)).number is 3
+	if generic is
+		Number then generic
+		Text then Sum((generic.Length, 0))
+		else Sum(generic)
+Sum(elements Generic) Number
+	MadeFrom("abc").Sum((3, 4)) is 7 and MadeFrom((1, 2)).Sum(4) is 6
+	MadeFrom(5).Sum((3, 4)) is 7 and MadeFrom.Sum(4) is 6
+	mutable sum = 0
+	for elements
+		sum = sum + value
+	sum
+Tell(given Generic) Text
+	MadeFrom(5).Tell("ab") is "5 ab" and MadeFrom("ab").Tell(7) is "2 7"
+	number + " " + given
+Both(word Text) Text
+	MadeFrom.Both("abc") is "3 abc 5 8 true"
+	made = MadeFrom(word)
+	made.Tell(word) + " " + MadeFrom(5).Tell(made.Sum((3, 5))) + " " + (MadeFrom(3) is made)
+Row(word Text, count Number) Numbers
+	MadeFrom.Row("abc", 5) is (3, 5, 7)
+	for (MadeFrom(word), MadeFrom(count), MadeFrom((3, 4)))
+		value.number

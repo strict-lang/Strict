@@ -305,17 +305,18 @@ Owner(node Node, block CodeBlock) Text
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "A or List(B)")) is "Any"
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "List(A or B)")) is "List(A or B)"
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "List(A, B)")) is "List(A, B)"
+	paths = TypePaths(inference)
 	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 		receiver = TypeOf(node.children(0), block)
 		outside = receiver.EndsWith(")") then receiver.Split("(").First else receiver
 		owner = node.text is in ("Key", "Value") then receiver else Composition.Widen(receiver)
-		built = receiver.Split("/").Last is node.text then TypeOf(node, block) else ""
+		built = receiver.Split("/").Last is node.text then paths.Making(node, block.scope, methods) else ""
 		return outside.IndexOf(orText) > 0 then "Any" else built.StartsWith(receiver + "(") then built else owner
 	isOwnMethod = methods.TypeOf(node.text) is not ""
-	instance = TypeOf(node, block)
+	instance = paths.Making(node, block.scope, methods)
 	if inference.types.IsKnown(node.text) and not isOwnMethod
 		return instance.StartsWith(node.text + "(") then instance else node.text
-	target.TypeName
+	paths.Own(node, target.TypeName, block.scope, methods)
 Elements ListCodegen
 	Plain.Variable(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty.Declare("Error", "Text")).instructions.Length is 1
 	Plain.Call(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Length is 2
