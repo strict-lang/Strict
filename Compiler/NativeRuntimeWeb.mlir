@@ -609,7 +609,7 @@
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
     return %empty : f64
   }
-  llvm.func @time(!llvm.ptr) -> i64
+  llvm.func @getentropy(!llvm.ptr, i32) -> i32
   llvm.func @clock_gettime(i32, !llvm.ptr) -> i32
   func.func private @strict_clock() -> f64 {
     %monotonic = arith.constant 1 : i32
@@ -683,14 +683,14 @@
     %seconds = arith.addf %wholeFloat, %fraction : f64
     return %seconds : f64
   }
+  // the stack of every page lies at the same address and the clock has whole milliseconds, so the seed comes from the browser
   func.func private @strict_random_seed() -> i64 {
-    %null = llvm.mlir.zero : !llvm.ptr
-    %now = llvm.call @time(%null) : (!llvm.ptr) -> i64
     %one = arith.constant 1 : i64
+    %bytes = arith.constant 8 : i32
     %slot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
-    %address = llvm.ptrtoint %slot : !llvm.ptr to i64
-    %mixed = arith.xori %now, %address : i64
-    return %mixed : i64
+    %filled = llvm.call @getentropy(%slot, %bytes) : (!llvm.ptr, i32) -> i32
+    %seed = llvm.load %slot : !llvm.ptr -> i64
+    return %seed : i64
   }
   // File.Delete removes the file, other processes lock a new one at that path
   func.func private @strict_file_unlocked(%path: f64) {

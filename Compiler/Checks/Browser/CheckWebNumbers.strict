@@ -3,6 +3,7 @@ constant seconds = 240
 constant runSeconds = 30
 constant folderBase = "obj/output/NumberCheck"
 constant onWeb = " on the web"
+constant passed = "CheckWebNumbers passed: huge numbers mix as in the VM, endless calls end, every page draws other numbers"
 constant overflow = "Error: StackOverflow"
 constant source = (
 	"has logger",
@@ -24,6 +25,9 @@ constant source = (
 	"\t\tlogger.Log(\"mixed \" + Mix(value))",
 	"\tlogger.Log(\"deep \" + Deepen(1000))"
 )
+constant drawnText = "drawn "
+constant drawing = "\tlogger.Log(\"drawn \" + 1000000000.Random)"
+constant repeated = "WebRandomRepeats: two pages of one second drew "
 constant ending = "\tlogger.Log(\"end \" + Deepen(Depth to Number))"
 Run Number
 	nodes = Directory.Directories("Tools/emsdk/node")
@@ -35,17 +39,28 @@ Run Number
 	Directory.Delete(folder)
 	if found is not ""
 		return Error(found + " with " + CheckTests.Tool)
-	logger.Log("CheckWebNumbers passed: huge numbers mix the same on the web, endless calls end with an Error")
+	logger.Log(passed)
 	0
 Compare(folder Text, node Text) Text slow
 	Directory.Create(folder)
 	File(folder + CheckWeb.MainFile).Write(source)
 	expected = Process.RunTool(CheckTests.Tool, "run \"" + folder + CheckWeb.MainFile + "\"", seconds)
-	File(folder + CheckWeb.MainFile).Write(source + ending)
+	File(folder + CheckWeb.MainFile).Write(source + drawing + ending)
 	built = Process.RunTool(Intermediates.Shell, CheckWeb.BuildCmd(folder), seconds)
 	if expected.exitCode is not 0 or built.exitCode is not 0
 		return "WebNumbersNotBuilt: " + CheckWebLoops.Join(expected) + built.Output + built.error
-	Judge(expected.Output, Process.RunTool(node, CheckWebLoops.Runner + folder + CheckWebLoops.Page, runSeconds))
+	page = CheckWebLoops.Runner + folder + CheckWebLoops.Page
+	ran = Process.RunTool(node, page, runSeconds)
+	judged = Judge(expected.Output, ran)
+	judged is "" then Repeats(ran.Output, Process.RunTool(node, page, runSeconds).Output) else judged
+Repeats(first Text, second Text) Text
+	CheckWebNumbers.Repeats("deep 1\ndrawn 5\n", "deep 1\ndrawn 6\n") is ""
+	CheckWebNumbers.Repeats("deep 1\ndrawn 5\n", "deep 1\ndrawn 5\n") is repeated + "5"
+	CheckWebNumbers.Repeats("deep 1\n", "deep 1\n") is "NothingDrawn: deep 1"
+	if drawnText is not in first
+		return "NothingDrawn: " + first.Trim
+	drawn = first.Split(drawnText).Last.Trim
+	drawn is second.Split(drawnText).Last.Trim then repeated + drawn else ""
 Judge(expected Text, ran ProcessResult) Text
 	CheckWebNumbers.Judge("deep 1", ProcessResult(1, "deep 1\n", overflow + ", x")) is ""
 	CheckWebNumbers.Judge("deep 1", ProcessResult(1, "deep 2\n", overflow)).EndsWith("deep 2 on the web")
@@ -53,4 +68,4 @@ Judge(expected Text, ran ProcessResult) Text
 	printed = ran.Output + "\n" + ran.error
 	if overflow is not in printed
 		return "NoStackOverflow: " + printed
-	CheckWebLoops.Differing(expected, printed.Split(overflow).First, onWeb)
+	CheckWebLoops.Differing(expected, printed.Split(overflow).First.Split(drawnText).First, onWeb)
