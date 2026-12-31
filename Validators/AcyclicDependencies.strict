@@ -18,7 +18,7 @@ Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text)).Length is 0
 	if folders.Length is 0
 		return List(ValidationIssue)
-	key = Key(folders) + "\n#joined"
+	key = Key(folders) + "\n#plurals"
 	stamp = File(folders.First + "/obj/Cycles.stamp")
 	text = stamp.Exists then stamp.ReadText else ""
 	if text.StartsWith(key)
@@ -98,7 +98,7 @@ ArePackagesMade Boolean slow
 		"has glyph Glyph", counted, counted, counted, counted, counted
 	))
 	isAlike and IsPlaced((Alike.Last, Round.First, Round(1), Round.Last), ("Replay", "First", "Second", "Third"), (
-		Text.Combine(ranked, "\n"), "has second Second", "has third Third", "has first First"
+		Text.Combine(ranked, "\n"), "has second Second", "has thirds", "has first First"
 	))
 IsPlaced(folders Texts, names Texts, texts Texts) Boolean slow
 	AcyclicDependencies.IsPlaced(List(Text) + (cycled + "Placed"), List(Text) + "Lone", List(Text) + counted)
@@ -118,12 +118,20 @@ EdgeKeys(file Text, pool SourcePool, base Texts, owned Dictionary(Text, Boolean)
 	rule.EdgeKeys(vector, both, numbers, Mentions.MarkNames(List(Text) + vector)).Length is 0
 	source = Path(file).PathOnly.text
 	names = Used(file)
-	matches = pool.Matches(names, file, SourceFiles(".").Packages(file, true))
 	choice = TypeChoice(File(file).ReadLines, base)
-	for Meant(choice, pool.Choose(matches, file, base))
+	chosen = pool.Choose(pool.Matches(names, file, SourceFiles(".").Packages(file, true)), file, base)
+	plurals = names - ResolveCheck.TypeNames(chosen)
+	for Meant(choice, chosen)
 		target = Path(value).PathOnly.text
-		if target is not source and value is in owned and ResolveCheck.TypeName(value) is in names
+		short = ResolveCheck.TypeName(value)
+		isUsed = short is in names or IsListed(short + "s", plurals, choice.lines)
+		if target is not source and value is in owned and isUsed
 			source + "->" + target
+IsListed(plural Text, plurals Texts, lines Texts) Boolean
+	AcyclicDependencies(".").IsListed("Ranks", ("Rank", "Ranks"), ranked)
+	AcyclicDependencies(".").IsListed("Ranks", List(Text) + "Rank", ranked) is false
+	AcyclicDependencies(".").IsListed("AllRanks", List(Text) + "AllRanks", ranked) is false
+	plural is in plurals and plural is not in TypeShape(lines).MethodScope.names
 Meant(choice TypeChoice, chosen Texts) Texts
 	AcyclicDependencies(".").Meant(TypeChoice(List(Text)), ("./Auth/Account.strict", "./Ui/Account.strict")).Length is 0
 	AcyclicDependencies(".").Meant(TypeChoice(List(Text)), List(Text) + "./Auth/Login.strict").Length is 1
