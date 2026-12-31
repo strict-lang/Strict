@@ -300,9 +300,13 @@ IsSafeBorrowUse(useAt Number, valReg Number, reloadAt Number, allowStore Boolean
 	if entry.kind is InstructionType.FieldLoad
 		return entry.payload(1) is valReg and IsScalarAt(useAt + 1, entry.payload(0))
 	if allowStore and entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is valReg
-		return IsLocalConsumed(useAt, entry.texts(0), reloadAt)
+		return IsLocalConsumed(useAt, entry.texts(0), reloadAt) or DictionarySteps(function).IsConditionalConsumed(
+			useAt,
+			entry.texts(0),
+			reloadAt
+		)
 	if entry.kind is not InstructionType.Invoke
-		return false
+		return entry.kind is InstructionType.Add and DictionarySteps(function).IsBorrowedAdd(useAt, valReg, reloadAt)
 	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
 	returned is in scalarOutcomes or returned is not TypeName.Text and FreshSlots(function).IsCall(useAt, 0)
 IsScalarAt(at Number, register Number) Boolean

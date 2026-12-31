@@ -93,9 +93,31 @@ Adder Text
 	ListOperators(LoopSamples.Listed, 4).Adder is "strict_list_add"
 	appended = Appended(function, position)
 	if appended.IsOwned is false
-		return "strict_list_add"
+		return BorrowedAdder
 	base = appended.Seed is "" then owned else strictListAddSeeded
 	IsNumbers(function.method.instructions(position).payload(1)) and HasSlots is false then base + numberSuffix else base
+BorrowedAdder Text
+	ListOperators(LoopSamples.Listed, 4).BorrowedAdder is "strict_list_add"
+	ListOperators(DictionarySteps.DirectAppend, 6).BorrowedAdder is "strict_list_add_borrowed_number"
+	ListOperators(DictionarySteps.DiffKeyAppend, 5).BorrowedAdder is "strict_list_add"
+	ListOperators(DictionarySteps.LeakedAppend, 4).BorrowedAdder is "strict_list_add"
+	entry = function.method.instructions(position)
+	steps = DictionarySteps(function)
+	setAt = entry.kind is InstructionType.Add and entry.payload(1) is not entry.payload(2) then steps.SetTargetAt(
+		position,
+		entry.payload(3),
+		function.method.instructions.Length
+	) else -1
+	dictName = setAt >= 0 then steps.StoredDictionary(setAt) else ""
+	matched = dictName is not "" and Ownership(function).IsOwned(dictName) then steps.IsMatchedGet(
+		position,
+		entry.payload(1),
+		setAt,
+		dictName
+	) else false
+	if matched is false
+		return "strict_list_add"
+	IsNumbers(entry.payload(1)) then "strict_list_add_borrowed_number" else "strict_list_add_borrowed"
 HasSlots Boolean
 	ListOperators(Mixed, 2).HasSlots is false
 	ListOperators(Slotted, 4).HasSlots

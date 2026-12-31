@@ -9,6 +9,14 @@ constant stationKey = "verylongstationname17"
 constant grownCount = 36
 constant copyCount = 64
 constant firstHeldKey = "held_0"
+constant walkedCount = 12
+constant expectedWidthSum = 62
+constant tombstoneSize = 30
+constant removedCount = 20
+constant replacedValue = 55
+constant deletedKey = 22
+constant originalFiveValue = 50
+constant tombstoneSliceText = "((20, 200), (21, 210), (23, 230), (24, 240), (25, 250), (26, 260), (27, 270), (28, 280), (29, 290), (5, 55))"
 IsPairListFallbackKept Boolean
 	CheckDictionaryFallback.IsPairListFallbackKept
 	mutable dict = Dictionary((1, 5), (2, 6))
@@ -126,3 +134,43 @@ IsPairAndFlatKeysKept Boolean
 	zeroFlatOk = flats(Matrix.Translation(Vector3(0, 1, 2))) is 64
 	nanOk = nanPair is not in withNan and withNan.Length is 10 and nanFlat is not in flatNan and flatNan.Length is 10
 	zeroPairOk and zeroFlatOk and nanOk
+IsOwnedWalkAndTypeValueSetKept Boolean
+	CheckDictionaryFallback.IsOwnedWalkAndTypeValueSetKept
+	mutable walked = Dictionary(Text, Size)
+	for walkedCount
+		walked(index % 4 is 0 then firstKey else firstHeldKey + index) = Size(index, 2)
+	mutable widthSum = 0
+	for walked
+		widthSum = widthSum + value.Value.Width
+	mutable mutated = Dictionary((firstKey, 1), (middleKey, 2))
+	for mutated
+		mutated.Remove(middleKey)
+	widthSum is expectedWidthSum and mutated.Length is 1 and mutated(firstKey) is 1
+IsOwnedTombstoneRemoveKept Boolean
+	CheckDictionaryFallback.IsOwnedTombstoneRemoveKept
+	mutable removed = Dictionary(Number, Number)
+	for tombstoneSize
+		removed(index) = index * 10
+	snapshot = removed
+	for removedCount
+		removed.Remove(index)
+	removed(5) = replacedValue
+	removed.Remove(deletedKey)
+	keptOrder = removed.Slice(0, 10) to Text is tombstoneSliceText
+	keptOrder and snapshot.Length is tombstoneSize and snapshot(5) is originalFiveValue
+IsBorrowedAppendAndConditionalKept Boolean
+	CheckDictionaryFallback.IsBorrowedAppendAndConditionalKept
+	mutable counts = Dictionary(Number, Numbers)
+	for 6
+		counts(index % 2) = (index % 2 is in counts then counts(index % 2) else List(Number)) + index
+	heldList = counts(0)
+	counts(0) = counts(0) + 9
+	counts(1) = (1 is in counts then counts(0) else List(Number)) + 8
+	heldList.Length is 3 and counts(0).Length is 4 and counts(1).Length is 5 and IsBorrowedTextAppendKept
+IsBorrowedTextAppendKept Boolean
+	CheckDictionaryFallback.IsBorrowedTextAppendKept
+	mutable tags = Dictionary(Text, Texts)
+	tags(firstKey) = (firstKey is in tags then tags(firstKey) else List(Text)) + firstHeldKey
+	heldTags = tags(firstKey)
+	tags(firstKey) = tags(firstKey) + stationKey
+	heldTags.Length is 1 and tags(firstKey).Length is 2

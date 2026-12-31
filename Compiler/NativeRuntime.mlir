@@ -10934,8 +10934,12 @@
   }
   // strict_rc_unshared, with onDevice also a packed or GPU resident list: its only holder may free it, not write into it
   func.func private @strict_rc_lone(%value: f64, %onDevice: i1) -> i1 {
+    %expected = arith.constant 0 : i32
+    %unshared = func.call @strict_rc_expected(%value, %onDevice, %expected) : (f64, i1, i32) -> i1
+    return %unshared : i1
+  }
+  func.func private @strict_rc_expected(%value: f64, %onDevice: i1, %expected: i32) -> i1 {
     %zero = arith.constant 0 : i64
-    %zeroCount = arith.constant 0 : i32
     %no = arith.constant false
     %pointer = func.call @strict_ptr(%value) : (f64) -> !llvm.ptr
     %object = llvm.ptrtoint %pointer : !llvm.ptr to i64
@@ -10956,7 +10960,7 @@
     %counter = func.call @strict_rc_counter(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %count = llvm.load %counter : !llvm.ptr -> i32
     %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
-    %isCounted = arith.cmpi ne, %count, %zeroCount : i32
+    %isCounted = arith.cmpi ne, %count, %expected : i32
     %markerSlot = llvm.getelementptr %pointer[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %marker = llvm.load %markerSlot : !llvm.ptr -> i64
     %freeMarker = arith.constant -1 : i64
@@ -15222,6 +15226,7 @@
     %isFour = arith.cmpf oeq, %capacity, %fourCapacity : f64
     %start = arith.constant 0 : i64
     %step = arith.constant 1 : i64
+    %tombstone = func.call @strict_dictionary_tombstone_bits() : () -> i64
     %isBlocked = arith.ori %isSix, %isFour : i1
     %eight = arith.constant 8 : i64
     %blockSize = arith.constant 256 : i64
@@ -15229,28 +15234,33 @@
     %spare = arith.constant 255 : i64
     %roundedCount = arith.addi %count, %spare : i64
     %blockCount = arith.shrui %roundedCount, %eight : i64
-    cf.cond_br %isPairs, ^pairs(%start : i64), ^checkPacked
+    cf.cond_br %isPairs, ^pairs(%start, %start : i64, i64), ^checkPacked
   ^checkPacked:
     cf.cond_br %isBlocked, ^blocks(%start : i64), ^check(%start : i64)
-  ^pairs(%pairIndex: i64):
+  ^pairs(%pairIndex: i64, %slotIndex: i64):
     %morePairs = arith.cmpi slt, %pairIndex, %count : i64
     cf.cond_br %morePairs, ^unpackPair, ^done
   ^unpackPair:
     %twoPairs = arith.constant 2 : i64
-    %pairBase = arith.muli %pairIndex, %twoPairs : i64
+    %pairBase = arith.muli %slotIndex, %twoPairs : i64
     %pairKeyAt = arith.addi %pairBase, %step : i64
     %pairValAt = arith.addi %pairKeyAt, %step : i64
     %pairKeySlot = llvm.getelementptr %data[%pairKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pairValSlot = llvm.getelementptr %data[%pairValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %unpackedKey = llvm.load %pairKeySlot : !llvm.ptr -> f64
-    %unpackedVal = llvm.load %pairValSlot : !llvm.ptr -> f64
-    %unpackedPair = func.call @strict_dictionary_pair(%unpackedKey, %unpackedVal) : (f64, f64) -> f64
+    %unpackedKeyBits = arith.bitcast %unpackedKey : f64 to i64
+    %isTombstone = arith.cmpi eq, %unpackedKeyBits, %tombstone : i64
+    %nextSlot = arith.addi %slotIndex, %step : i64
+    cf.cond_br %isTombstone, ^pairs(%pairIndex, %nextSlot : i64, i64), ^unpackLive(%unpackedKey, %pairValSlot, %nextSlot : f64, !llvm.ptr, i64)
+  ^unpackLive(%liveKey: f64, %valSlot: !llvm.ptr, %afterSlot: i64):
+    %unpackedVal = llvm.load %valSlot : !llvm.ptr -> f64
+    %unpackedPair = func.call @strict_dictionary_pair(%liveKey, %unpackedVal) : (f64, f64) -> f64
     %copyPairSlot = llvm.getelementptr %copyItems[%pairIndex] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_list_store_in(%copyPairSlot, %unpackedPair, %copyView) : (!llvm.ptr, f64, !llvm.ptr) -> ()
     // a collection between two pairs makes the copy old, without its card a young collection sweeps the later pairs
     func.call @strict_gc_card(%copyPairSlot) : (!llvm.ptr) -> ()
     %nextPair = arith.addi %pairIndex, %step : i64
-    cf.br ^pairs(%nextPair : i64)
+    cf.br ^pairs(%nextPair, %afterSlot : i64, i64)
   ^check(%index: i64):
     %more = arith.cmpi slt, %index, %count : i64
     cf.cond_br %more, ^element, ^done
@@ -15932,17 +15942,10 @@
     %isPairs = arith.cmpi eq, %packed, %pairsFormat : i64
     cf.cond_br %isPairs, ^pairs, ^items
   ^pairs:
+    %pairsHolder = func.call @strict_list_holder(%list) : (f64) -> !llvm.ptr
     %pairsData = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
-    %onePair = arith.constant 1 : i64
-    %twoPair = arith.constant 2 : i64
-    %pairBase = arith.muli %at, %twoPair : i64
-    %pairKeyAt = arith.addi %pairBase, %onePair : i64
-    %pairValAt = arith.addi %pairKeyAt, %onePair : i64
-    %pairKeySlot = llvm.getelementptr %pairsData[%pairKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %pairValSlot = llvm.getelementptr %pairsData[%pairValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %pairKey = llvm.load %pairKeySlot : !llvm.ptr -> f64
-    %pairVal = llvm.load %pairValSlot : !llvm.ptr -> f64
-    %packedPair = func.call @strict_dictionary_pair(%pairKey, %pairVal) : (f64, f64) -> f64
+    %pairKV:2 = func.call @strict_dictionary_flat_pair(%pairsHolder, %pairsData, %at) : (!llvm.ptr, !llvm.ptr, i64) -> (f64, f64)
+    %packedPair = func.call @strict_dictionary_pair(%pairKV#0, %pairKV#1) : (f64, f64) -> f64
     return %packedPair : f64
   ^float8:
     %float8Data = func.call @strict_list_data(%list) : (f64) -> !llvm.ptr
@@ -16870,6 +16873,30 @@
   ^done(%result: i1):
     return %result : i1
   }
+  func.func private @strict_list_lone_expected(%list: f64, %holder: i64, %expected: i32) -> i1 {
+    %zero = arith.constant 0 : i32
+    %isZero = arith.cmpi eq, %expected, %zero : i32
+    cf.cond_br %isZero, ^zeroOwned, ^counted
+  ^zeroOwned:
+    %lone = func.call @strict_list_lone(%list, %holder) : (f64, i64) -> i1
+    return %lone : i1
+  ^counted:
+    %no = arith.constant false
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^checkMine, ^checkCount
+  ^checkMine:
+    %mineHolder = func.call @strict_gc_mine(%holder) : (i64) -> i1
+    %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
+    %viewWord = llvm.ptrtoint %view : !llvm.ptr to i64
+    %mineView = func.call @strict_gc_mine(%viewWord) : (i64) -> i1
+    %mineBoth = arith.andi %mineHolder, %mineView : i1
+    cf.cond_br %mineBoth, ^checkCount, ^doneCounted(%no : i1)
+  ^checkCount:
+    %single = func.call @strict_rc_expected(%list, %no, %expected) : (f64, i1, i32) -> i1
+    return %single : i1
+  ^doneCounted(%res: i1):
+    return %res : i1
+  }
   // inside a pool job other threads may hold the newest version of a list too: it only grows or changes in place when
   // this thread made its holder in this job
   func.func private @strict_list_mine(%list: f64, %newest: i1) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
@@ -17180,6 +17207,26 @@
     return %created : f64
   }
   func.func private @strict_list_add_owned(%list: f64, %element: f64) -> f64 {
+    %expected = arith.constant 0 : i32
+    %added = func.call @strict_list_add_counted(%list, %element, %expected) : (f64, f64, i32) -> f64
+    return %added : f64
+  }
+  func.func private @strict_list_add_borrowed(%list: f64, %element: f64) -> f64 {
+    %expected = arith.constant 1 : i32
+    %added = func.call @strict_list_add_counted(%list, %element, %expected) : (f64, f64, i32) -> f64
+    return %added : f64
+  }
+  func.func private @strict_list_add_counted(%list: f64, %element: f64, %expectedCount: i32) -> f64 {
+    %failedList = func.call @strict_is_failure(%list) : (f64) -> i1
+    cf.cond_br %failedList, ^returnList, ^checkElement
+  ^returnList:
+    return %list : f64
+  ^checkElement:
+    %failedElement = func.call @strict_is_failure(%element) : (f64) -> i1
+    cf.cond_br %failedElement, ^returnElement, ^start
+  ^returnElement:
+    return %element : f64
+  ^start:
     %nothing = arith.constant 0.0 : f64
     %unset = arith.cmpf oeq, %list, %nothing : f64
     cf.cond_br %unset, ^add, ^existing
@@ -17205,7 +17252,7 @@
     return %filled : f64
   ^check:
     %holderWord = llvm.ptrtoint %holder : !llvm.ptr to i64
-    %lone = func.call @strict_list_lone(%list, %holderWord) : (f64, i64) -> i1
+    %lone = func.call @strict_list_lone_expected(%list, %holderWord, %expectedCount) : (f64, i64, i32) -> i1
     cf.cond_br %lone, ^grow, ^other
   ^grow:
     %hasRoom = arith.cmpf olt, %used, %capacity : f64
@@ -17318,6 +17365,26 @@
     return %bits : f64
   }
   func.func private @strict_list_add_owned_numbers(%list: f64, %element: f64) -> f64 attributes {llvm.passthrough = ["noinline"]} {
+    %expected = arith.constant 0 : i32
+    %added = func.call @strict_list_add_counted_numbers(%list, %element, %expected) : (f64, f64, i32) -> f64
+    return %added : f64
+  }
+  func.func private @strict_list_add_borrowed_number(%list: f64, %element: f64) -> f64 attributes {llvm.passthrough = ["noinline"]} {
+    %expected = arith.constant 1 : i32
+    %added = func.call @strict_list_add_counted_numbers(%list, %element, %expected) : (f64, f64, i32) -> f64
+    return %added : f64
+  }
+  func.func private @strict_list_add_counted_numbers(%list: f64, %element: f64, %expectedCount: i32) -> f64 attributes {llvm.passthrough = ["noinline"]} {
+    %failedList = func.call @strict_is_failure(%list) : (f64) -> i1
+    cf.cond_br %failedList, ^returnList, ^checkElement
+  ^returnList:
+    return %list : f64
+  ^checkElement:
+    %failedElement = func.call @strict_is_failure(%element) : (f64) -> i1
+    cf.cond_br %failedElement, ^returnElement, ^start
+  ^returnElement:
+    return %element : f64
+  ^start:
     %nothing = arith.constant 0.0 : f64
     %unset = arith.cmpf oeq, %list, %nothing : f64
     cf.cond_br %unset, ^first, ^existing
@@ -17343,7 +17410,7 @@
     return %filled : f64
   ^check:
     %holderWord = llvm.ptrtoint %holder : !llvm.ptr to i64
-    %lone = func.call @strict_list_lone(%list, %holderWord) : (f64, i64) -> i1
+    %lone = func.call @strict_list_lone_expected(%list, %holderWord, %expectedCount) : (f64, i64, i32) -> i1
     cf.cond_br %lone, ^grow, ^other
   ^grow:
     %hasRoom = arith.cmpf olt, %used, %capacity : f64
@@ -20248,6 +20315,129 @@
   ^none:
     return %null : !llvm.ptr
   }
+  llvm.mlir.global internal constant @strict_dictionary_removed_marker(0 : i64) : i64
+  func.func private @strict_dictionary_tombstone_bits() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %marker = llvm.mlir.addressof @strict_dictionary_removed_marker : !llvm.ptr
+    %bits = llvm.ptrtoint %marker : !llvm.ptr to i64
+    return %bits : i64
+  }
+  func.func private @strict_dictionary_tombstone() -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %bits = func.call @strict_dictionary_tombstone_bits() : () -> i64
+    %value = arith.bitcast %bits : i64 to f64
+    return %value : f64
+  }
+  func.func private @strict_dictionary_flat_dead(%holder: !llvm.ptr) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant 0 : i64
+    %two = arith.constant 2 : i64
+    %tableSlot = llvm.getelementptr %holder[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    %tableBits = llvm.load %tableSlot : !llvm.ptr -> f64
+    %hasTable = arith.cmpf one, %tableBits, %zero : f64
+    cf.cond_br %hasTable, ^read, ^empty
+  ^empty:
+    return %none : i64
+  ^read:
+    %table = func.call @strict_ptr(%tableBits) : (f64) -> !llvm.ptr
+    %slots = func.call @strict_dictionary_slots(%table) : (!llvm.ptr) -> i64
+    %deadAt = arith.addi %slots, %two : i64
+    %deadSlot = llvm.getelementptr %table[%deadAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %dead = llvm.load %deadSlot : !llvm.ptr -> i64
+    return %dead : i64
+  }
+  func.func private @strict_dictionary_flat_pair(%holder: !llvm.ptr, %flat: !llvm.ptr, %at: i64) -> (f64, f64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %dead = func.call @strict_dictionary_flat_dead(%holder) : (!llvm.ptr) -> i64
+    %hasDead = arith.cmpi sgt, %dead, %zero : i64
+    cf.cond_br %hasDead, ^scan, ^direct
+  ^direct:
+    %dBase = arith.muli %at, %two : i64
+    %dKeyAt = arith.addi %dBase, %one : i64
+    %dValAt = arith.addi %dKeyAt, %one : i64
+    %dKeySlot = llvm.getelementptr %flat[%dKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dValSlot = llvm.getelementptr %flat[%dValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dKey = llvm.load %dKeySlot : !llvm.ptr -> f64
+    %dVal = llvm.load %dValSlot : !llvm.ptr -> f64
+    return %dKey, %dVal : f64, f64
+  ^scan:
+    %tombstone = func.call @strict_dictionary_tombstone_bits() : () -> i64
+    cf.br ^step(%zero, %zero : i64, i64)
+  ^step(%slot: i64, %seen: i64):
+    %sBase = arith.muli %slot, %two : i64
+    %sKeyAt = arith.addi %sBase, %one : i64
+    %sKeySlot = llvm.getelementptr %flat[%sKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %sKey = llvm.load %sKeySlot : !llvm.ptr -> f64
+    %sKeyBits = arith.bitcast %sKey : f64 to i64
+    %isDead = arith.cmpi eq, %sKeyBits, %tombstone : i64
+    %nextSlot = arith.addi %slot, %one : i64
+    cf.cond_br %isDead, ^step(%nextSlot, %seen : i64, i64), ^live(%sKey, %sKeyAt, %nextSlot : f64, i64, i64)
+  ^live(%lKey: f64, %lKeyAt: i64, %afterSlot: i64):
+    %match = arith.cmpi eq, %seen, %at : i64
+    %nextSeen = arith.addi %seen, %one : i64
+    cf.cond_br %match, ^found, ^step(%afterSlot, %nextSeen : i64, i64)
+  ^found:
+    %lValAt = arith.addi %lKeyAt, %one : i64
+    %lValSlot = llvm.getelementptr %flat[%lValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %lVal = llvm.load %lValSlot : !llvm.ptr -> f64
+    return %lKey, %lVal : f64, f64
+  }
+  func.func private @strict_dictionary_compact(%holder: !llvm.ptr, %flat: !llvm.ptr, %block: !llvm.ptr, %used: i64) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %fZero = arith.constant 0.0 : f64
+    %tombstone = func.call @strict_dictionary_tombstone_bits() : () -> i64
+    cf.br ^move(%zero, %zero : i64, i64)
+  ^move(%src: i64, %dst: i64):
+    %more = arith.cmpi slt, %src, %used : i64
+    cf.cond_br %more, ^check, ^clear(%dst : i64)
+  ^check:
+    %srcBase = arith.muli %src, %two : i64
+    %srcKeyAt = arith.addi %srcBase, %one : i64
+    %srcKeySlot = llvm.getelementptr %flat[%srcKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %srcKey = llvm.load %srcKeySlot : !llvm.ptr -> f64
+    %srcKeyBits = arith.bitcast %srcKey : f64 to i64
+    %isDead = arith.cmpi eq, %srcKeyBits, %tombstone : i64
+    %nextSrc = arith.addi %src, %one : i64
+    cf.cond_br %isDead, ^move(%nextSrc, %dst : i64, i64), ^keep(%srcKey, %srcKeyAt, %nextSrc : f64, i64, i64)
+  ^keep(%k: f64, %kAt: i64, %afterSrc: i64):
+    %same = arith.cmpi eq, %src, %dst : i64
+    %nextDst = arith.addi %dst, %one : i64
+    cf.cond_br %same, ^move(%afterSrc, %nextDst : i64, i64), ^shift
+  ^shift:
+    %vAt = arith.addi %kAt, %one : i64
+    %vSlot = llvm.getelementptr %flat[%vAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %v = llvm.load %vSlot : !llvm.ptr -> f64
+    %dstBase = arith.muli %dst, %two : i64
+    %dstKeyAt = arith.addi %dstBase, %one : i64
+    %dstValAt = arith.addi %dstKeyAt, %one : i64
+    %dstKeySlot = llvm.getelementptr %flat[%dstKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dstValSlot = llvm.getelementptr %flat[%dstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %k, %dstKeySlot : f64, !llvm.ptr
+    llvm.store %v, %dstValSlot : f64, !llvm.ptr
+    cf.br ^move(%afterSrc, %nextDst : i64, i64)
+  ^clear(%pos: i64):
+    %moreTail = arith.cmpi slt, %pos, %used : i64
+    cf.cond_br %moreTail, ^wipe, ^done
+  ^wipe:
+    %wBase = arith.muli %pos, %two : i64
+    %wKeyAt = arith.addi %wBase, %one : i64
+    %wValAt = arith.addi %wKeyAt, %one : i64
+    %wKeySlot = llvm.getelementptr %flat[%wKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %wValSlot = llvm.getelementptr %flat[%wValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %fZero, %wKeySlot : f64, !llvm.ptr
+    llvm.store %fZero, %wValSlot : f64, !llvm.ptr
+    %nextPos = arith.addi %pos, %one : i64
+    cf.br ^clear(%nextPos : i64)
+  ^done:
+    %liveF = arith.sitofp %dst : i64 to f64
+    %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %liveF, %usedSlot : f64, !llvm.ptr
+    %tableField = llvm.getelementptr %holder[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    func.call @strict_rc_put_in(%tableField, %fZero, %block) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    return
+  }
   func.func private @strict_dictionary_index_now(%dictionary: f64, %hash: (f64) -> i64) -> !llvm.ptr {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant 0 : i64
@@ -20288,7 +20478,10 @@
     cf.cond_br %stale, ^build, ^checkComplete
   ^checkComplete:
     %complete = arith.cmpi eq, %count, %used : i64
-    cf.cond_br %complete, ^ready, ^prepareExtend(%existing, %count : !llvm.ptr, i64)
+    %existingDeadAt = arith.addi %slots, %two : i64
+    %existingDeadSlot = llvm.getelementptr %existing[%existingDeadAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %existingDead = llvm.load %existingDeadSlot : !llvm.ptr -> i64
+    cf.cond_br %complete, ^ready, ^prepareExtend(%existing, %count, %existingDead : !llvm.ptr, i64, i64)
   ^ready:
     return %existing : !llvm.ptr
   ^build:
@@ -20299,7 +20492,7 @@
     %doubled = arith.muli %candidate, %two : i64
     cf.cond_br %small, ^size(%doubled : i64), ^allocate(%candidate : i64)
   ^allocate(%size: i64):
-    %entries = arith.addi %size, %two : i64
+    %entries = arith.addi %size, %three : i64
     %bytes = arith.muli %entries, %eight : i64
     %fresh = func.call @strict_alloc_text_dirty(%bytes) : (i64) -> !llvm.ptr
     %clear = arith.constant 0 : i32
@@ -20313,20 +20506,21 @@
     %viewAddr = arith.subi %holderAddr, %viewOffset : i64
     %viewPtr = llvm.inttoptr %viewAddr : i64 to !llvm.ptr
     func.call @strict_gc_written_in(%indexSlot, %viewPtr) : (!llvm.ptr, !llvm.ptr) -> ()
-    cf.br ^prepareExtend(%fresh, %none : !llvm.ptr, i64)
-  ^prepareExtend(%table: !llvm.ptr, %startPosition: i64):
+    cf.br ^prepareExtend(%fresh, %none, %none : !llvm.ptr, i64, i64)
+  ^prepareExtend(%table: !llvm.ptr, %startPosition: i64, %startDead: i64):
     %tableSize = func.call @strict_dictionary_slots(%table) : (!llvm.ptr) -> i64
     %mask = arith.subi %tableSize, %one : i64
+    %tombstone = func.call @strict_dictionary_tombstone_bits() : () -> i64
     cf.cond_br %isFlat, ^flatItems, ^listItems
   ^flatItems:
     %flatSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %flatBits = llvm.load %flatSlot : !llvm.ptr -> f64
     %flatPtr = func.call @strict_ptr(%flatBits) : (f64) -> !llvm.ptr
-    cf.br ^extend(%flatPtr, %startPosition : !llvm.ptr, i64)
+    cf.br ^extend(%flatPtr, %startPosition, %startDead : !llvm.ptr, i64, i64)
   ^listItems:
     %listPtr = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
-    cf.br ^extend(%listPtr, %startPosition : !llvm.ptr, i64)
-  ^extend(%items: !llvm.ptr, %position: i64):
+    cf.br ^extend(%listPtr, %startPosition, %startDead : !llvm.ptr, i64, i64)
+  ^extend(%items: !llvm.ptr, %position: i64, %deadCount: i64):
     %more = arith.cmpi slt, %position, %used : i64
     cf.cond_br %more, ^insert, ^done
   ^insert:
@@ -20336,7 +20530,11 @@
     %flatKeyAt = arith.addi %flatBase, %one : i64
     %flatKeySlot = llvm.getelementptr %items[%flatKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %flatKey = llvm.load %flatKeySlot : !llvm.ptr -> f64
-    cf.br ^hashKey(%flatKey : f64)
+    %flatKeyBits = arith.bitcast %flatKey : f64 to i64
+    %isTombstone = arith.cmpi eq, %flatKeyBits, %tombstone : i64
+    %skipped = arith.addi %position, %one : i64
+    %nextDead = arith.addi %deadCount, %one : i64
+    cf.cond_br %isTombstone, ^extend(%items, %skipped, %nextDead : !llvm.ptr, i64, i64), ^hashKey(%flatKey : f64)
   ^insertList:
     %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %pairSlot : !llvm.ptr -> f64
@@ -20359,9 +20557,12 @@
     %stored = arith.xori %position, %inverted : i64
     llvm.store %stored, %entrySlot : i64, !llvm.ptr
     %placed = arith.addi %position, %one : i64
-    cf.br ^extend(%items, %placed : !llvm.ptr, i64)
+    cf.br ^extend(%items, %placed, %deadCount : !llvm.ptr, i64, i64)
   ^done:
     func.call @strict_dictionary_fill(%table, %used) : (!llvm.ptr, i64) -> ()
+    %deadSlot = arith.addi %tableSize, %two : i64
+    %deadField = llvm.getelementptr %table[%deadSlot] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %deadCount, %deadField : i64, !llvm.ptr
     return %table : !llvm.ptr
   }
   func.func private @strict_dictionary_probe_list(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %count: i64) -> (i64, f64) attributes {llvm.passthrough = ["noinline"]} {
@@ -20609,6 +20810,11 @@
     %flatSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %flatBits = llvm.load %flatSlot : !llvm.ptr -> f64
     %flatPtr = func.call @strict_ptr(%flatBits) : (f64) -> !llvm.ptr
+    %dead = func.call @strict_dictionary_flat_dead(%holder) : (!llvm.ptr) -> i64
+    %limit = arith.addi %count, %dead : i64
+    %deadF = arith.sitofp %dead : i64 to f64
+    %versionLength = arith.addf %length, %deadF : f64
+    %tombstone = func.call @strict_dictionary_tombstone_bits() : () -> i64
     %cachedHit = func.call @strict_dict_last_hit(%dictionary, %key, %count) : (f64, f64, i64) -> i64
     %hasCached = arith.cmpi sge, %cachedHit, %empty : i64
     cf.cond_br %hasCached, ^foundCached(%cachedHit : i64), ^probeFlat
@@ -20617,8 +20823,12 @@
     %cKeyAt = arith.addi %cValBase, %one : i64
     %cKeySlot = llvm.getelementptr %flatPtr[%cKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %cStoredKey = llvm.load %cKeySlot : !llvm.ptr -> f64
-    %cKeyMatched = func.call @strict_dictionary_keys_match(%cStoredKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
-    cf.cond_br %cKeyMatched, ^returnCached(%cValBase : i64), ^probeFlat
+    %cStoredBits = arith.bitcast %cStoredKey : f64 to i64
+    %cAlive = arith.cmpi ne, %cStoredBits, %tombstone : i64
+    cf.cond_br %cAlive, ^checkCached(%cValBase, %cStoredKey : i64, f64), ^probeFlat
+  ^checkCached(%cachedValBase: i64, %cachedStoredKey: f64):
+    %cKeyMatched = func.call @strict_dictionary_keys_match(%cachedStoredKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
+    cf.cond_br %cKeyMatched, ^returnCached(%cachedValBase : i64), ^probeFlat
   ^returnCached(%okValBase: i64):
     %cValAt = arith.addi %okValBase, %two : i64
     %cValSlot = llvm.getelementptr %flatPtr[%cValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
@@ -20628,7 +20838,9 @@
     %numeric = func.call @strict_dictionary_numeric(%equal) : ((f64, f64) -> f64) -> i1
     %eight = arith.constant 8 : i64
     %scanned = arith.select %numeric, %eight, %three : i64
-    %isSmall = arith.cmpi sle, %count, %scanned : i64
+    %countSmall = arith.cmpi sle, %count, %scanned : i64
+    %noDead = arith.cmpi eq, %dead, %empty : i64
+    %isSmall = arith.andi %noDead, %countSmall : i1
     cf.cond_br %isSmall, ^scan(%empty : i64), ^search
   ^scan(%at: i64):
     %more = arith.cmpi slt, %at, %count : i64
@@ -20644,7 +20856,7 @@
     %next = arith.addi %at, %one : i64
     cf.cond_br %smallMatched, ^found(%at, %null : i64, !llvm.ptr), ^scan(%next : i64)
   ^search:
-    %existing = func.call @strict_dictionary_ready_flat(%holder, %length, %count) : (!llvm.ptr, f64, i64) -> !llvm.ptr
+    %existing = func.call @strict_dictionary_ready_flat(%holder, %versionLength, %limit) : (!llvm.ptr, f64, i64) -> !llvm.ptr
     %hasReady = llvm.icmp "ne" %existing, %null : !llvm.ptr
     cf.cond_br %hasReady, ^hashWith(%existing : !llvm.ptr), ^buildIndex
   ^buildIndex:
@@ -20666,14 +20878,18 @@
     cf.cond_br %free, ^missSlot(%slot : i64), ^candidate
   ^candidate:
     %position = arith.xori %entry, %none : i64
-    %visible = arith.cmpi slt, %position, %count : i64
+    %visible = arith.cmpi slt, %position, %limit : i64
     cf.cond_br %visible, ^compare, ^probe(%wrapped : i64)
   ^compare:
     %flatBase = arith.muli %position, %two : i64
     %flatKeyAt = arith.addi %flatBase, %one : i64
     %pairKeySlot = llvm.getelementptr %flatPtr[%flatKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pairKey = llvm.load %pairKeySlot : !llvm.ptr -> f64
-    %matched = func.call @strict_dictionary_keys_match(%pairKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
+    %pairKeyBits = arith.bitcast %pairKey : f64 to i64
+    %pairAlive = arith.cmpi ne, %pairKeyBits, %tombstone : i64
+    cf.cond_br %pairAlive, ^compareLive(%pairKey : f64), ^probe(%wrapped : i64)
+  ^compareLive(%livePairKey: f64):
+    %matched = func.call @strict_dictionary_keys_match(%livePairKey, %key, %equal) : (f64, f64, (f64, f64) -> f64) -> i1
     cf.cond_br %matched, ^found(%position, %table : i64, !llvm.ptr), ^probe(%wrapped : i64)
   ^found(%foundPos: i64, %foundTable: !llvm.ptr):
     %valBase = arith.muli %foundPos, %two : i64
@@ -20951,11 +21167,12 @@
     %room = arith.fptosi %cap : f64 to i64
     %iOne = arith.constant 1 : i64
     %iTwo = arith.constant 2 : i64
+    %iThree = arith.constant 3 : i64
     %iEight = arith.constant 8 : i64
     %noBytes = arith.constant 0 : i64
     %roomAndOne = arith.addi %room, %iOne : i64
     %tableSlots = arith.muli %roomAndOne, %iTwo : i64
-    %tableWords = arith.addi %tableSlots, %iTwo : i64
+    %tableWords = arith.addi %tableSlots, %iThree : i64
     %tableSize = arith.muli %tableWords, %iEight : i64
     %tableBytes = arith.select %hasTable, %tableSize, %noBytes : i64
     %totalBytes = arith.addi %flatEnd, %tableBytes : i64
@@ -20974,8 +21191,39 @@
     %copyBytesf = arith.mulf %length, %sixteen : f64
     %copyBytes = arith.fptosi %copyBytesf : f64 to i64
     %c0 = arith.constant 0 : i64
+    %dead = func.call @strict_dictionary_flat_dead(%srcHolder) : (!llvm.ptr) -> i64
+    %hasDead = arith.cmpi sgt, %dead, %c0 : i64
+    %noDead = arith.cmpi eq, %dead, %c0 : i64
+    %liveCount = arith.fptosi %length : f64 to i64
+    %limitCount = arith.addi %liveCount, %dead : i64
+    %tombstone = func.call @strict_dictionary_tombstone_bits() : () -> i64
     %hasItems = arith.cmpi sgt, %copyBytes, %c0 : i64
-    cf.cond_br %hasItems, ^copy, ^finish
+    cf.cond_br %hasItems, ^checkDead, ^finish
+  ^checkDead:
+    cf.cond_br %hasDead, ^copyLive(%c0, %c0 : i64, i64), ^copy
+  ^copyLive(%srcAt: i64, %dstAt: i64):
+    %moreLive = arith.cmpi slt, %srcAt, %limitCount : i64
+    cf.cond_br %moreLive, ^checkSlot, ^finish
+  ^checkSlot:
+    %srcPairBase = arith.muli %srcAt, %iTwo : i64
+    %srcKeySlot = llvm.getelementptr %srcItems[%srcPairBase] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %srcKeyVal = llvm.load %srcKeySlot : !llvm.ptr -> f64
+    %srcKeyBits = arith.bitcast %srcKeyVal : f64 to i64
+    %isSkipped = arith.cmpi eq, %srcKeyBits, %tombstone : i64
+    %nextSrcAt = arith.addi %srcAt, %iOne : i64
+    cf.cond_br %isSkipped, ^copyLive(%nextSrcAt, %dstAt : i64, i64), ^copyPair(%srcPairBase, %srcKeyVal, %nextSrcAt : i64, f64, i64)
+  ^copyPair(%pBase: i64, %pKey: f64, %afterAt: i64):
+    %srcValAt = arith.addi %pBase, %iOne : i64
+    %srcValSlot = llvm.getelementptr %srcItems[%srcValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %pVal = llvm.load %srcValSlot : !llvm.ptr -> f64
+    %dstPairBase = arith.muli %dstAt, %iTwo : i64
+    %dstValAt = arith.addi %dstPairBase, %iOne : i64
+    %dstKeySlot = llvm.getelementptr %dstItems[%dstPairBase] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %dstValSlot = llvm.getelementptr %dstItems[%dstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %pKey, %dstKeySlot : f64, !llvm.ptr
+    llvm.store %pVal, %dstValSlot : f64, !llvm.ptr
+    %nextDstAt = arith.addi %dstAt, %iOne : i64
+    cf.br ^copyLive(%afterAt, %nextDstAt : i64, i64)
   ^copy:
     %done = llvm.call @memcpy(%dstItems, %srcItems, %copyBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     cf.br ^finish
@@ -21034,7 +21282,8 @@
     cf.cond_br %hasItems, ^rcItems, ^doneClone
   ^rcItems:
     %copyAddr = llvm.ptrtoint %copyView : !llvm.ptr to i64
-    cf.cond_br %canHandover, ^tryHandover, ^countRefs
+    %handoverReady = arith.andi %canHandover, %noDead : i1
+    cf.cond_br %handoverReady, ^tryHandover, ^countRefs
   ^tryHandover:
     %handedOver = func.call @strict_dictionary_handover(%srcView, %srcHolder, %srcItems, %copyBytes, %copyAddr) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64) -> i1
     cf.cond_br %handedOver, ^doneClone, ^countRefs
@@ -21171,7 +21420,10 @@
   ^replaceFlat:
     %replaceUsedSlot = llvm.getelementptr %found#3[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %replaceUsed = llvm.load %replaceUsedSlot : !llvm.ptr -> f64
-    %replaceNewest = arith.cmpf oeq, %found#6, %replaceUsed : f64
+    %replaceDead = func.call @strict_dictionary_flat_dead(%found#3) : (!llvm.ptr) -> i64
+    %replaceDeadF = arith.sitofp %replaceDead : i64 to f64
+    %replaceViewUsed = arith.addf %found#6, %replaceDeadF : f64
+    %replaceNewest = arith.cmpf oeq, %replaceViewUsed, %replaceUsed : f64
     %replaceMine = func.call @strict_list_mine(%dictionary, %replaceNewest) : (f64, i1) -> i1
     %replaceBlock = func.call @strict_dictionary_block(%found#3) : (!llvm.ptr) -> !llvm.ptr
     %replaceAlone = llvm.icmp "eq" %found#2, %replaceBlock : !llvm.ptr
@@ -21194,7 +21446,10 @@
   ^flatMiss:
     %usedSlot = llvm.getelementptr %found#3[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %used = llvm.load %usedSlot : !llvm.ptr -> f64
-    %newestVersion = arith.cmpf oeq, %found#6, %used : f64
+    %missDead = func.call @strict_dictionary_flat_dead(%found#3) : (!llvm.ptr) -> i64
+    %missDeadF = arith.sitofp %missDead : i64 to f64
+    %missViewUsed = arith.addf %found#6, %missDeadF : f64
+    %newestVersion = arith.cmpf oeq, %missViewUsed, %used : f64
     %newest = func.call @strict_list_mine(%dictionary, %newestVersion) : (f64, i1) -> i1
     %room = llvm.load %found#4 : !llvm.ptr -> f64
     %hasRoom = arith.cmpf olt, %used, %room : f64
@@ -21207,7 +21462,8 @@
     %canRecord = arith.andi %hasTable, %hasSlot : i1
     cf.cond_br %canRecord, ^checkRoom, ^donePush
   ^checkRoom:
-    %nextUsed = arith.addi %found#7, %one : i64
+    %usedPos = arith.fptosi %used : f64 to i64
+    %nextUsed = arith.addi %usedPos, %one : i64
     %tableSize = func.call @strict_dictionary_slots(%found#5) : (!llvm.ptr) -> i64
     %needed = arith.muli %nextUsed, %two : i64
     %roomy = arith.cmpi slt, %needed, %tableSize : i64
@@ -21216,12 +21472,12 @@
     %slot = arith.subi %minusTwo, %found#0 : i64
     %offset = arith.addi %slot, %two : i64
     %freeSlot = llvm.getelementptr %found#5[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i64
-    %entry = arith.xori %found#7, %none : i64
+    %entry = arith.xori %usedPos, %none : i64
     llvm.store %entry, %freeSlot : i64, !llvm.ptr
     func.call @strict_dictionary_fill(%found#5, %nextUsed) : (!llvm.ptr, i64) -> ()
     cf.br ^donePush
   ^donePush:
-    %grown = arith.addf %used, %fOne : f64
+    %grown = arith.addf %found#6, %fOne : f64
     cf.cond_br %owned, ^lengthen, ^viewed
   ^lengthen:
     llvm.store %grown, %found#2 : f64, !llvm.ptr
@@ -21242,7 +21498,9 @@
     %srcBlock = func.call @strict_dictionary_block(%found#3) : (!llvm.ptr) -> !llvm.ptr
     %isAlone = llvm.icmp "eq" %found#2, %srcBlock : !llvm.ptr
     %ownedNewest = arith.andi %owned, %newest : i1
-    %canHandover = arith.andi %ownedNewest, %isAlone : i1
+    %noDeadClone = arith.cmpi eq, %missDead, %zero : i64
+    %canHandoverRaw = arith.andi %ownedNewest, %isAlone : i1
+    %canHandover = arith.andi %canHandoverRaw, %noDeadClone : i1
     %cloned:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %nextLen, %nextLen, %canHandover) : (f64, f64, f64, f64, i1) -> (f64, !llvm.ptr, !llvm.ptr)
     %base = arith.muli %found#7, %two : i64
     %keyAt = arith.addi %base, %one : i64
@@ -21544,11 +21802,12 @@
     %room = arith.fptosi %cap : f64 to i64
     %iOne = arith.constant 1 : i64
     %iTwo = arith.constant 2 : i64
+    %iThree = arith.constant 3 : i64
     %iEight = arith.constant 8 : i64
     %noBytes = arith.constant 0 : i64
     %roomAndOne = arith.addi %room, %iOne : i64
     %tableSlots = arith.muli %roomAndOne, %iTwo : i64
-    %tableWords = arith.addi %tableSlots, %iTwo : i64
+    %tableWords = arith.addi %tableSlots, %iThree : i64
     %tableSize = arith.muli %tableWords, %iEight : i64
     %tableBytes = arith.select %hasTable, %tableSize, %noBytes : i64
     %totalBytes = arith.addi %flatEnd, %tableBytes : i64
@@ -21636,11 +21895,23 @@
   ^unchanged:
     return %pairs : f64
   }
-  func.func private @strict_dictionary_remove(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
+  func.func private @strict_dictionary_remove(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %shared = arith.constant false
+    %result = func.call @strict_dictionary_remove_entry(%dictionary, %key, %hash, %equal, %shared) : (f64, f64, (f64) -> i64, (f64, f64) -> f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_dictionary_remove_owned(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %owned = arith.constant true
+    %result = func.call @strict_dictionary_remove_entry(%dictionary, %key, %hash, %equal, %owned) : (f64, f64, (f64) -> i64, (f64, f64) -> f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_dictionary_remove_entry(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %owned: i1) -> f64 {
     %iZero = arith.constant 0 : i64
     %iOne = arith.constant 1 : i64
     %iTwo = arith.constant 2 : i64
+    %iEight = arith.constant 8 : i64
     %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
     %null = llvm.mlir.zero : !llvm.ptr
     %found:8 = func.call @strict_dictionary_lookup(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> (i64, f64, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, f64, i64)
     %hit = arith.cmpi sge, %found#0, %iZero : i64
@@ -21658,36 +21929,132 @@
     return %result : f64
   ^removeFlat:
     %isLast = arith.cmpi sle, %found#7, %iOne : i64
-    cf.cond_br %isLast, ^emptyFlat, ^shrinkFlat
+    cf.cond_br %isLast, ^emptyFlat, ^checkInPlace
   ^emptyFlat:
     %emptyDict = func.call @strict_list_empty() : () -> f64
     return %emptyDict : f64
+  ^checkInPlace:
+    func.call @strict_dict_last_clear() : () -> ()
+    %dead = func.call @strict_dictionary_flat_dead(%found#3) : (!llvm.ptr) -> i64
+    %usedSlot = llvm.getelementptr %found#3[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %used = llvm.load %usedSlot : !llvm.ptr -> f64
+    %usedInt = arith.fptosi %used : f64 to i64
+    %deadF = arith.sitofp %dead : i64 to f64
+    %viewUsed = arith.addf %found#6, %deadF : f64
+    %newest = arith.cmpf oeq, %viewUsed, %used : f64
+    %mine = func.call @strict_list_mine(%dictionary, %newest) : (f64, i1) -> i1
+    %block = func.call @strict_dictionary_block(%found#3) : (!llvm.ptr) -> !llvm.ptr
+    %alone = llvm.icmp "eq" %found#2, %block : !llvm.ptr
+    %ownedAlone = arith.andi %owned, %alone : i1
+    %inPlace = arith.andi %ownedAlone, %mine : i1
+    %limitCount = arith.addi %found#7, %dead : i64
+    %tombstoneBits = func.call @strict_dictionary_tombstone_bits() : () -> i64
+    cf.cond_br %inPlace, ^inPlaceBranch, ^shrinkFlat
+  ^inPlaceBranch:
+    %nextLive = arith.subf %found#6, %one : f64
+    %hasTable = llvm.icmp "ne" %found#5, %null : !llvm.ptr
+    cf.cond_br %hasTable, ^tombstoneRemove, ^checkSmallShift
+  ^checkSmallShift:
+    %smallUsed = arith.cmpi sle, %usedInt, %iEight : i64
+    cf.cond_br %smallUsed, ^shiftRemove, ^shrinkFlat
+  ^shiftRemove:
+    %rmBase = arith.muli %found#0, %iTwo : i64
+    %rmKeyAt = arith.addi %rmBase, %iOne : i64
+    %rmValAt = arith.addi %rmKeyAt, %iOne : i64
+    %rmKeySlot = llvm.getelementptr %found#4[%rmKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %rmValSlot = llvm.getelementptr %found#4[%rmValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    func.call @strict_rc_put_in(%rmKeySlot, %zero, %block) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    func.call @strict_rc_put_in(%rmValSlot, %zero, %block) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    %shiftStart = arith.addi %found#0, %iOne : i64
+    cf.br ^shiftLoop(%shiftStart : i64)
+  ^shiftLoop(%shiftAt: i64):
+    %moreShift = arith.cmpi slt, %shiftAt, %usedInt : i64
+    cf.cond_br %moreShift, ^shiftStep, ^shiftDone
+  ^shiftStep:
+    %sSrcBase = arith.muli %shiftAt, %iTwo : i64
+    %sSrcKeyAt = arith.addi %sSrcBase, %iOne : i64
+    %sSrcValAt = arith.addi %sSrcKeyAt, %iOne : i64
+    %sSrcKeySlot = llvm.getelementptr %found#4[%sSrcKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %sSrcValSlot = llvm.getelementptr %found#4[%sSrcValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %sKey = llvm.load %sSrcKeySlot : !llvm.ptr -> f64
+    %sVal = llvm.load %sSrcValSlot : !llvm.ptr -> f64
+    %sDstPos = arith.subi %shiftAt, %iOne : i64
+    %sDstBase = arith.muli %sDstPos, %iTwo : i64
+    %sDstKeyAt = arith.addi %sDstBase, %iOne : i64
+    %sDstValAt = arith.addi %sDstKeyAt, %iOne : i64
+    %sDstKeySlot = llvm.getelementptr %found#4[%sDstKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %sDstValSlot = llvm.getelementptr %found#4[%sDstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %sKey, %sDstKeySlot : f64, !llvm.ptr
+    llvm.store %sVal, %sDstValSlot : f64, !llvm.ptr
+    %nextShift = arith.addi %shiftAt, %iOne : i64
+    cf.br ^shiftLoop(%nextShift : i64)
+  ^shiftDone:
+    %lastIdx = arith.subi %usedInt, %iOne : i64
+    %lastBase = arith.muli %lastIdx, %iTwo : i64
+    %lastKeyAt = arith.addi %lastBase, %iOne : i64
+    %lastValAt = arith.addi %lastKeyAt, %iOne : i64
+    %lastKeySlot = llvm.getelementptr %found#4[%lastKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %lastValSlot = llvm.getelementptr %found#4[%lastValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %zero, %lastKeySlot : f64, !llvm.ptr
+    llvm.store %zero, %lastValSlot : f64, !llvm.ptr
+    %nextUsedF = arith.subf %used, %one : f64
+    llvm.store %nextUsedF, %usedSlot : f64, !llvm.ptr
+    llvm.store %nextLive, %found#2 : f64, !llvm.ptr
+    %tableField = llvm.getelementptr %found#3[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    func.call @strict_rc_put_in(%tableField, %zero, %block) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    return %dictionary : f64
+  ^tombstoneRemove:
+    %tombstone = func.call @strict_dictionary_tombstone() : () -> f64
+    %tBase = arith.muli %found#0, %iTwo : i64
+    %tKeyAt = arith.addi %tBase, %iOne : i64
+    %tValAt = arith.addi %tKeyAt, %iOne : i64
+    %tKeySlot = llvm.getelementptr %found#4[%tKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %tValSlot = llvm.getelementptr %found#4[%tValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    func.call @strict_rc_put_in(%tKeySlot, %tombstone, %block) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    func.call @strict_rc_put_in(%tValSlot, %zero, %block) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    llvm.store %nextLive, %found#2 : f64, !llvm.ptr
+    %slots = func.call @strict_dictionary_slots(%found#5) : (!llvm.ptr) -> i64
+    %deadAt = arith.addi %slots, %iTwo : i64
+    %deadSlot = llvm.getelementptr %found#5[%deadAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %deadNow = arith.addi %dead, %iOne : i64
+    llvm.store %deadNow, %deadSlot : i64, !llvm.ptr
+    %doubleDead = arith.muli %deadNow, %iTwo : i64
+    %shouldCompact = arith.cmpi sge, %doubleDead, %usedInt : i64
+    cf.cond_br %shouldCompact, ^compact, ^doneTombstone
+  ^compact:
+    func.call @strict_dictionary_compact(%found#3, %found#4, %block, %usedInt) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64) -> ()
+    cf.br ^doneTombstone
+  ^doneTombstone:
+    return %dictionary : f64
   ^shrinkFlat:
     %nextCount = arith.subi %found#7, %iOne : i64
     %nextLength = arith.sitofp %nextCount : i64 to f64
     %made:3 = func.call @strict_dictionary_alloc_flat(%nextLength) : (f64) -> (f64, !llvm.ptr, !llvm.ptr)
     cf.br ^copyLoop(%iZero, %iZero : i64, i64)
   ^copyLoop(%srcAt: i64, %dstAt: i64):
-    %more = arith.cmpi slt, %srcAt, %found#7 : i64
+    %more = arith.cmpi slt, %srcAt, %limitCount : i64
     cf.cond_br %more, ^checkSkip, ^doneFlat
   ^checkSkip:
-    %isRemoved = arith.cmpi eq, %srcAt, %found#0 : i64
-    %nextSrc = arith.addi %srcAt, %iOne : i64
-    cf.cond_br %isRemoved, ^copyLoop(%nextSrc, %dstAt : i64, i64), ^copyEntry(%nextSrc : i64)
-  ^copyEntry(%afterSrc: i64):
     %srcBase = arith.muli %srcAt, %iTwo : i64
     %srcKeyAt = arith.addi %srcBase, %iOne : i64
-    %srcValAt = arith.addi %srcKeyAt, %iOne : i64
     %srcKeySlot = llvm.getelementptr %found#4[%srcKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %srcValSlot = llvm.getelementptr %found#4[%srcValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %entryKey = llvm.load %srcKeySlot : !llvm.ptr -> f64
+    %entryKeyBits = arith.bitcast %entryKey : f64 to i64
+    %isDeadSlot = arith.cmpi eq, %entryKeyBits, %tombstoneBits : i64
+    %isTarget = arith.cmpi eq, %srcAt, %found#0 : i64
+    %isRemoved = arith.ori %isTarget, %isDeadSlot : i1
+    %nextSrc = arith.addi %srcAt, %iOne : i64
+    cf.cond_br %isRemoved, ^copyLoop(%nextSrc, %dstAt : i64, i64), ^copyEntry(%srcBase, %entryKey, %nextSrc : i64, f64, i64)
+  ^copyEntry(%eBase: i64, %eKey: f64, %afterSrc: i64):
+    %srcValAt = arith.addi %eBase, %iTwo : i64
+    %srcValSlot = llvm.getelementptr %found#4[%srcValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %entryVal = llvm.load %srcValSlot : !llvm.ptr -> f64
     %dstBase = arith.muli %dstAt, %iTwo : i64
     %dstKeyAt = arith.addi %dstBase, %iOne : i64
     %dstValAt = arith.addi %dstKeyAt, %iOne : i64
     %dstKeySlot = llvm.getelementptr %made#2[%dstKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %dstValSlot = llvm.getelementptr %made#2[%dstValAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    func.call @strict_dictionary_flat_store(%dstKeySlot, %entryKey, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    func.call @strict_dictionary_flat_store(%dstKeySlot, %eKey, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
     func.call @strict_dictionary_flat_store(%dstValSlot, %entryVal, %made#1) : (!llvm.ptr, f64, !llvm.ptr) -> ()
     %nextDst = arith.addi %dstAt, %iOne : i64
     cf.br ^copyLoop(%afterSrc, %nextDst : i64, i64)
@@ -26021,14 +26388,8 @@
     %flatSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %flatBits = llvm.load %flatSlot : !llvm.ptr -> f64
     %flatPtr = func.call @strict_ptr(%flatBits) : (f64) -> !llvm.ptr
-    %base = arith.muli %at, %iTwo : i64
-    %keyAt = arith.addi %base, %iOne : i64
-    %valAt = arith.addi %keyAt, %iOne : i64
-    %keySlot = llvm.getelementptr %flatPtr[%keyAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %valSlot = llvm.getelementptr %flatPtr[%valAt] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %flatKey = llvm.load %keySlot : !llvm.ptr -> f64
-    %flatVal = llvm.load %valSlot : !llvm.ptr -> f64
-    return %flatKey, %flatVal : f64, f64
+    %flatKV:2 = func.call @strict_dictionary_flat_pair(%holder, %flatPtr, %at) : (!llvm.ptr, !llvm.ptr, i64) -> (f64, f64)
+    return %flatKV#0, %flatKV#1 : f64, f64
   ^listed:
     %pair = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
     %listKey = func.call @strict_list_at(%pair, %iZero) : (f64, i64) -> f64

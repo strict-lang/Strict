@@ -20,7 +20,7 @@ constant outerRemade = (
 constant remadeReturned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "moved"), InstructionEntry.Return(7))
 constant Rebuilding = OuterMade + outerRemade + remadeReturned
 constant RebuiltFunction = EmitFunction((EmitFunction.Shape, Outer), Outer, MethodEntry("Run", List(MemberEntry), "None", Rebuilding))
-constant Growers = ("strict_dictionary_add", "strict_dictionary_set")
+constant Growers = ("strict_dictionary_add", "strict_dictionary_set", "strict_dictionary_remove")
 constant Paired = "Strict/Dictionary(Number, Number)"
 constant Started = (InstructionEntry(InstructionType.LoadConstantToRegister, Paired, (0, 6, -1, 0)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "seen"))
 constant Read = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "seen"), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1))
@@ -100,7 +100,7 @@ constant runnerFn = EmitFunction(
 	)
 )
 IsOwned(name Text, depth = 0, seed = "") Boolean
-	Ownership(Growing).IsOwned("seen")
+	Ownership(Growing).IsOwned("seen") and "strict_dictionary_remove" is in Growers
 	Ownership(Shared).IsOwned("seen") is false
 	Ownership(numberReread).IsOwned("seen")
 	Ownership(heapReread).IsOwned("seen") is false
@@ -217,9 +217,10 @@ IsEscaped(at Number, register Number, name Text, depth = 0) Boolean
 		return IsSafeUse(at, name, depth) is false
 	isStored = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
 	isLooped = entry.kind is InstructionType.LoopBegin and entry.payload(0) is register
+	written = isLooped then DictionarySteps(function).IsWrittenAfter(at, name) else false
 	isAlias = isStored then entry.texts(0) is name or entry.texts(0).StartsWith("inline") else false
 	isLeaked = IsLeaked(at, register, depth) and OwnedDictionary(function).IsSafeGet(at, register, name) is false
-	isStored and isAlias is false or isLooped or isLeaked
+	isStored and isAlias is false or written or isLeaked
 IsMember(at Number, register Number) Boolean
 	Ownership(FreshSlots.Shown).IsMember(1, 0)
 	Ownership(FreshSlots.Shown).IsMember(0, 0) is false
