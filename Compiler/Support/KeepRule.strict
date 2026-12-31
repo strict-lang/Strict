@@ -27,6 +27,13 @@ Fronts(isOlder = false) List(KeepRule)
 	for fronts
 		rule = KeepRule.Of(value.Key)
 		isOlder then KeepRule(rule.kind, rule.bytes / older, 0, rule.seconds) else rule
+All(isOlder = false) List(KeepRule)
+	KeepRule.All.Length is 10 and KeepRule.All.First is KeepRule.Of(BuildName.Stage)
+	KeepRule.All(true).Last is KeepRule.Fronts(true).Last
+	mutable rules = List(Mutable(KeepRule))
+	for Others
+		rules.Add(KeepRule.Of(value))
+	rules + Fronts(isOlder)
 Emptied KeepRule
 	KeepRule.Of("Project").Emptied is KeepRule("Project") and KeepRule.Of(BuildName.Claimed).Emptied.seconds is 7200
 	kind is BuildName.Claimed then value else KeepRule(kind)

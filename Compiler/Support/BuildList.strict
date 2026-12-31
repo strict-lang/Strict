@@ -33,13 +33,17 @@ Files List(ListedFile) slow
 	File(trial + Known).Write("2\t5\tA.o") is not Error
 	File(trial + written).Write(Sample.DescribeFile(first)) is not Error
 	Sample.Files.Length is 1 and File(trial + Known).Delete is not Error
-	mutable files = Dictionary(Text, ListedFile)
-	for list, listed in lists, Read(folder + list)
-		files(listed.Place) = listed
-	for files
+	for Newest
 		listed = value.Value
 		if OpenedFile.IsSame(listed.Place, listed.Size, listed.Time)
 			listed
+Newest Dictionary(Text, ListedFile) slow
+	isMade and isEmpty and File(trial + written).Write(("1\t5\tA.o", "1\t6\tB.o", "2\t7\tA.o")) is not Error
+	Sample.Newest.Length is 2 and Sample.Newest(first).Time is 7
+	mutable files = Dictionary(Text, ListedFile)
+	for list, listed in lists, Read(folder + list)
+		files(listed.Place) = listed
+	files
 Format(files List(ListedFile)) Text
 	Sample.Format((ListedFile(first, 1, 5), ListedFile(second, 2, 6))) is "1\t5\tA.o\n2\t6\tB.o"
 	mutable lines = List(Mutable(Text))

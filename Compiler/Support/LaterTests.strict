@@ -110,7 +110,7 @@ Failures(tests OpenTests) Text
 Finish(code Number) Number slow
 	probe.Finish(0) is 0 and probe.Finish(2) is 2
 	if folder is not ""
-		SweepBuilds(logger, folder, root).Start
+		SweepBuilds.Of((SweepBuilds.Command, folder), root).Start
 	if folder is "" or Word is not build or code is not 0 or Given is not On
 		return code
 	home = Directory.Current

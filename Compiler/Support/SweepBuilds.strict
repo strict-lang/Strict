@@ -16,6 +16,8 @@ constant trial = TypeSource.Absolute(Directory.Temporary) + "/Sweeping"
 constant own = trial + "/Own"
 constant library = own + InstalledLibrary.Folder
 constant longest = 300
+constant placed = library + "/5/Strict"
+constant isInstalled = SweepPlaces(trial).AskGit("init -q \"" + placed + "\"").exitCode is 0
 constant looking = 10
 constant cmd = "cmd"
 constant Sample = SweepBuilds(Logger, trial, trial, Emptying)
@@ -28,11 +30,13 @@ Of(arguments Texts, root Text) SweepBuilds
 	SweepBuilds.Of((Command, trial, Emptying), trial) is Sample
 	SweepBuilds.Of((Command, trial, removing, "x"), trial).mode is "remove x"
 	SweepBuilds.Of((Command, " ", removing), trial).folder is ""
-	asked = arguments.Length > 1 then arguments(1).Trim else root
+	SweepBuilds.Of(List(Text) + Command, ".").IsHome and SweepBuilds.Of((Command, own), placed).IsHome
+	shared = TypeSource.Absolute(InstalledLibrary.Share(root))
+	asked = arguments.Length > 1 then arguments(1).Trim else shared
 	SweepBuilds(
 		Logger,
 		asked is "" then "" else TypeSource.Absolute(asked),
-		root,
+		shared,
 		arguments.Length > 2 then Text.Combine(arguments.Slice(2, arguments.Length - 2), " ") else telling
 	)
 IsMade Boolean slow
@@ -104,14 +108,8 @@ IsQuiet(isOn Boolean) Boolean slow
 	OpenedFile.IsQuiet(isOn)
 Sweep(seconds Number) Number slow
 	Directory.Delete(trial) is not Error and Sample.Sweep(9) is 0
-	files = Files(SweepPlaces(folder).Places)
-	deadline = Process.Elapsed + seconds
-	tags = mode is Emptying then List(Text) else Tags
-	mutable removed = 0
-	for KeepRule.Others
-		removed = removed + Remove(OldBuilds(Only(files, value), Limit(KeepRule.Of(value)), Time.Now, tags), deadline)
-	removed = removed + Fronts(files, false, deadline)
-	IsHome then removed + Libraries(deadline) else removed
+	inside = IsHome then Libraries(seconds) else 0
+	inside + Old(Files(SweepPlaces(folder).Places), false, Process.Elapsed + seconds)
 Limit(rule KeepRule) KeepRule
 	SweepBuilds(Logger, trial, trial, removing).Limit(KeepRule.Of("Project")).bytes is 2e9
 	Sample.Limit(KeepRule.Of("Project")).bytes is 0
@@ -142,21 +140,27 @@ Installed Text
 	Sample.Installed.StartsWith(trial + "/strict") and SweepBuilds(Logger, trial, ".").Installed.StartsWith("./strict")
 	File(SweepBuilds(Logger, trial, TypeSource.Root).Installed).Exists
 	home + "/strict" + (Process.OperatingSystem is windows then ".exe" else "")
-Fronts(files List(BuiltFile), isOlder Boolean, deadline Number) Number slow
-	Sample.Fronts(List(BuiltFile), false, 0) is 0
+Old(files List(BuiltFile), isOlder Boolean, deadline Number) Number slow
+	Sample.Old(List(BuiltFile), false, 0) is 0
+	tags = mode is Emptying then List(Text) else Tags
 	mutable removed = 0
-	for KeepRule.Fronts(isOlder)
-		removed = removed + Remove(OldBuilds(Only(files, value.kind), Limit(value), Time.Now), deadline)
+	for KeepRule.All(isOlder)
+		removed = removed + Remove(OldBuilds(Only(files, value.kind), Limit(value), Time.Now, tags), deadline)
 	removed
-Libraries(deadline Number) Number slow
-	Sample.Libraries(0) is 0 and Directory.Create(library + "/5/Strict/obj") is not Error
-	SweepBuilds(Logger, own, own).Versions is ("5") and SweepBuilds(Logger, own, own).Libraries(1e9) is 0
+Libraries(seconds Number) Number slow
+	Sample.Libraries(0) is 0 and Directory.Create(placed + objFolder) is not Error
+	SweepBuilds(Logger, own, own).Versions is ("5") and SweepBuilds(Logger, own, own).Libraries(longest) is 0
+	constant front = placed + "/obj/Inference_1_2_3.inference"
+	isInstalled and File(front).Write("x") is not Error
+	constant noted = BuildList(placed + objFolder).DescribeFile(front)
+	File(placed + objFolder + "/" + StoredFile.WrittenList).Write(noted) is not Error
+	SweepBuilds(Logger, own, own, Emptying).Libraries(longest) is 1 and File(front).Exists is false
 	installed = InstalledLibrary(Installed).Noted
 	mutable removed = 0
 	for Versions
 		place = home + InstalledLibrary.Folder + "/" + value + libraryInner
-		isInstalled = installed.IndexOf("/" + value + "/") >= 0
-		removed = removed + Fronts(Files(SweepPlaces(home).Chosen(place)), isInstalled is false, deadline)
+		files = SweepPlaces(home).HasLink(place) then List(BuiltFile) else Files(SweepPlaces(place).Places)
+		removed = removed + Old(files, installed.IndexOf("/" + value + "/") < 0, Process.Elapsed + seconds)
 	removed
 Versions Texts slow
 	Sample.Versions.Length is 0

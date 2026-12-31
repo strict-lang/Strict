@@ -25,14 +25,22 @@ IsOwn(place Text) Boolean slow
 	isMade and Sample.IsOwn(trial + "/Own") and Sample.IsOwn(trial + "/Inner") is false
 	Sample.IsOwn(trial + "/Inner/Deep") is false and Sample.IsOwn(trial + "/Missing") is false
 	Sample.IsOwn(trial) is Directory.Exists(trial + objFolder)
-	if Directory.Exists(place + objFolder) is false or OpenedFile.IsLink(place + objFolder)
+	if Directory.Exists(place + objFolder) is false or HasLink(place + objFolder)
 		return false
 	mutable at = place
 	for as long as at.Length > folder.Length
-		if HasRepository(at) or OpenedFile.IsLink(at)
+		if HasRepository(at)
 			return false
 		at = at.Substring(0, at.LastIndexOf("/").Maximum(0))
 	at is folder
+HasLink(place Text) Boolean slow
+	isMade and Sample.HasLink(trial + "/Own/obj") is false and Sample.HasLink(trial + "/Missing/obj")
+	mutable at = place
+	for as long as at.Length > folder.Length
+		if OpenedFile.IsLink(at)
+			return true
+		at = at.Substring(0, at.LastIndexOf("/").Maximum(0))
+	false
 HasRepository(place Text) Boolean slow
 	isMade and Sample.HasRepository(trial + "/Inner") and Sample.HasRepository(trial + "/Own") is false
 	File(place + repository).Exists or Directory.Exists(place + repository)
