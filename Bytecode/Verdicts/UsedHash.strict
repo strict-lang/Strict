@@ -85,8 +85,9 @@ Digest Text
 	if parts.Length is 0
 		return ""
 	isTracing = IsTracing
-	base = Need(Dictionary(Text, Boolean), isTracing)
-	resolved = UsedScan(parts).Prepare.ResolveAll(base, SeedWords(base))
+	prepared = UsedScan(parts).Prepare
+	base = Need(Dictionary(Text, Boolean), isTracing, prepared)
+	resolved = prepared.ResolveAll(base, SeedWords(base))
 	mutable entries = List(Mutable(Text))
 	for parts
 		named = value.typeName + (isTracing then value.kept(1) else "")
@@ -105,7 +106,7 @@ NeedsValue(part UsedPart, words Dictionary(Text, Boolean), isTracing Boolean) Bo
 	)
 	UsedHash(helperUse, (staticPart, helperPart)).NeedsValue(staticPart, Dictionary(("Shown", true)), false)
 	part.typeName is in Need(words, isTracing)
-Need(words Dictionary(Text, Boolean), isTracing Boolean) Dictionary(Text, Boolean)
+Need(words Dictionary(Text, Boolean), isTracing Boolean, prepared = UsedScan(List(UsedPart))) Dictionary(Text, Boolean)
 	UsedHash(staticUser, List(UsedPart) + staticPart).Need(Dictionary(Text, Boolean), false).Length is 0
 	"Hud" is in UsedHash(instanceUser, List(UsedPart) + staticPart).Need(Dictionary(Text, Boolean), false)
 	ownLower = Text.Combine(own, "\n").Lower
@@ -113,7 +114,9 @@ Need(words Dictionary(Text, Boolean), isTracing Boolean) Dictionary(Text, Boolea
 	for parts
 		if UsesOwnValue(value, isTracing, ownLower)
 			needed(value.typeName) = true
-	UsedScan(parts).Prepare.ResolveNeeded(needed, words).needed
+	(prepared.parts.Length is 0 then UsedScan(parts).Prepare else prepared).ResolveNeeded(
+		needed, words
+	).needed
 ExpandNeeded(words Dictionary(Text, Boolean), needed Dictionary(Text, Boolean)) List(UsedPart)
 	UsedHash(staticUser, List(UsedPart) + staticPart).ExpandNeeded(
 		Dictionary(Text, Boolean), Dictionary(Text, Boolean)
@@ -138,7 +141,7 @@ UsesOwnValue(part UsedPart, isTracing Boolean, ownLower = "") Boolean
 		return true
 	if part.isLinked and part.IsAllSafe(part.linked) is false
 		return true
-	if ownLower is not "" and UsedScan(parts).HasText(ownLower, part.typeName) is false
+	if ownLower is not "" and (part.typeName is "" or ownLower.IndexOf(part.typeName.Lower) < 0)
 		return false
 	for own
 		if IsLineUsingValue(value, part)
@@ -154,6 +157,8 @@ IsLineUsingValue(line Text, part UsedPart) Boolean
 	)
 	type = part.typeName
 	lower = type.Lower
+	if type is "" or line.Lower.IndexOf(lower) < 0
+		return false
 	lineWords = SourceBlock("", "", List(Text) + line).Words
 	if type + pluralSuffix is in lineWords or lower is not type and (
 		lower is in lineWords or lower + pluralSuffix is in lineWords
@@ -200,9 +205,11 @@ Words Dictionary(Text, Boolean)
 	UsedScan(parts).Prepare.ResolveAll(base, SeedWords(base)).words
 SeedWords(needed Dictionary(Text, Boolean)) Texts
 	"Derived" is in Plain.SeedWords(Dictionary(Text, Boolean))
-	mutable seed = SourceBlock("", "", own).Words + implicit
-	for parts
-		seed = seed + value.Direct(value.typeName is in needed)
+	mutable seed = List(Mutable(Text))
+	for SourceBlock("", "", own).Words + implicit
+		seed.Add(value)
+	for part, word in parts, part.Direct(part.typeName is in needed)
+		seed.Add(word)
 	seed
 MergedWords(prior Dictionary(Text, Boolean), fresh Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	"Base" is in Plain.MergedWords(Dictionary(Text, Boolean), Dictionary(("Base", true)))
@@ -218,10 +225,8 @@ MergedParts(prior Dictionary(Text, Boolean), added List(UsedPart)) Dictionary(Te
 	next
 DirectAll(added List(UsedPart)) Texts
 	Plain.DirectAll(List(UsedPart) + UsedPart.Supply) is UsedPart.Supply.Direct
-	mutable words = List(Text)
-	for added
-		words = words + value.Direct(true)
-	words
+	for part, word in added, part.Direct(true)
+		word
 Fresh(found Texts, words Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	Plain.Fresh(("Base", "Derived", "Base"), Dictionary(("Derived", true))).keysAndValues.Length is 1
 	Plain.Fresh(List(Text) + "", Dictionary(Text, Boolean)).Length is 0
@@ -232,7 +237,5 @@ Fresh(found Texts, words Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	fresh
 Follow(fresh Dictionary(Text, Boolean)) Texts
 	Plain.Follow(Dictionary(("Derived", true))) is ("constant", "Derived", "Base")
-	mutable added = List(Text)
-	for fresh.Length > 0 then parts else List(UsedPart)
-		added = added + value.Follow(fresh)
-	added
+	for part, word in fresh.Length > 0 then parts else List(UsedPart), part.Follow(fresh)
+		word

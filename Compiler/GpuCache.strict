@@ -1,0 +1,37 @@
+has base Text
+has builder DeviceBuild
+constant ptxExtension = ".ptx"
+constant runtimePtx = ".runtime.ptx"
+constant gpuKind = "gpuRef:"
+constant Sample = GpuCache("obj/output/Parted", DeviceBuild.Missing)
+EmitHost(host Text, device Text, runtimes Texts) Text slow
+	Sample.EmitHost("module {\n}", "module {\n}", List(Text)).StartsWith("mlir-opt failed") or File(
+		"obj/output/Parted.ptx"
+	).Exists is false
+	key = CacheKey(device, runtimes)
+	kept = key is "" then List(Text) else Memo.Texts(Process.Current.executable, gpuKind + base)
+	if kept.Length is 3 and kept.First is key and kept(1) is PtxStamp and kept(2).StartsWith("\n  llvm.")
+		return host.Substring(0, host.Length - 1) + kept(2)
+	ptx = PtxLock(base + "/kernels").Gained.Release(builder.Build(base, device, runtimes))
+	built = builder.Emb(host, ptx, base)
+	if key is not "" and (ptx.Length is 0 or ptx.First.StartsWith("//")) and built.Length > host.Length
+		ignore(Memo.Keep(Process.Current.executable, gpuKind + base, (
+			key, PtxStamp, built.Substring(host.Length - 1)
+		)))
+	built
+CacheKey(device Text, runtimes Texts) Text
+	Sample.CacheKey("a", List(Text)) is ""
+	tools = builder.tools
+	isOk = base.StartsWith("obj/output/") is false and builder.isShipped is false and tools.isFull is false
+	isHost = tools.isReleased is false and tools.platform is not Platform.MacOS and Process.Variable(
+		"STRICT_EMISSION_CHECK"
+	) is not "1"
+	isOk and isHost then base + "\n" + tools.root + "\n" + tools.cpu + "\n" + device + "\n" + Text.Combine(
+		runtimes, "|"
+	) else ""
+PtxStamp Text
+	Sample.PtxStamp is "0|0"
+	ptx = File(base + ptxExtension)
+	runtime = File(base + runtimePtx)
+	mainStamp = ptx.Exists then ptx.Modified to Text + ":" + ptx.Length else "0"
+	mainStamp + "|" + (runtime.Exists then runtime.Modified to Text + ":" + runtime.Length else "0")
