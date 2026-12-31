@@ -27,7 +27,8 @@ Placed Texts
 	FolderName("Strict/Dictionary(Barn/Crate, Barn/Crate)").Placed is ("Barn/Crate")
 	FolderName("Strict/Barn/Crate").Placed.Length is 0
 	FolderName("Strict/Shelf|Barn/Crate").Placed is ("Barn/Crate")
-	words = name.Replace("|", "(").Replace("(", ",").Replace(")", ",").Replace(" ", ",").Split(",")
+	FolderName("Strict/List(My Barn/Crate or Text)").Placed is ("My Barn/Crate")
+	words = name.Replace("|", "(").Replace("(", ",").Replace(")", ",").Replace(" or ", ",").Replace(", ", ",").Split(",")
 	mutable placed = List(Mutable(Text))
 	for Range(1, words.Length)
 		if words(value).IndexOf("/") > 0
