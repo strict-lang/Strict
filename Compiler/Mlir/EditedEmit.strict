@@ -69,6 +69,7 @@ constant sampleBase = EmitModule(
 	pairBase, runName, Cached = cachedSample, memory = EmissionMemory(module = ModuleMemory(sampleTarget))
 )
 constant sampleWarm = Warm(sampleBase)
+constant nothing = EmitModule(List(TypeEntry), runName)
 constant sampleEdit = EditedEmit(
 	EmitModule(
 		(pairBase.First, TypeEntry(helperType, List(MemberEntry), List(MethodEntry) + goTwo)),
@@ -87,18 +88,19 @@ Applied EditedEmit
 	EditedEmit(sampleEdit.ForTypes(pairNewCall), sampleEdit.prior).Applied.isApplied is false
 	EditedEmit(sampleEdit.ForTypes(pairText), sampleEdit.prior).Applied.isApplied is false
 	EditedEmit(sampleEdit.ForTypes(pairMember), sampleEdit.prior).Applied.isApplied is false
+	EditedEmit(sampleEdit.ForTypes(pairMember), sampleEdit.prior).Applied.module.types.Length is 0
 	if WhyIneligible is not ""
-		return EditedEmit(value, reason = WhyIneligible)
+		return Refused(WhyIneligible)
 	collected = ScanEdits
 	if collected.isApplied is false
 		return collected
 	collected.oldMethods.Length is 0 then collected.KeepUnchanged else collected.SpliceAll
 ForTypes(next List(TypeEntry)) EmitModule
 	EmitModule(next, runName, Cached = cachedSample, memory = sampleWarm)
-IsEligible Boolean
-	EditedEmit(sampleBase, InlinedMemory.MapOf(pairBase)).IsEligible is false
-	sampleEdit.IsEligible
-	WhyIneligible is ""
+Refused(why Text) EditedEmit
+	sampleEdit.Refused("shape").reason is "shape" and sampleEdit.Refused("shape").prior.Length is 0
+	sampleEdit.Refused("shape").memory is EmissionMemory.Empty
+	EditedEmit(nothing, Dictionary(Text, TypeEntry), reason = why)
 WhyIneligible Text
 	EditedEmit(sampleBase, InlinedMemory.MapOf(pairBase)).WhyIneligible is not ""
 	sampleEdit.WhyIneligible is ""
@@ -117,7 +119,7 @@ ScanEdits EditedEmit
 	mutable next = EditedEmit(module, prior, isEnabled, module.memory, true)
 	for module.types
 		if value.Name is not in prior
-			return EditedEmit(module, prior, isEnabled, reason = "newType:" + value.Name)
+			return Refused("newType:" + value.Name)
 		old = prior(value.Name)
 		if value is not old
 			next = next.WithEdits(value, old)
@@ -127,7 +129,7 @@ ScanEdits EditedEmit
 WithEdits(type TypeEntry, old TypeEntry) EditedEmit
 	sampleEdit.WithEdits(pairBase.First, pairBase.First).isApplied
 	if type.members is not old.members or type.methods.Length is not old.methods.Length
-		return EditedEmit(module, prior, isEnabled, reason = "shape:" + type.Name)
+		return Refused("shape:" + type.Name)
 	mutable step = EditedEmit(value, isApplied = true)
 	for type.methods
 		if value is not old.methods(index)
@@ -149,7 +151,7 @@ WithEdit(type TypeEntry, oldM MethodEntry, nextM MethodEntry) EditedEmit
 		editedTypes = editedTypes + type,
 		oldMethods = oldMethods + oldM,
 		newMethods = newMethods + nextM
-	) else EditedEmit(module, prior, isEnabled, reason = "sig:" + oldM.Name)
+	) else Refused("sig:" + oldM.Name)
 KeepUnchanged EditedEmit
 	sampleEdit.KeepUnchanged.memory.module.next is sampleWarm.module.sections
 	EditedEmit(sampleEdit.module, sampleEdit.prior, memory = sampleEdit.Applied.memory).KeepUnchanged.isApplied
@@ -172,17 +174,15 @@ WithSplice(type TypeEntry, oldM MethodEntry, newM MethodEntry) EditedEmit
 	symbol = baseNew.Symbol
 	if symbol is not in memory.methods
 		isMain = type is module.types.First and newM.Name is module.entryName
-		return isMain or baseOld.IsForeign or baseNew.IsForeign then EditedEmit(
-			module, prior, isEnabled, reason = "missing:" + symbol
-		) else value
+		return isMain or baseOld.IsForeign or baseNew.IsForeign then Refused("missing:" + symbol) else value
 	if memory.methods(symbol) is not oldM or IsSafeShape(type, baseOld, baseNew) is false
-		return EditedEmit(module, prior, isEnabled, reason = "unsafe:" + symbol)
+		return Refused("unsafe:" + symbol)
 	oldWith = EmitFunction(baseOld, safeCalls = memory.safety.Calls, typeIndex = memory.safety.Sealed)
 	newWith = EmitFunction(baseNew, safeCalls = memory.safety.Calls, typeIndex = memory.safety.Sealed)
 	if IsSameEffects(type, oldWith, newWith, symbol) is false
-		return EditedEmit(module, prior, isEnabled, reason = "effects:" + symbol)
+		return Refused("effects:" + symbol)
 	secIdx = SectionIndex(symbol)
-	secIdx < 0 then EditedEmit(module, prior, isEnabled, reason = "nosec:" + symbol) else WithPatched(
+	secIdx < 0 then Refused("nosec:" + symbol) else WithPatched(
 		secIdx, oldWith, newWith
 	)
 IsSafeShape(type TypeEntry, baseOld EmitFunction, baseNew EmitFunction) Boolean
@@ -237,7 +237,7 @@ WithPatched(secIdx Number, oldWith EmitFunction, newWith EmitFunction) EditedEmi
 	newMlir = Emission(List(EmitFunction), rec).Emit(newWith)
 	oldNames = NestedEquality(Equality(oldWith, 0)).Names(List(Text) + oldSection)
 	if oldNames is not NestedEquality(Equality(newWith, 0)).Names(List(Text) + newMlir)
-		return EditedEmit(module, prior, isEnabled, reason = "nested:" + newWith.Symbol)
+		return Refused("nested:" + newWith.Symbol)
 	mutable nextSections = sections
 	nextSections(secIdx) = newMlir
 	EditedEmit(module, prior, isEnabled, NextMemory(newWith), true, sections = nextSections)

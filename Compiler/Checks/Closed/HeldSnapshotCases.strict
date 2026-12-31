@@ -7,7 +7,8 @@ constant expectedLengthSum = 25
 constant FixedSample = Dictionary((1, 2))
 IsAllKept Boolean
 	HeldSnapshotCases(Dictionary(Number, Number), 0).IsAllKept
-	IsListedHeldKept and IsBoxedHeldKept and IsRemovedKept and IsSnapshotsKept and IsCollectedAndConstantKept
+	isHandedKept = IsFilledFirstKept and IsRemovedKept and IsSnapshotsKept and IsCollectedAndConstantKept
+	IsListedHeldKept and IsBoxedHeldKept and isHandedKept
 IsListedHeldKept Boolean
 	HeldSnapshotCases(Dictionary(Number, Number), 0).IsListedHeldKept
 	mutable dict = Dictionary(Number, Number)
@@ -16,6 +17,18 @@ IsListedHeldKept Boolean
 		dict(sampleKey) = index
 		kept = kept + dict
 	kept(0)(sampleKey) is 0 and kept(1)(sampleKey) is 1 and kept(2)(sampleKey) is 2
+IsFilledFirstKept Boolean
+	HeldSnapshotCases(Dictionary(Number, Number), 0).IsFilledFirstKept
+	mutable dict = Dictionary(Number, Number)
+	mutable kept = List(HeldSnapshotCases)
+	for 3
+		for 4
+			dict(index) = outer.index * snapshotExtra + index
+		kept = kept + MakeBox(dict, index)
+	mutable last = dict
+	last(0) = sampleKey
+	isEachKept = kept(0).Inner(3) is 3 and kept(1).Inner(3) is snapshotExtra + 3 and kept(2).Inner(0) is 2 * snapshotExtra
+	isEachKept and dict(0) is 2 * snapshotExtra and last(0) is sampleKey
 IsBoxedHeldKept Boolean
 	HeldSnapshotCases(Dictionary(Number, Number), 0).IsBoxedHeldKept
 	mutable dict = Dictionary(Number, Number)

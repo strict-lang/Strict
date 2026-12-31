@@ -100,6 +100,23 @@ constant selfReturned = EmitFunction(
 		instructions = selfAdded.method.instructions.Slice(0, 5) + InstructionEntry.Return(3)
 	)
 )
+InLoop EmitFunction
+	OwnedCapture(EscapedByList).InLoop.method.instructions(2).kind is InstructionType.LoopBegin
+	OwnedCapture(EscapedByList).InLoop.method.instructions.Length is addListSteps.Length + 2
+	steps = function.method.instructions
+	started = steps.Slice(0, 2) + InstructionEntry.LoopBegin(0, -1)
+	looped = started + steps.Slice(2, steps.Length - 2) + InstructionEntry.Jump(InstructionType.LoopEnd, 1)
+	EmitFunction(function, method = MethodEntry(function.method, instructions = looped))
+IsReadLater(at Number, write Number) Boolean
+	OwnedCapture(EscapedByList).IsReadLater(7, 5)
+	OwnedCapture(EscapedByList).IsReadLater(2, 5) is false
+	OwnedCapture(OwnedCapture(EscapedByList).InLoop).IsReadLater(8, 6) is false
+	if write < 0 or at <= write
+		return false
+	for write
+		if function.method.instructions(index).kind is InstructionType.LoopBegin and function.method.LoopEndOf(index) > at
+			return false
+	true
 IsStructBuild(entry InstructionEntry) Boolean
 	OwnedCapture(selfAdded).IsStructBuild(addListSteps(5)) is false
 	entry.kind is InstructionType.Invoke and entry.texts(1) is Implicit.From and Layout(function).IsStruct(entry.texts(0))
