@@ -37,7 +37,7 @@ Fit(build NativeBuild, text Text) ModuleMemory
 	EditedModule(kept, "obj/B").Fit(NativeBuild(false), "module {\n}") is kept
 	Sample.Fit(NativeBuild(false), "unsupported: x") is kept
 	started = Process.Elapsed
-	isAsked = IsHosted(build) and memory.IsComparable(base) and text.StartsWith("module {")
+	isAsked = IsHosted(build) and memory.IsComparable(base) and (text.StartsWith("module {") or text is Skipped)
 	differing = isAsked then memory.Differing else List(Number)
 	reason = isAsked then Unfit(differing) else "not kept"
 	edited = reason is "" then Edit(differing) else EditedParts(MlirParts.Sample, reason)
