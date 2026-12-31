@@ -17,6 +17,7 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 - The same strict on Linux from a new folder and from an update: only two FILE names in the symbol table differ, the parts of the seed are renamed by LinkStamp.AdoptParts. First step: give clang the name of the part, not of the program.
 
 ## Runtime and libraries
+- `strict run` takes a member added to a type while the program holds values of it: today it says that a new start is needed. First step: in `StepCode.c` rebuild the held values of the type at the point where changed methods are taken, the new member with its default, and only when it has one.
 - Faster VM loops: a step costs about 340 ns, nearly all of it dispatch. First step: a profile per instruction kind, then dispatch load, operator, loop end and jump first and fuse the most common pairs. DeltaEngine's sound tests would no longer be slow.
 - One global per distinct text literal, so `kind is "Number"` compares pointers (memcmp is 2.6 % of a VM step). First step: name them by content hash like the `@dp` defaults.
 - A child process ends with its parent on macOS too. First step: a kqueue NOTE_EXIT watcher on the parent, checked by `Runtime/CheckTests.strict` on a Mac.

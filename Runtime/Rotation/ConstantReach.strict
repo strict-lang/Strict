@@ -32,11 +32,15 @@ Widen(files Texts, sources Texts) Texts slow
 	users = Everything is in changed then changed else Users(sources, Grow(NamedConstants.Of(Declared, changed)))
 	Everything is in users then List(Text) else (files + users).Unique
 Declared Dictionary(Text, Number)
-	Tuned.Declared.Length is 4 and Tuned.Declared("Use.Grown") is 1
+	Tuned.Declared.Length is 4 and Tuned.Declared("Use.Grown") is 1 and Tuned.Declared("Tune.Step") is 0
 	mutable declared = Dictionary(Text, Number)
 	for path, entry in Paths, Entries(before(BodyReuse.ConstantKey + path))
-		declared(ResolveCheck.TypeName(path) + "." + Name(entry)) = 1
+		declared(ResolveCheck.TypeName(path) + "." + Name(entry)) = IsPlain(entry) then 0 else 1
 	declared
+IsPlain(entry Text) Boolean
+	None.IsPlain("Step = 3") and None.IsPlain("Step = true") and None.IsPlain("Steps = (3, 4)") is false
+	None.IsPlain("Step = \"3\"") is false and None.IsPlain("Step = Tune.Size") is false
+	Shape(entry) is in (Name(entry) + " = 0", Name(entry) + " = true")
 Paths Texts
 	Tuned.Paths is ("Tune.strict", "Use.strict", "Far.strict")
 	for before

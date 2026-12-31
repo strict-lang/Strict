@@ -2,6 +2,7 @@ has files Texts
 constant native = "/native"
 constant escapedSpace = "\\ "
 constant listed = "obj/output/SampleDeps.d"
+constant Kind = "headers"
 constant apart = "obj/output/OutsideHeader"
 constant Placed = NativeInputs(List(Text) + (apart + "/Reader.strict"))
 constant isPlaced = Directory.Create(apart + native) is not Error and Directory.Create(apart + "/obj") is not Error
@@ -61,12 +62,17 @@ Parse(list Text) Texts
 	NativeInputs.Parse("obj/output/Missing.d").Length is 0
 	File(listed).Write("a.o: a.c b.h \\\n  sub\\ c.h sub\\d.h") is not Error
 	NativeInputs.Parse(listed) is ("a.c", "b.h", "sub c.h", "sub/d.h")
+	NativeInputs.Parse("./README.md") is not Error and Memo.Has("./README.md", Kind)
+	kept = Memo.Texts(list, Kind)
+	(kept.Length > 0 then kept else Memo.Keep(list, Kind, Read(list))) - ""
+Read(list Text) Texts
+	NativeInputs.Read(listed).Length is 5 and NativeInputs.Read("obj/output/Missing.d") is List(Text) + ""
 	noted = File(list).ReadText
 	if noted is Error
-		return List(Text)
+		return List(Text) + ""
 	flat = noted.Replace("\r\n", "\n").Replace("\\\n", " ")
 	at = flat.IndexOf(": ")
-	at < 0 then List(Text) else Split(flat.Substring(at + 2))
+	List(Text) + "" + (at < 0 then List(Text) else Split(flat.Substring(at + 2)))
 Split(tail Text) Texts
 	NativeInputs.Split("a.c  sub\\ b.h").Length is 2
 	mutable found = List(Mutable(Text))

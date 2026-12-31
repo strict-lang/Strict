@@ -1,0 +1,71 @@
+has folder Text
+constant Sample = LiveProject("obj/output/LiveProject")
+constant GivenMark = "GIVEN"
+constant squads = 30
+constant squadSize = 6
+constant unit = Text.Combine((
+	"has position Number\nhas hits Numbers\nconstant Weight = 3\nStart UNIT",
+	"\tUNIT.Start.hits.Length is 3\n\tUNIT(5, (1, 2, 3))",
+	"Speed(seconds Number) UNIT\n\tUNIT.Start.Speed(0).position is 5\n\tmutable moved = position\n\tfor hits",
+	"\t\tmoved = moved + value * seconds * Weight\n\tUNIT(moved % 100, hits)\nScore Number\n\tUNIT.Start.Score > 0",
+	"\tmutable sum = Weight\n\tfor hits\n\t\tsum = sum + (value > 1 then value * Weight else value)\n\tsum",
+	"Told Text\n\tUNIT.Start.Told.Length > 0\n\t\"Speed of UNIT \" + position.Round(2) + \" \" + Score"
+), "\n")
+constant extension = ".strict"
+constant deskName = "Desk"
+constant lampName = "Lamp"
+constant unitName = "Unit"
+constant squadName = "Squad"
+constant unitMark = "UNIT"
+constant squadMark = "SQUAD"
+constant memberMark = "MEMBER"
+constant indent = "\n\t"
+constant sum = " + "
+constant desk = "has done = 0\nconstant Speed = GIVEN\nStep Desk\n\tDesk(done + 1)\nTold Text\n\t\"Desk \" + Lamp(2).Glow + Speed"
+constant lamp = "has bright Number\nGlow Number\n\tLamp(1).Glow > 0\n\tbright * GIVEN"
+constant tail = "Tail Text\n\tTail.Length > 0\n\t\"tail GIVEN\""
+constant starting = "\nStart SQUAD\n\tSQUAD.Start.Score > 0\n\tSQUAD("
+constant moving = ")\nSpeed(seconds Number) SQUAD\n\tSQUAD("
+Write slow
+	Sample.Write is not Error
+	File(Sample.folder + "/Units/Unit179.strict").ReadText is unit.Replace(unitMark, "Unit179")
+	File(Sample.folder + "/Main.strict").ReadText is Main.Replace(GivenMark, "3")
+	units = folder + "/Units/"
+	ignore(Directory.Create(units))
+	for Range(0, squads * squadSize)
+		File(units + unitName + value + extension).Write(unit.Replace(unitMark, unitName + value))
+	for squads
+		File(units + squadName + value + extension).Write(Squad(value))
+	for (deskName, lampName, "Main")
+		Give(value, 3)
+Give(name Text, number Number) slow
+	Sample.Write is not Error and Sample.Give(lampName, 7) is not Error
+	File(Sample.folder + "/Lamp.strict").ReadText.EndsWith("bright * 7")
+	code = name is deskName then desk else (name is lampName then lamp else Main)
+	File(folder + "/" + name + extension).Write(code.Replace(GivenMark, number to Text))
+Squad(at Number) Text
+	Sample.Squad(1).StartsWith("has u6 Unit6\nhas u7 Unit7\n")
+	Sample.Squad(0).EndsWith("\n\tu0.Score + u1.Score + u2.Score + u3.Score + u4.Score + u5.Score")
+	members = Join(at, "has MEMBER UNIT", "\n") + starting + Join(at, "UNIT.Start", ", ")
+	moved = moving + Join(at, "MEMBER.Speed(seconds)", ", ") + ")"
+	told = "\nTold Text" + indent + Join(at, "MEMBER.Told", sum)
+	scored = "\nScore Number" + indent + Join(at, "MEMBER.Score", sum)
+	(members + moved + told + scored).Replace(squadMark, squadName + at)
+Join(at Number, pattern Text, separator Text) Text
+	Sample.Join(0, memberMark, ",") is "u0,u1,u2,u3,u4,u5"
+	mutable parts = List(Text)
+	for Range(at * squadSize, (at + 1) * squadSize)
+		parts = parts + pattern.Replace(memberMark, "u" + value).Replace(unitMark, unitName + value)
+	Text.Combine(parts, separator)
+Main Text
+	Sample.Main.StartsWith("has logger\nRun\n\tmutable desk = Desk\n\tmutable squad0 = Squad0.Start\n")
+	Sample.Main.EndsWith("\n" + tail)
+	stepping = "\tfor 100000\n\t\tdesk = desk.Step\n" + Lines("\t\tNAME = NAME.Speed(0.01)")
+	showing = Lines("\t\tlogger.Log(NAME.Told + desk.Told + Tail)")
+	"has logger\nRun\n\tmutable desk = Desk\n" + Lines("\tmutable NAME = SQUAD.Start") + stepping + showing + tail
+Lines(pattern Text) Text
+	Sample.Lines("NAME ").StartsWith("squad0 \nsquad1 \n") and Sample.Lines(squadMark).EndsWith("Squad29\n")
+	mutable lines = ""
+	for squads
+		lines = lines + pattern.Replace("NAME", "squad" + value).Replace(squadMark, squadName + value) + "\n"
+	lines

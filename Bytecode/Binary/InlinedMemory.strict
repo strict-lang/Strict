@@ -13,6 +13,9 @@ constant nextPair = (
 	TypeEntry.CharacterEntry
 )
 constant firstSeed = InlinedMemory(MapOf(samplePair), MapOf(samplePair), MapOf(samplePair))
+constant turning = (MethodEntry("Go", List(MemberEntry), noneText, List(InstructionEntry)), MethodEntry("Stop", List(MemberEntry), noneText, List(InstructionEntry)))
+constant ahead = TypeEntry("Strict/Turn", List(MemberEntry), turning)
+constant back = TypeEntry(ahead, methods = turning.Reverse)
 constant pairOnly = Dictionary(("Strict/Pair", true))
 constant pairShort = Dictionary(("Pair", true))
 constant fieldUse = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (1, 0, -1, -2))
@@ -30,6 +33,20 @@ Change(types List(TypeEntry)) Dictionary(Text, Boolean)
 		if value.Name is not in raw or value is not raw(value.Name)
 			result(value.Name) = true
 	result
+Settle(types List(TypeEntry)) List(TypeEntry)
+	firstSeed.Settle(samplePair) is samplePair and firstSeed.Settle(nextPair) is nextPair
+	InlinedMemory(MapOf(List(TypeEntry) + ahead)).Settle(List(TypeEntry) + back) is (List(TypeEntry) + ahead)
+	for types
+		value.Name is in raw and IsReordered(value, raw(value.Name)) then raw(value.Name) else value
+IsReordered(type TypeEntry, last TypeEntry) Boolean
+	Empty.IsReordered(back, ahead) and Empty.IsReordered(ahead, ahead) is false
+	Empty.IsReordered(ahead, TypeEntry(ahead, methods = List(MethodEntry) + turning.First)) is false
+	if type.methods is last.methods or type.methods.Length is not last.methods.Length or type.members is not last.members
+		return false
+	for type.methods
+		if value is not in last.methods
+			return false
+	true
 Affect(types List(TypeEntry), changed Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	firstSeed.Affect(nextPair, firstSeed.Change(nextPair)).Length is 1
 	mutable result = changed

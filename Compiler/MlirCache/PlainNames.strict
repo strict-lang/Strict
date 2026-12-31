@@ -1,0 +1,48 @@
+has weights Dictionary(Text, Number)
+constant Zoomed = PlainNames(Dictionary(("Run", 7)))
+constant None = PlainNames(Dictionary(Text, Number))
+constant textValue = 4
+constant telling = MethodEntry(
+	"Tell",
+	List(MemberEntry),
+	"None",
+	(InstructionEntry.LoadText(0, "Walk, Run"), InstructionEntry.LoadNumber(1, 4))
+)
+constant Telling = EmitFunction(FunctionKeys.Listed.First, method = telling)
+Of(hashes Dictionary(Text, Number)) PlainNames
+	None.Of(Dictionary(("Holder", 5), (TypeKeys.ConstantMark + "Run", 7))) is Zoomed
+	mutable found = Dictionary(Text, Number)
+	for hashes
+		if value.Key.StartsWith(TypeKeys.ConstantMark)
+			found(value.Key.Substring(TypeKeys.ConstantMark.Length)) = value.Value
+	PlainNames(found)
+Without(sum Number, function EmitFunction) Number
+	Zoomed.Without(10, FunctionKeys.Listed.First) is 3 and None.Without(10, FunctionKeys.Listed.First) is 10
+	Zoomed.Without(3, FunctionKeys.Listed.First) is Closures.Limit - 4 and Zoomed.Without(9, Telling) is 2
+	(sum + Closures.Limit - Sum(function)) % Closures.Limit
+Sum(function EmitFunction) Number
+	Zoomed.Sum(FunctionKeys.Listed.First) is 7 and Zoomed.Sum(FunctionKeys.Listed(1)) is 14
+	mutable sum = function.method.Name is in weights then weights(function.method.Name) else 0
+	for function.method.instructions
+		sum = (sum + Weigh(function, value)) % Closures.Limit
+	sum
+Weigh(function EmitFunction, entry InstructionEntry) Number
+	Zoomed.Weigh(Telling, telling.instructions.First) is 7 and Zoomed.Weigh(Telling, telling.instructions.Last) is 0
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return entry.texts.Length is 1 and entry.payload(1) is textValue then SumWords(entry.texts.First) else 0
+	isNamed = entry.kind is InstructionType.Invoke and entry.texts.Length > 1 and entry.texts(1) is in weights
+	isNamed and HasMethod(function, entry.texts) then weights(entry.texts(1)) else 0
+SumWords(text Text) Number
+	Zoomed.SumWords("Walk, Run") is 7 and Zoomed.SumWords("Walk") is 0
+	mutable sum = 0
+	for TypeKeys.Both.Names(text)
+		sum = sum + (value is in weights then weights(value) else 0)
+	sum % Closures.Limit
+HasMethod(function EmitFunction, texts Texts) Boolean
+	Zoomed.HasMethod(FunctionKeys.Listed(1), ("Strict/Holder", "Run")) and (
+		Zoomed.HasMethod(FunctionKeys.Listed(1), ("Strict/Holder", "Zoom")) is false)
+	Zoomed.HasMethod(FunctionKeys.Listed(1), ("Strict/Missing", "Run")) is false
+	for function.TypeOf(texts.First).methods
+		if value.Name is texts(1)
+			return true
+	false

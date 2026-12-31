@@ -2,6 +2,7 @@ has declared Dictionary(Text, Number)
 has names Texts
 has shorts Texts
 constant dot = "."
+constant plain = Dictionary(("Tune.Step", 0), ("Look.Step", 1))
 constant Tuned = NamedConstants.Of(Dictionary(("Tune.Step", 1), ("Look.Step", 1)), List(Text) + "Tune.Step")
 Of(known Dictionary(Text, Number), keys Texts) NamedConstants
 	NamedConstants.Of(Dictionary(Text, Number), List(Text) + "Tune.Step").shorts is List(Text) + "Step"
@@ -34,10 +35,19 @@ IsNamed(owner Text, text Text) Boolean
 			return true
 	false
 IsReached(owner Text, tokens Texts, at Number) Boolean
+	Tuned.IsReached("Look", ("look", dot, "Step", "(", "0", ")"), 2)
+	NamedConstants(Tuned, declared = plain).IsReached("Look", ("look", dot, "Step", "(", "0", ")"), 2) is false
 	Tuned.IsReached("Look", ("Tune", dot, "Step"), 2) and Tuned.IsReached("Look", List(Text) + "Step", 0) is false
 	isDotted = at > 1 and tokens(at - 1) is dot
 	key = (isDotted then tokens(at - 2) else owner) + dot + tokens(at)
-	key is not in declared or key is in names
+	isCalled = at + 1 < tokens.Length and tokens(at + 1) is "("
+	key is in declared then key is in names else isCalled is false or CanCall(tokens(at))
+CanCall(short Text) Boolean
+	Tuned.CanCall("Step") and NamedConstants(Tuned, declared = plain).CanCall("Step") is false
+	for names
+		if value.EndsWith(dot + short) and (value is in declared then declared(value) > 0 else true)
+			return true
+	false
 IsOwner(type Text) Boolean
 	Tuned.IsOwner("Tune") and Tuned.IsOwner("Look") is false
 	for names

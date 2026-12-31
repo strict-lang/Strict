@@ -92,11 +92,36 @@ Spread(changed Texts) Texts
 	next.Length is changed.Length then changed else Spread(next)
 HasAny(lines Texts, targets Texts) Boolean
 	CrossChanges.HasAny(List(Text) + "x + Mock.Go", List(Text) + "Mock")
-	CrossChanges.HasAny(List(Text) + "x + 1", List(Text) + "Mock") is false
+	CrossChanges.HasAny(List(Text) + "x + Mocking.Go(Hammock)", List(Text) + "Mock") is false
+	CrossChanges.HasAny(List(Text) + "mutable mock", List(Text) + "Mock")
+	CrossChanges.HasAny(List(Text) + "constant First = Mock.Empty", List(Text) + "Tries/Mock")
+	spelled = Spellings(targets)
 	for lines
-		if Changes.Mentions(value, targets)
-			return true
+		line = value
+		for spelled
+			if IsNamed(line, value)
+				return true
 	false
+Spellings(types Texts) Texts
+	CrossChanges.Spellings(("Mock", "Tries/Mock", "A/Level")) is (
+		"Mock", "mock", "Level", "level"
+	)
+	mutable spelled = List(Text)
+	for ResolveCheck.TypeNames(types).Unique
+		spelled = spelled + value + (value.First.Lower + value.Substring(1))
+	spelled
+IsNamed(line Text, name Text, start = 0) Boolean
+	CrossChanges.IsNamed("Mocks(3)", "Mock") and CrossChanges.IsNamed("has mocks", "mock")
+	CrossChanges.IsNamed("Mocking + Mock", "Mock") and CrossChanges.IsNamed("Mocking", "Mock") is false
+	CrossChanges.IsNamed("aMock", "Mock") is false and CrossChanges.IsNamed("Mocks2", "Mock") is false
+	at = line.IndexOf(name, start)
+	if at < 0
+		return false
+	last = at + name.Length
+	end = last < line.Length and line(last) is "s" then last + 1 else last
+	isStart = at is 0 or Tokenizer.IsWordCode(line.characters(at - 1).number) is false
+	isEnd = end >= line.Length or Tokenizer.IsWordCode(line.characters(end).number) is false
+	isStart and isEnd or IsNamed(line, name, last)
 Partial(inferring Inferring, folders FolderTypes, old TypeInference, changed Numbers) TypeInference
 	Writing.Partial(Inferring.Writing, WritingFolder, Inferring.Writing.Raw, List(Number) + 0).types.names is Writing.names
 	touched = MarkTouched(changed, Spread(Select(changed)))

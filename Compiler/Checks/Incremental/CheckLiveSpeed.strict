@@ -1,0 +1,104 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant installed = TypeSource.Absolute("strict.exe")
+constant variables = ("STRICT_SERVER", "STRICT_SLOT", "STRICT_BUILD_PROFILE")
+constant toolSeconds = CommandLimit.Scale(120)
+constant rounds = 5
+constant goalSeconds = 0.8
+constant maxRatio = 1.33
+constant marginSeconds = 0.25
+constant mostTypes = 8
+constant mostFunctions = 40
+constant typesMark = "Frontend / inlining ("
+constant functionsMark = " functions reused from emission cache"
+constant kinds = ("Desk", "Lamp", "Main", "Desk")
+constant tested = ", tested with " + tool
+constant unknown = 9999
+constant probe = "  [build] Frontend / inlining (2 of 218 types): 0.0012 s\n00.1s: 916 of 948 functions reused from emission cache\n"
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	saved = (Process.Variable(variables(0)), Process.Variable(variables(1)), Process.Variable(variables(2)))
+	home = Directory.Current
+	folder = Directory.Temporary + "/LiveSpeed_" + Process.Id
+	problem = Check(folder)
+	for (tool, installed)
+		ignore(Take(value, folder, "stop"))
+	for variables
+		Process.ChangeVariable(value, saved(index))
+	Directory.Change(home)
+	ignore(Directory.Delete(folder))
+	problem is "" then 0 else Error(problem + tested)
+Check(folder Text) Text slow
+	Process.ChangeVariable(variables.First, "")
+	Process.ChangeVariable(variables.Last, "1")
+	for (tool, installed)
+		LiveProject(Place(value, folder)).Write
+		started = Take(value, folder)
+		if started.exitCode is not 0
+			return "LiveNotStarted: " + started.Output + started.error
+	work = CheckWork(folder)
+	work is "" then CheckTimes(folder) else work
+CheckWork(folder Text) Text slow
+	mutable issues = ""
+	for kinds
+		LiveProject(Place(tool, folder)).Give(value, Choose(0, index))
+		issues = issues + WorkIssue(value, Take(tool, folder).Output)
+	issues
+WorkIssue(name Text, output Text) Text
+	CheckLiveSpeed(Logger).WorkIssue("Desk", probe) is ""
+	CheckLiveSpeed(Logger).WorkIssue("Desk", probe.Replace("(2 of", "(19 of")).StartsWith("LiveWork: a change in Desk")
+	CheckLiveSpeed(Logger).WorkIssue("Desk", probe.Replace("916 of", "904 of")).EndsWith("44 functions made again\n")
+	CheckLiveSpeed(Logger).WorkIssue("Desk", "").StartsWith("LiveWork: ")
+	types = CountTypes(output)
+	functions = CountFunctions(output)
+	if types <= mostTypes and functions <= mostFunctions
+		return ""
+	"LiveWork: a change in " + name + ", " + types + " types and " + functions + " functions made again\n"
+CountTypes(output Text) Number
+	CheckLiveSpeed(Logger).CountTypes(probe) is 2 and CheckLiveSpeed(Logger).CountTypes("") is unknown
+	at = output.IndexOf(typesMark)
+	at < 0 then unknown else output.Substring(at + typesMark.Length).Split(" ").First to Number
+CountFunctions(output Text) Number
+	CheckLiveSpeed(Logger).CountFunctions(probe) is 32 and CheckLiveSpeed(Logger).CountFunctions("") is unknown
+	for output.Lines
+		if functionsMark is in value
+			words = value.Split(" ")
+			return (words(3) to Number) - (words(1) to Number)
+	unknown
+CheckTimes(folder Text) Text slow
+	mutable told = ""
+	for kinds
+		candidate = Fastest(tool, folder, index)
+		allowed = candidate > goalSeconds then Allow(Fastest(installed, folder, index)) else goalSeconds
+		told = told + " " + value + " " + candidate.Round(3) + " s"
+		if candidate > allowed
+			return "LiveSlow: the changes took" + told + ", allowed " + allowed.Round(3) + " s"
+	logger.Log("CheckLiveSpeed passed:" + told + tested)
+	""
+Allow(seconds Number) Number
+	CheckLiveSpeed(Logger).Allow(1) is 1.58 and CheckLiveSpeed(Logger).Allow(0.1) is goalSeconds
+	(seconds * maxRatio + marginSeconds).Maximum(goalSeconds)
+Fastest(exe Text, folder Text, kind Number) Number slow
+	mutable fastest = toolSeconds
+	for Range(1, rounds + 1)
+		LiveProject(Place(exe, folder)).Give(kinds(kind), Choose(value, kind))
+		started = Process.Elapsed
+		if Take(exe, folder).exitCode is 0
+			fastest = fastest.Minimum(Process.Elapsed - started)
+		if fastest < goalSeconds
+			return fastest
+	fastest
+Choose(round Number, kind Number) Number
+	CheckLiveSpeed(Logger).Choose(0, 0) is 4 and CheckLiveSpeed(Logger).Choose(1, 1) is 5
+	CheckLiveSpeed(Logger).Choose(0, 3) is 400 and CheckLiveSpeed(Logger).Choose(1, 3) is 500
+	CheckLiveSpeed(Logger).Choose(2, 3) is 6
+	isFar = kind is kinds.Length - 1 and (round is 0 or round % 2 is 1)
+	isFar then (round + 4) * 100 else round + 4
+Take(exe Text, folder Text, command = "steps Main.strict") ProcessResult slow
+	Process.ChangeVariable(variables(1), "ls_" + (exe is tool then "c" else "b") + Process.Id)
+	Directory.Change(Place(exe, folder))
+	Process.RunTool(exe, command, toolSeconds)
+Place(exe Text, folder Text) Text
+	CheckLiveSpeed(Logger).Place(tool, "a") is not CheckLiveSpeed(Logger).Place("other", "a")
+	folder + (exe is tool then "/c" else "/b")

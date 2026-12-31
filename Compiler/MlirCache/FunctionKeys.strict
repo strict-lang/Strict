@@ -85,16 +85,18 @@ Mentions(hashes Dictionary(Text, Number), typeKey Text) Numbers
 		older, "7", List(Number) + 0
 	)
 	FunctionKeys(Reached, memory = renewed).Mentions(after, "7") is Reached.Mentions(after, "7")
+	Reached.Mentions(Dictionary((heldName, 5), (TypeKeys.ConstantMark + "Run", 9)), "") is Reached.Mentions(before, "")
+	plain = PlainNames.Of(hashes)
 	if memory.Call(fkTypeKey) is typeKey and typeKey is not ""
 		for functions
 			cached = memory.Call(fkDigestPrefix + value.Symbol) is JoinStamp(index, typeKey) then memory.Flag(
 				fkWeightKind, fkWeightKind + "|" + value.Symbol
 			) else Number.NotFound
-			cached is not Number.NotFound then cached else MentionDirect(value, hashes)
+			cached is not Number.NotFound then cached else plain.Without(MentionDirect(value, hashes), value)
 	else
 		mentioned = Collect(hashes)
 		for functions
-			Mention(value, mentioned)
+			plain.Without(Mention(value, mentioned), value)
 JoinStamp(index Number, typeKey Text) Text
 	Reached.JoinStamp(1, "7") is "b 7"
 	digests(index) + " " + typeKey

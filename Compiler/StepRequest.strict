@@ -72,7 +72,9 @@ Make(ran Answer, source Text, inputs Text) Answer native
 	if arguments(0) is not Scripted.Linking or ran.code is not 0
 		return ran
 	late = ran.pending.IsServed then TypeSource.Absolute(StepImage.Place(source) + emitted) else ""
-	mutable module = Module(ran.script.rawTypes, source, EmissionMemory(ran.emission, Unsaved = late))
+	mutable module = Module(
+		ran.emission.inlined.Settle(ran.script.rawTypes), source, EmissionMemory(ran.emission, Unsaved = late)
+	)
 	written = module.Text
 	place = StepImage.Place(source)
 	if NativeBuild.Failure(written) is not ""

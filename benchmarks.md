@@ -27,6 +27,17 @@ From nothing kept and without the server 1.7 s in the older VM and 3.2 s in the 
 
 A change in a program that runs (`STRICT_RUN=steps`, from the save to the first line with the change, 260 changes): median 0.20 to 0.25 s for a method, a constant and a new method. One in eight took 0.6 to 3.3 s: replacing four small files alone stalls up to 1.1 s on this disk.
 
+## Saved change in a running game (`strict run`)
+2026-12-31, AiServer, Rocket Commander with 218 types and 948 functions, hidden window, from the save to the first frame with the new code. The machine was in use, one series of nine changes each, before `3d6a803f4`, after with the changes of `Compiler/Checks/Incremental/CheckLiveSpeed.strict`.
+
+| Change | Before | After |
+| --- | --- | --- |
+| Method | 0.60 to 0.82 s | 0.55 to 0.73 s |
+| Constant | 0.98 to 1.52 s | 0.77 to 0.90 s |
+| Method in the main file | 0.65 to 1.33 s | 0.65 to 0.72 s |
+
+A constant that crosses a number width (90 to 300) also renewed the types of nearly the whole library: 0.34 s, now 0.09 s. The longest frame around a change is 16 to 47 ms (one of 88 ms).
+
 ## DueTests.Add and used files in plain builds
 
 Measured on AiServer (while other agents ran concurrent builds/tests), 2026-12-30. Baseline `obj/strict.stage76.exe` vs optimized `obj/strict.stage8.exe` (`NamedFiles` single stamp pass + head short-circuit without `Unpack`, `VerdictLog.IsProven` negative+positive `Memo`, `OwnChanges.Due` `O(1)` `Mentions.MarkNames` lookup, `GitLook` `git status` + `git ls-files` beside `clang` and `Tracked` `Memo`, `DueTests` single `Execute.Stale` pass, and post-build `FinishUnproven`).
