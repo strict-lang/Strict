@@ -29,6 +29,8 @@ constant Boxed = KnownTypes(
 )
 constant Inferring = TypeInference(Couples, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Swapping = TypeShape("has first Generic", "has second Generic", "Swapped Couple", "\tCouple(second, first)")
+constant couples = Node(NodeKind.Identifier, "Couples")
+constant placed = Node(NodeKind.Type, "Couple")
 constant Mixed = Parser(Tokenizer("Couple(\"a\", 2)").Tokens).Parse
 constant mocked = Parser(Tokenizer("Mock(\"a\")").Tokens).Parse
 constant mockTyped = TypeInference(mocks, KnownTypes.NoMemberPair)
@@ -145,13 +147,14 @@ Arguments(instanceType Text) Texts
 	Pairing.Arguments("List(Text, Number)s") is ("List(Text, Number)")
 	Pairing.Arguments("List(List(Text, Number)s)") is ("List(Text, Number)s")
 	Pairing.Arguments("Dictionary(Text, List(Text, Number)s)") is ("Text", "List(Text, Number)s")
+	Pairing.Arguments("Dictionary(Text, B/Item)") is ("Text", "B/Item")
 	Instantiation(Boxed).Name(Boxing, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Box(Text, Number)"
 	open = instanceType.IndexOf("(") + 1
 	if open is 0
 		return List(Text)
 	if instanceType.EndsWith(severalEnd)
 		return List(Text) + instanceType.Substring(0, instanceType.Length - 1)
-	if instanceType.IndexOf(severalEnd) > 0
+	if instanceType.IndexOf(severalEnd) > 0 or instanceType.IndexOf("/") > 0
 		return HeaderEntries.Adding.SplitTypes(instanceType.Substring(open, instanceType.Length - open - 1))
 	for Parser(Tokenizer(instanceType).Tokens).Parse.children
 		value to Text
@@ -185,7 +188,7 @@ IsGeneric(type Text) Boolean
 	type is in (TypeName.Generic, generics) or marks.Length > 0 and marks.First is " trait"
 IsTypeName(node Node, scope Scope) Boolean
 	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couple"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couples"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(couples, KnownTypes.NoMembers) and Pairing.IsTypeName(placed, KnownTypes.NoMembers)
 	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couple"), Scope("Couple", "Text")) is false
 	Pairing.IsTypeName(Node(NodeKind.Identifier, "pair"), KnownTypes.NoMembers) is false
 	Pairing.IsTypeName(Parser(Tokenizer("Couple(Texts)").Tokens).Parse, KnownTypes.NoMembers)
@@ -197,7 +200,7 @@ IsTypeName(node Node, scope Scope) Boolean
 	isFree = scope.TypeOf(node.text) is ""
 	single = node.text.EndsWith("s") then node.text.Substring(0, node.text.Length - 1) else node.text
 	isKnown = isFree and (node.text is Keyword.Or or types.IsKnown(node.text) or types.IsKnown(single))
-	if node.Kind is NodeKind.Identifier or isKnown is false
+	if node.Kind is in (NodeKind.Identifier, NodeKind.Type) or isKnown is false
 		return isKnown
 	if node.Kind is not in (NodeKind.Call, NodeKind.Binary) or node.children.Length is 0
 		return false
