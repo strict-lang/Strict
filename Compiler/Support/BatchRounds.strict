@@ -113,7 +113,10 @@ WriteShared(folder Text, mode Text, compiler FileCompiler, stamps Numbers) slow
 	) + ZipEntry(stampsName, ByteEncoder.Empty.SevenBits(stamps).bytes)
 	ignore(WholeFile(folder + sharedSuffix).Seal(ZipWriter(entries, false).AsBytes))
 WriteRequests(folder Text, paths Texts, workers Number) Texts slow
-	BatchRounds(Logger).WriteRequests(testFolder, List(Text), 1).Length is 0
+	Directory.Create(testFolder) is not Error
+	BatchRounds(Logger).WriteRequests(testFolder, ("A.strict", "B.strict", "C.strict"), 2).Length is 2
+	File(testFolder + "/req_0.txt").ReadText is "A.strict\nC.strict"
+	File(testFolder + "/req_1.txt").ReadText is "B.strict"
 	prefix = Command + spaceQuote + folder + sharedSuffix + quoteSpaceQuote
 	mutable buckets = List(Mutable(Texts))
 	for workers
@@ -125,7 +128,9 @@ WriteRequests(folder Text, paths Texts, workers Number) Texts slow
 		ignore(File(reqPath).Write(Text.Combine(buckets(index), "\n")))
 		prefix + reqPath + quoteSpaceQuote + folder + outPrefix + index + packExtension + closingQuote
 WriteRecordRequests(folder Text, rounds List(LinkRound), workers Number) Texts slow
-	BatchRounds(Logger).WriteRecordRequests(testFolder, List(LinkRound), 1).Length is 0
+	Directory.Create(testFolder) is not Error
+	BatchRounds(Logger).WriteRecordRequests(testFolder, List(LinkRound), 2).Length is 2
+	WholeFile(testFolder + "/req_1.pack").SealedBytes.Length > 0
 	each = (rounds.Length / workers).Floor
 	extra = rounds.Length % workers
 	prefix = Command + spaceQuote + folder + sharedSuffix + quoteSpaceQuote
