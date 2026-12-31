@@ -14,6 +14,7 @@ constant telling = "has marked\nTwice Text\n\tTold(Marked(1)).Twice.Length > 0\n
 constant copyText = "copy"
 constant asking = "has logger\nRun\n\tlogger.Log(Marked(1).Only)"
 constant failing = "has logger\nRun\n\tlogger.Log(\"\" + Marked(1).Count(2))"
+constant parsing = "has logger\nRun\n\tlogger.Log(Node(\"Text\", \"parsed\").text)"
 constant signing = "has logger\nRun\n\tlogger.Log(Hmac.Sha256(\"key\", \"text\"))"
 constant total = "Total: "
 constant beside = "/Own"
@@ -68,6 +69,7 @@ Other(folder Text) slow
 	Directory.Create(folder + repository)
 	Directory.Create(folder + "/Math")
 	File(folder + "/Any.strict").Write("has generic")
+	File(folder + "/Math/Node.strict").Write("has number")
 	Mark(folder, "other")
 Mark(root Text, name Text) slow
 	quoted = "\"" + name + "\"\n"
@@ -88,7 +90,9 @@ Compare(strict CleanFolder) Text slow
 	apart + Folders(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
 Folders(strict CleanFolder) Text slow
 	unknown = CheckPaths.Expect(strict.Executable, "run Late/UsesEarly.strict", 1, lone)
-	unknown + CheckPaths.Expect(strict.Executable, "test App native", 0, "All tests passed in App")
+	File("App/Parsing.strict").Write(parsing)
+	parsed = CheckPaths.Expect(strict.Executable, "run App/Parsing.strict", 0, "parsed")
+	unknown + parsed + CheckPaths.Expect(strict.Executable, "test App native", 0, "All tests passed in App")
 Protect(strict CleanFolder) Text slow
 	command = "build App/Which.strict " + Platform.NameOf(Platform.Current).Lower
 	allowed = CheckPaths.Expect(strict.Executable, command, 0, total)

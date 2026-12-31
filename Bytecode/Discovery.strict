@@ -53,7 +53,8 @@ Near Texts
 Based Texts slow
 	Discovery((shipped, repoFolder)).Based is (shipped) and Discovery(List(Text) + repoFolder).Based.Length is 0
 	Discovery((".", shipped)).Based is (shipped)
-	running = Here.above + "/" + Path(TypeSource.Absolute(TypeSource.Root)).FileName.text
+	shared = InstalledLibrary.Share(TypeSource.Absolute(TypeSource.Root))
+	running = Discovery(List(Text) + (Here.above + "/" + Path(shared).FileName.text)).Installed.First
 	if running is in projects
 		return List(Text) + running
 	for projects
