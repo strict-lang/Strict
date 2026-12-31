@@ -146,7 +146,10 @@ constant Scenarios = (
 	ChangedConstants.InOther, ChangedConstants.InTwins, ChangedConstants.InStart,
 	ChangedConstants.HandedDown,
 	ChangedConstants.RefuseMemberType, ChangedConstants.RefuseRemovedMethod, ChangedConstants.RefuseConstantTest,
-	ChangedConstants.RefuseRenamedFile, ChangedConstants.RefuseNearerFile
+	ChangedConstants.RefuseRenamedFile, ChangedConstants.RefuseNearerFile,
+	HandedNumbers.Argument, HandedNumbers.Itself, HandedNumbers.Condition, HandedNumbers.Kept,
+	HandedNumbers.Bound, HandedNumbers.BoundLast, HandedNumbers.Summed, HandedNumbers.Listed,
+	HandedNumbers.Table, HandedNumbers.Lost, HandedNumbers.Truth, HandedNumbers.Twice
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -162,7 +165,10 @@ constant names = (
 	"ServedFirst", "DirectFirst", "Returned", "Reseeded", "HiddenAdded", "HiddenConstants", "HiddenMoved",
 	"Settled", "Users", "Everywhere", "InMember", "InParameter",
 	"InDefaults", "InValues", "InLimit", "InLoop", "InMain", "InOther", "InTwins", "InStart", "HandedDown",
-	"RefuseMemberType", "RefuseRemovedMethod", "RefuseConstantTest", "RefuseRenamedFile", "RefuseNearerFile"
+	"RefuseMemberType", "RefuseRemovedMethod", "RefuseConstantTest", "RefuseRenamedFile", "RefuseNearerFile",
+	"HandedArgument", "HandedItself", "HandedCondition", "HandedKept",
+	"HandedBound", "HandedBoundLast", "HandedSummed", "HandedListed",
+	"HandedTable", "HandedLost", "HandedTruth", "HandedTwice"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false

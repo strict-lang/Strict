@@ -89,7 +89,7 @@ Emit(base Text, root Text) Text
 	direct = EditedEmit(
 		module,
 		cached.inlined.Split,
-		isStepped is false and EditedModule(module.memory.module, base).IsHosted(value)
+		EditedEmit.IsSafe and isStepped is false and EditedModule(module.memory.module, base).IsHosted(value)
 	).Applied
 	initial = direct.isApplied then EditedModule.Skipped else module.Text
 	Phases.Report("MLIR emission (" + (direct.isApplied then "edited" else direct.reason) + ")", started)

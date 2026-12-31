@@ -8,6 +8,7 @@ has sections = List(Text)
 mutable editedTypes = List(TypeEntry)
 mutable oldMethods = List(MethodEntry)
 mutable newMethods = List(MethodEntry)
+constant IsSafe = false
 constant maxEdits = 16
 constant emptyMethod = MethodEntry("None", List(MemberEntry), "None", List(InstructionEntry))
 constant runName = "Run"
