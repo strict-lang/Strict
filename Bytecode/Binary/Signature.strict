@@ -1,5 +1,7 @@
 has text Text
 constant collections = ("Strict/List", "Strict/Dictionary")
+constant either = " or "
+constant holders = ("Strict/List(", "Strict/Dictionary(", "List(", "Dictionary(")
 Type Text
 	Signature("Strict/Logger:Log").Type is "Strict/Logger"
 	text.Substring(0, text.IndexOf(":"))
@@ -11,9 +13,23 @@ Names Texts
 Parts Texts
 	Signature("Strict/Dictionary(Tone or Text, Number)").Parts is ("Tone", "Text", "Number")
 	Signature("Strict/Tone or Text").Parts is ("Strict/Tone", "Text")
+	Signature("Strict/List(Dictionary(Text, Tag))").Parts is ("Tag")
+	Signature("Strict/Dictionary(Text, List(Dictionary(Tag, List(Tone))))").Parts is ("Tag", "Tone")
+	Signature("Strict/List(Couple(Tag, Text))").Parts.Length is 0
 	Signature("Strict/List(List(Byte))").Parts.Length is 0 and Signature("Strict/Tone").Parts.Length is 0
 	open = text.IndexOf("(")
 	isFlat = open is text.LastIndexOf("(") and text.Split("(").First is in collections
-	inner = isFlat then text.Substring(open + 1).Replace(")", "") else (open < 0 then text else "")
-	names = inner.Replace(" or ", ", ").Split(", ")
+	if open >= 0 and isFlat is false
+		return Nested
+	names = (isFlat then text.Substring(open + 1).Replace(")", "") else text).Replace(either, ", ").Split(", ")
 	isFlat or names.Length > 1 then names else List(Text)
+Nested Texts
+	Signature("Strict/List(List(Tag or Text))").Nested is ("Tag")
+	Signature("Strict/A/Couple(Tag, Text)").Nested.Length is 0
+	names = text.Replace(")", "").Replace(either, ", ").Replace("(", "(, ").Split(", ")
+	for names
+		if value.EndsWith("(") and value is not in holders
+			return List(Text)
+	for names
+		if value.EndsWith("(") is false and TypeSource.IsBase(value) is false
+			value

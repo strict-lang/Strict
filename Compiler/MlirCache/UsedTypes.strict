@@ -90,9 +90,14 @@ Tokens(text Text) Texts
 	parts + (text.IndexOf(either) > 0 or text.IndexOf("(") >= 0 then Singles(parts) else List(Text))
 Singles(names Texts) Texts
 	Probe.Singles(("Number", "Inners")) is ("Inner")
+	Probe.Singles(List(Text) + "Innerss") is ("Inners", "Inner")
+	mutable singles = List(Mutable(Text))
 	for names
 		if value.EndsWith("s")
-			value.Substring(0, value.Length - 1)
+			singles.Add(value.Substring(0, value.Length - 1))
+		if value.EndsWith("ss")
+			singles.Add(value.Substring(0, value.Length - 2))
+	singles
 Close(named Dictionary(Text, Number)) Dictionary(Text, Number)
 	"Inner" is in Probe.Close(Dictionary(("Holder", 0)))
 	"Spare" is not in Probe.Close(Dictionary(("Holder", 0)))
