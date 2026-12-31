@@ -18,6 +18,7 @@ constant parsing = "has logger\nRun\n\tlogger.Log(Node(\"Text\", \"parsed\").tex
 constant signing = "has logger\nRun\n\tlogger.Log(Hmac.Sha256(\"key\", \"text\"))"
 constant total = "Total: "
 constant beside = "/Own"
+constant background = "has logger\nRun\n\tlogger.Log(Told)\nTold Text\n\tBackground.Told is \"copy\"\n\tMarked(1).Only"
 constant away = "/Away/Far"
 constant sending = "has logger\nRun\n\tlogger.Log(Sender.Told + Marked(1).Only)"
 constant counting = "Count(most Number) Number\n\tMarked(1).Count(1) is 1\n\tif most > 1\n\t\treturn Error(\"Stopped\")\n\tmost"
@@ -87,12 +88,20 @@ Compare(strict CleanFolder) Text slow
 	far = CheckPaths.Expect(strict.Executable, alone, 0, "sent by " + copyText)
 	Directory.Change(strict.folder + beside)
 	apart = used + named + switched + nested + far
-	apart + Folders(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
+	apart + Folders(strict) + Wait(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
 Folders(strict CleanFolder) Text slow
 	unknown = CheckPaths.Expect(strict.Executable, "run Late/UsesEarly.strict", 1, lone)
 	File("App/Parsing.strict").Write(parsing)
 	parsed = CheckPaths.Expect(strict.Executable, "run App/Parsing.strict", 0, "parsed")
 	unknown + parsed + CheckPaths.Expect(strict.Executable, "test App native", 0, "All tests passed in App")
+Wait(strict CleanFolder) Text slow
+	File("App/Background.strict").Write(background)
+	given = Process.Variable(LaterTests.Switch)
+	Process.ChangeVariable(LaterTests.Switch, "1")
+	built = CheckPaths.Expect(strict.Executable, "build App/Background.strict", 0, "Tests go on in the background")
+	Process.ChangeVariable(LaterTests.Switch, given)
+	tested = KeptTests.Last(strict.Executable)
+	built + (tested.exitCode is 0 then "" else " background tests used the open folder: " + tested.Output + tested.error)
 Protect(strict CleanFolder) Text slow
 	command = "build App/Which.strict " + Platform.NameOf(Platform.Current).Lower
 	allowed = CheckPaths.Expect(strict.Executable, command, 0, total)
