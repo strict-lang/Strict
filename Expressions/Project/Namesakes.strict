@@ -1,0 +1,85 @@
+has lines Texts
+has headers Numbers
+constant Mark = "Overload"
+constant based = ("to", "from", "Number", "Text", "Boolean", "Character", "None", "List")
+constant banking = (
+	"has plan",
+	"Bank(texts) Number",
+	"\ttexts.Length + Bank",
+	"Bank(plan, count = 1) Number",
+	"\tPot.Bank(2) + Bank(plan, (1, 2))",
+	"Free = Bank(2, 3, 4)",
+	"Text(count) Text",
+	"Text(texts) Text"
+)
+constant Sample = Namesakes(banking, (1, 3, 5, 6, 7))
+constant Indexed = Namesakes(("Row Numbers", "\t(1, 2)", "Row(at, by) Number", "\tRow(at) * by"), (0, 2))
+constant Single = Namesakes(banking.Slice(0, 3), List(Number) + 1)
+Apart Texts
+	Sample.Apart.Slice(1, 2) is ("BankOverload0 ( texts ) Number", "\ttexts . Length + Bank")
+	Sample.Apart(4) is "\tPot . Bank ( 2 ) + BankOverload1 ( plan , ( 1 , 2 ) )"
+	Sample.Apart.Last is "Text(texts) Text" and Single.Apart is Single.lines
+	Indexed.Apart.Last is "\tRowOverload0 ( at ) * by"
+	repeated = Repeated
+	if repeated.Length is 0
+		return lines
+	for lines
+		IsNaming(value, repeated) then Spell(index, repeated) else value
+Heads Texts
+	Sample.Heads is ("Bank", "Bank", "Free", "Text", "Text")
+	for headers
+		Tokenizer(lines(value)).Tokens.First
+Repeated Texts
+	Sample.Repeated is ("Bank") and Single.Repeated.Length is 0
+	heads = Heads
+	for heads
+		if heads.Index(value) < index and value(0).Lower is not value(0) and value is not in based
+			value
+IsNaming(line Text, repeated Texts) Boolean
+	Sample.IsNaming("\tBank + 1", List(Text) + "Bank") and Sample.IsNaming("\tFree", List(Text) + "Bank") is false
+	for repeated
+		if line.IndexOf(value) >= 0
+			return true
+	false
+Spell(at Number, repeated Texts) Text
+	Sample.Spell(3, List(Text) + "Bank") is "BankOverload1 ( plan , count = 1 ) Number"
+	line = lines(at)
+	tokens = Tokenizer(line.TrimStart).Tokens
+	mutable spelled = List(Mutable(Text))
+	for tokens
+		isHead = index is 0 and at is in headers
+		isFree = index is 0 or tokens((index - 1).Maximum(0)) is not "."
+		ordinal = isHead then Heads.Slice(0, headers.Index(at)).Count(value) else Choose(value, Count(tokens, index))
+		isMarked = value is in repeated and isFree and ordinal >= 0
+		spelled.Add(isMarked then value + Mark + ordinal else value)
+	line.Substring(0, line.Length - line.TrimStart.Length) + Text.Combine(spelled, " ")
+Choose(name Text, count Number) Number
+	Sample.Choose("Bank", 2) is 1 and Sample.Choose("Bank", 1) is Number.NotFound
+	Sample.Choose("Bank", 3) is Number.NotFound and Sample.Choose("Bank", Number.NotFound) is Number.NotFound
+	Indexed.Choose("Row", 0) is 0 and Indexed.Choose("Row", 1) is 0
+	fitting = Fitting(name, count)
+	indexed = fitting.Length is 0 and count > 0 then Fitting(name, 0) else fitting
+	indexed.Length is 1 then indexed.First else Number.NotFound
+Fitting(name Text, count Number) Numbers
+	Sample.Fitting("Bank", 1) is (0, 1) and Sample.Fitting("Bank", 2) is (1) and Sample.Fitting("Bank", 0).Length is 0
+	heads = Heads
+	for headers
+		tokens = Tokenizer(lines(value)).Tokens
+		most = heads(index) is name then HeaderTokens(tokens).ParameterNames.Length else Number.NotFound
+		defaulted = tokens.Slice(0, HeaderTokens(tokens).ParametersEnd).Count("=")
+		if most >= 0 and count <= most and count >= most - defaulted
+			heads.Slice(0, index).Count(name)
+Count(tokens Texts, at Number) Number
+	Sample.Count(("Bank", "(", "a", ",", "(", "1", ",", "2", ")", ")"), 0) is 2
+	Sample.Count(("Bank", "+", "1"), 0) is 0 and Sample.Count(("Bank", "(", "a", ","), 0) is Number.NotFound
+	Sample.Count(("Bank", "(", ")"), 0) is 0 and Sample.Count(("Bank", "("), 0) is Number.NotFound
+	if at + 1 >= tokens.Length or tokens(at + 1) is not "("
+		return 0
+	mutable depth = 0
+	mutable count = tokens((at + 2).Minimum(tokens.Length - 1)) is ")" then 0 else 1
+	for Range(at + 1, tokens.Length)
+		depth = depth + (tokens(value) is "(" then 1 else tokens(value) is ")" then -1 else 0)
+		if depth is 0
+			return count
+		count = count + (depth is 1 and tokens(value) is "," then 1 else 0)
+	Number.NotFound

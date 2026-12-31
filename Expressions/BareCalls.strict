@@ -21,6 +21,23 @@ constant Static = BareCalls(
 		Boxed.inference.constants
 	)
 )
+constant Twins = BareCalls(
+	TypeInference(
+		KnownTypes(
+			("Pot", "Count"),
+			(Scope("plan", "Plan"), None),
+			(Scope(("Bank", "Bank"), (TypeName.Number, TypeName.Number)), None),
+			(
+				Scope(
+					("Bank", "Bank types", "Bank", "Bank types", "BankOverload1 needs"),
+					("text", TypeName.Text, "number", TypeName.Number, "needs")
+				),
+				None
+			)
+		),
+		(None, None)
+	)
+)
 constant Valued = BareCalls(
 	TypeInference(
 		KnownTypes(
@@ -173,6 +190,8 @@ Refuse(call Node, scope Scope, current Scope) Text
 	Static.Refuse(FileCheck.Parse("Box(count).Twice"), None, Owning) is ""
 	Based.Refuse(FileCheck.Parse("Text.Combine"), None, Owning) is ""
 	Based.Refuse(FileCheck.Parse("Logger.Log"), None, Owning) is ""
+	Twins.Refuse(FileCheck.Parse("Pot.Bank(4)"), None, Owning) is "MemberNeedsInstance: Pot.Bank" + staticHint
+	Twins.Refuse(FileCheck.Parse("Pot.Bank(\"a\")"), None, Owning) is ""
 	type = call.children(0).text
 	isTyped = scope.TypeOf(type) is "" and current.TypeOf(type) is "" and inference.ConstantOf(current.owner, type) is ""
 	isName = call.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type) and inference.types.IsKnown(type)
@@ -180,10 +199,10 @@ Refuse(call Node, scope Scope, current Scope) Text
 	isOwn = type is current.owner and isMember is false or Instantiation.IsBaseName(type) or type is loggerType
 	if isTyped is false or isOwn or isName is false
 		return ""
-	marks = inference.types.ParameterScope(type)
-	isWhole = EmptyMembers(inference.types.MembersOf(type), marks).IsWhole
+	isWhole = EmptyMembers(inference.types.MembersOf(type), inference.types.ParameterScope(type)).IsWhole
 	isListed = call.text is "Members" and inference.types.MethodsOf(type).TypeOf(call.text) is "" and isWhole is false
-	isReading = isMember or isListed or ProvenChanges(inference.types).IsReading(type, call.text)
+	given = Overloads(inference.types).Arguments(call, inference, scope, current)
+	isReading = isMember or isListed or ProvenChanges(inference.types).IsReadBy(type, call.text, given)
 	isUnset = isReading and ConstantCalls(inference).HasDefaults(type) is false
 	isUnset then needsInstance + type + "." + call.text + staticHint else ""
 Fill(node Node, scope Scope, current Scope) Text

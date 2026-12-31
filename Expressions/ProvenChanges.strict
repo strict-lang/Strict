@@ -1,5 +1,6 @@
 has types KnownTypes
 has seen Texts
+has isAny = false
 constant Steps = 12
 constant Sample = ProvenChanges(
 	KnownTypes(
@@ -69,6 +70,24 @@ constant Titled = ProvenChanges(
 	)
 )
 constant Full = ProvenChanges(Sample.types, ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"))
+constant Banked = ProvenChanges(
+	KnownTypes(
+		("Pot", "Plan"),
+		(Scope("plan", "Plan"), Scope("title", TypeName.Text)),
+		(
+			Scope(("Bank", "Bank", "Fill"), (TypeName.Number, TypeName.Number, TypeName.Number)),
+			Scope("Total", TypeName.Number)
+		),
+		(
+			Scope(
+				("Bank", "Bank types", "Bank", "Bank types", "BankOverload1 shorts", "Fill shorts"),
+				("texts", "Texts", "number", TypeName.Number, "Total", "Bank.")
+			),
+			Scope("Total needs", "needs")
+		)
+	)
+)
+constant readsAny = ProvenChanges(Banked, isAny = true)
 constant trait = " trait"
 constant showing = ProvenChanges(SharedArguments.Types)
 constant shown = SharedArguments.Showing.Parse("Show(Same, Note(5), Pass(Copy), 1, tal.Size)")
@@ -176,6 +195,22 @@ IsTouched(owner Text, method Text, at Number, kind Text) Boolean
 	parameters = types.ParameterScope(owner)
 	parameters.TypeOf(trait) is not "" and method + " types" is in parameters.names
 IsReading(type Text, method Text, isInside = false) Boolean
+	Banked.IsReading("Pot", "BankOverload1") and Banked.IsReading("Pot", "BankOverload0") is false
+	Banked.IsReading("Pot", "Bank") is false and Banked.IsReading("Pot", "Fill") is false
+	readsAny.IsReading("Pot", "Bank") and readsAny.IsReading("Pot", "Fill")
+	count = types.ParameterScope(type).Count(method)
+	if count < 2
+		return IsMarked(type, method, isInside)
+	for count
+		if IsMarked(type, method + Namesakes.Mark + index, isInside) is isAny
+			return isAny
+	isAny is false
+IsReadBy(type Text, method Text, arguments Texts) Boolean
+	Banked.IsReadBy("Pot", "Bank", TypeName.Number) and Banked.IsReadBy("Pot", "Bank", "Texts") is false
+	Banked.IsReadBy("Pot", "Bank", List(Text)) is false and Sized.IsReadBy("Hud", "Wide", List(Text))
+	ordinal = Overloads(types).Chosen(type, method, arguments)
+	IsReading(type, ordinal < 0 then method else method + Namesakes.Mark + ordinal)
+IsMarked(type Text, method Text, isInside = false) Boolean
 	Sized.IsReading("Hud", "Wide") and Sized.IsReading("Hud", "Twice") and Sized.IsReading("Hud", "Free") is false
 	Sized.IsReading("Size", "High") and Sized.IsReading("Size", "Flat") is false
 	ProvenChanges(Sized.types, "HudWide").IsReading("Hud", "Wide") is false
@@ -190,7 +225,7 @@ IsReading(type Text, method Text, isInside = false) Boolean
 		isNamed = types.MembersOf(type).TypeOf(name) is not in ("", name)
 		isType = value is not name and isNamed is false and types.IsKnown(name)
 		isHere = isType is false and IsHeld(type, name, isInside)
-		if isHere or isType is false and ProvenChanges(types, seen + key).IsReading(type, name, isInside)
+		if isHere or isType is false and ProvenChanges(types, seen + key, isAny).IsReading(type, name, isInside)
 			return true
 	false
 IsHeld(type Text, name Text, isInside = false) Boolean

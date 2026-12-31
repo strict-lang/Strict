@@ -255,7 +255,10 @@ IsStatement(line Text) Boolean
 Mark(scope Scope) Scope
 	Keyed.Mark(Scope("a", "b")).TypeOf("Key needs") is needs and Keyed.Mark(Scope("a", "b")).TypeOf("Free needs") is ""
 	Defaults(("has Size", "Wide Number", "\tWidth")).Mark(Scope("a", "b")).TypeOf("Wide shorts") is "Width"
+	constant twins = ("has count Number", "Bank(texts) Number", "\ttexts.Length", "Bank(number) Number", "\tcount")
+	Defaults(twins).Mark(Scope("a", "b")).names is ("a", "BankOverload1 needs")
+	apart = Namesakes(lines, ChangedParameters(lines).Headers).Apart
 	mutable added = scope
-	for Needing
+	for Defaults(apart).Needing
 		added = added.With(value + " needs", needs)
-	ChangedParameters(lines).AddShorts(added, Changes(lines, true).Members)
+	ChangedParameters(apart).AddShorts(added, Changes(lines, true).Members)

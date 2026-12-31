@@ -17,6 +17,11 @@ constant line = "\tlogger.Log(Title + \" \" + shared.Points + \" \" + Part(3).Do
 constant main = "has logger\nhas shared\nconstant Title = \"small\"\nRun(arguments Texts)\n" + line
 constant plain = "has logger\nRun\n\tlogger.Log(\"alone\")"
 constant starting = "has logger\nhas flare\nRun\n\tlogger.Log(\"size \" + flare.size)"
+constant plan = "has title Text\nTotal Number\n\tPlan(\"ab\").Total is 2\n\ttitle.Length"
+constant freeBank = "Bank(texts) Number\n\tPot(Plan(\"ab\")).Bank((\"a\", \"b\")) is 2\n\ttexts.Length"
+constant readingBank = "Bank(number) Number\n\tPot(Plan(\"ab\")).Bank(4) is 6\n\tTotal + number"
+constant pot = "has Plan\n" + freeBank + "\n" + readingBank
+constant banking = "has logger\nRun\n\tlogger.Log(\"bank \" + (3 + Pot.Bank("
 constant beside = (small + "|run", small + "|run .", small + "|run Small", small + "|run Small.strict", small + "|Small.strict")
 constant outside = (".|run Games/Small", ".|run Games/Small/", ".|run " + smallFile, ".|" + smallFile, "Shared|run ../Games/Small")
 constant judged = "strict run finds the program of a folder like strict build, with and without its name"
@@ -55,6 +60,11 @@ Prepare(folder Text) slow
 	File("Games/Two/One.strict").Write(plain)
 	File("Games/Two/Other.strict").Write(plain)
 	File("Games/Unset/Unset.strict").Write(starting)
+	for ("Games/Free", "Games/Reading")
+		File(value + "/Plan.strict").Write(plan)
+		File(value + "/Pot.strict").Write(pot)
+	File("Games/Free/Free.strict").Write(banking + "List(Text))))")
+	File("Games/Reading/Reading.strict").Write(banking + "4)))")
 	File("Games/Unset/Flare.strict").Write("has size = 2\nhas name = \"f\"")
 JudgeAll(folder Text) slow
 	for beside + outside
@@ -65,6 +75,8 @@ JudgeAll(folder Text) slow
 	Expect(folder, small + "|build", true, "")
 	Expect(folder, "Games/Two|run", false, several)
 	Expect(folder, "Games/Unset|run", false, "MemberNeedsInstance: flare")
+	Expect(folder, "Games/Free|run", true, "bank 3")
+	Expect(folder, "Games/Reading|run", false, "MemberNeedsInstance: Pot.Bank reads members")
 	Expect(folder, "Shared/Empty|run", false, "NothingToRun: no file")
 Expect(folder Text, form Text, isGood Boolean, wanted Text) slow
 	place = TypeSource.Absolute(folder + "/" + form.Split(parted).First)
