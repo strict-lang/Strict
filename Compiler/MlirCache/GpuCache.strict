@@ -1,0 +1,39 @@
+has base Text
+has root = ""
+has cpu = ""
+has isEnabled = false
+constant ptxExtension = ".ptx"
+constant runtimePtx = ".runtime.ptx"
+constant gpuKind = "gpuRef:"
+constant contentStamp = "obj/output/GpuContent"
+constant firstPtx = Directory.Create("obj/output") is not Error and File(contentStamp + ptxExtension).Write(
+	"// a1"
+) is not Error then GpuCache(contentStamp).PtxStamp else ""
+constant Sample = GpuCache("obj/output/MissingGpuCache")
+Host(host Text, device Text, runtimes Texts) Text slow
+	Sample.Host("module {\n}", "module {\n}", List(Text)) is ""
+	key = CacheKey(device, runtimes)
+	kept = key is "" then List(Text) else Memo.Texts(Process.Current.executable, gpuKind + base)
+	isHit = kept.Length is 3 and kept.First is key and kept(1) is PtxStamp and kept(2).StartsWith("\n  llvm.")
+	isHit then host.Substring(0, host.Length - 1) + kept(2) else ""
+Keep(host Text, device Text, runtimes Texts, built Text) Text slow
+	Sample.Keep("module {\n}", "module {\n}", List(Text), "failed") is "failed"
+	key = CacheKey(device, runtimes)
+	if key is not "" and built.Length > host.Length and built.StartsWith("GPU kernels failed") is false
+		ignore(Memo.Keep(Process.Current.executable, gpuKind + base, (
+			key, PtxStamp, built.Substring(host.Length - 1)
+		)))
+	built
+CacheKey(device Text, runtimes Texts) Text
+	Sample.CacheKey("a", List(Text)) is ""
+	isOk = isEnabled and base.StartsWith("obj/output/") is false and Process.Variable("STRICT_EMISSION_CHECK") is not "1"
+	isOk then base + "\n" + root + "\n" + cpu + "\n" + device + "\n" + Text.Combine(runtimes, "|") else ""
+PtxStamp Text
+	Sample.PtxStamp is "0|0"
+	firstPtx is not "" and File(contentStamp + ptxExtension).Write("// a2") is not Error and GpuCache(
+		contentStamp
+	).PtxStamp is not firstPtx
+	ptx = File(base + ptxExtension)
+	runtime = File(base + runtimePtx)
+	mainStamp = ptx.Exists then HashCode(ptx.ReadBytes).number to Text else "0"
+	mainStamp + "|" + (runtime.Exists then HashCode(runtime.ReadBytes).number to Text else "0")

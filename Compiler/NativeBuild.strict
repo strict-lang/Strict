@@ -146,7 +146,7 @@ Device(program Text, base Text, root Text) Text
 	gpu = DeviceBuild(Toolchain(Platform.Current, root, isSelf = RuntimeFiles.IsSelf(base)))
 	runtimes = TensorEmission.Attending.Used(program)
 	host = program.Substring(0, marker)
-	Target is Platform.Current then Check(GpuCache(base, gpu).EmitHost(host, device, runtimes)) else Check(
+	Target is Platform.Current then Check(CubinBuild.Local.EmitHost(base, gpu, (host, device), runtimes)) else Check(
 		gpu.Emb(host, List(Text), base)
 	)
 Check(built Text) Text
