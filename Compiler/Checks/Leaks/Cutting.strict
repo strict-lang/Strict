@@ -1,0 +1,42 @@
+has logger
+constant turns = 300
+constant churns = 400
+constant fillerWidth = 2000
+constant bodyWidth = 8000
+constant drops = 20000
+constant width = 290
+constant block = "abcdefgh"
+Run
+	mutable values = Dictionary(Number, Text)
+	mutable places = Dictionary(Text, Number)
+	mutable pieces = Texts
+	mutable churned = 0
+	for turns
+		values(index) = Cut(index)
+		places(Cut(index)) = index
+		pieces = pieces + Cut(index)
+		churned = churned + Churn(index)
+	found = "Kept " + CountRight(values, places, pieces) + " of " + turns
+	logger.Log(found + " pieces, churned " + (churned > 0) + ", dropped " + Drop(drops))
+CountRight(values Dictionary(Number, Text), places Dictionary(Text, Number), pieces Texts) Number
+	Cutting(Logger).CountRight(Dictionary(Number, Text), Dictionary(Text, Number), Texts) is 0
+	for pieces
+		if values(index) is Cut(index) and value is Cut(index) and places(Cut(index)) is index
+			1
+Cut(at Number) Text
+	Cutting(Logger).Cut(7).StartsWith("7 abc")
+	("value " + at + " " + block.Repeat(100) + at).Substring(6, width)
+Churn(at Number) Number
+	Cutting(Logger).Churn(1) > 0
+	filler = "x".Repeat(fillerWidth)
+	mutable total = 0
+	for churns
+		total = total + (filler + at + index).Length
+	total
+Drop(count Number) Number
+	Cutting(Logger).Drop(2) is 15994
+	body = block.Repeat(bodyWidth / block.Length)
+	mutable total = 0
+	for count
+		total = total + (body + index).Substring(4).Length
+	total
