@@ -93,6 +93,13 @@ constant selfAdded = EmitFunction(
 		)
 	)
 )
+constant selfReturned = EmitFunction(
+	selfAdded,
+	method = MethodEntry(
+		selfAdded.method,
+		instructions = selfAdded.method.instructions.Slice(0, 5) + InstructionEntry.Return(3)
+	)
+)
 IsStructBuild(entry InstructionEntry) Boolean
 	OwnedCapture(selfAdded).IsStructBuild(addListSteps(5)) is false
 	entry.kind is InstructionType.Invoke and entry.texts(1) is Implicit.From and Layout(function).IsStruct(entry.texts(0))
@@ -113,13 +120,17 @@ IsSelfAdd(at Number, register Number, name Text) Boolean
 	isDirect and IsStoredTarget(at, entry.payload(3), name)
 IsStoredTarget(at Number, target Number, name Text) Boolean
 	OwnedCapture(selfAdded).IsStoredTarget(4, 3, "items")
+	OwnedCapture(selfReturned).IsStoredTarget(4, 3, "items")
 	OwnedCapture(EscapedByList).IsStoredTarget(10, 7, "dict") is false
 	steps = function.method.instructions
+	isLoaded = Ownership(function).Load(at, steps(at).payload(1)) is name
 	reuse = LoadReuse(steps)
 	for Range(at + 1, steps.Length)
 		step = steps(value)
 		if step.kind is InstructionType.StoreRegisterToVariable and step.payload(0) is target
 			return step.texts(0) is name
+		if step.kind is InstructionType.Return and step.payload(0) is target
+			return isLoaded
 		if step.kind is not InstructionType.CheckError and (target is in reuse.Reads(step) or reuse.Write(step) is target)
 			return false
 	false
