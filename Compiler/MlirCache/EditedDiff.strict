@@ -56,7 +56,7 @@ MidDigests(oldDigests Texts, prefix Number, suffix Number) Texts
 		isMatch = pos.First < sEnd and sections(pos.First) is next(pos.Last)
 		step = isMatch then (pos.First + 1, pos.Last + 1) else NextStep(pos.First, pos.Last, sEnd)
 		if isMatch or step.Last > pos.Last
-			result.Add(isMatch then oldDigests(pos.First) else LinkStamp.Digest(next(pos.Last)))
+			result.Add(isMatch then oldDigests(pos.First) else "")
 		pos = isMatch is false and step.Last > pos.Last + 1 then (pos.First, pos.Last + 1) else step
 	result
 NextStep(sPos Number, nPos Number, sEnd Number) Numbers
@@ -74,7 +74,9 @@ Collect(prefix Number, suffix Number) List(Texts)
 	mutable pos = (prefix, prefix)
 	for as long as pos.First < sEnd or pos.Last < nEnd
 		isMatch = pos.First < sEnd and pos.Last < nEnd and sections(pos.First) is next(pos.Last)
-		step = isMatch then (pos.First + 1, pos.Last + 1) else CollectStep(pos.First, pos.Last, sEnd, nEnd)
+		step = isMatch then (pos.First + 1, pos.Last + 1) else (
+			pos.First < sEnd and pos.Last < nEnd then Step(pos.First, pos.Last, sEnd, nEnd) else (sEnd, nEnd)
+		)
 		items = isMatch then items else (
 			items.First + sections.Slice(pos.First, step.First - pos.First),
 			items.Last + next.Slice(pos.Last, step.Last - pos.Last)
@@ -82,9 +84,6 @@ Collect(prefix Number, suffix Number) List(Texts)
 		newPos = isMatch then newPos else newPos + IndexRange(pos.Last, step.Last)
 		pos = step
 	SplitChanges(items.First, items.Last, newPos)
-CollectStep(sPos Number, nPos Number, sEnd Number, nEnd Number) Numbers
-	Sample.CollectStep(1, 1, 3, 4) is (2, 2)
-	sPos < sEnd and nPos < nEnd then Step(sPos, nPos, sEnd, nEnd) else (sEnd, nEnd)
 IndexRange(first Number, finish Number) Numbers
 	Sample.IndexRange(2, 4) is (2, 3)
 	for Range(first, finish)
@@ -126,3 +125,22 @@ IsFunction(line Text) Boolean
 IsGlobal(line Text) Boolean
 	EditedDiff.IsGlobal(localGlobalOld) and EditedDiff.IsGlobal("module {") is false
 	line.StartsWith(MlirSplit.Visible) and line.IndexOf("\n") < 0
+Marks(line Text) Text
+	EditedDiff.Marks(localGlobalOld) is "sA_2( "
+	mutable marks = ""
+	mutable at = line.IndexOf("@")
+	for as long as at >= 0
+		token = Token(line, at + 1)
+		isCalled = at + 1 + token.Length < line.Length and line(at + 1 + token.Length) is "("
+		marks = marks + token + (isCalled then "( " else " ")
+		at = line.IndexOf("@", at + 1)
+	marks
+Token(line Text, start Number) Text
+	EditedDiff.Token("call @B()", 6) is "B"
+	mutable finish = start
+	for Range(start, line.Length)
+		ch = line(value)
+		if (ch is "_" or ch is "." or ch >= "0" and ch <= "9" or ch >= "A" and ch <= "Z" or ch >= "a" and ch <= "z") is false
+			return line.Substring(start, finish - start)
+		finish = finish + 1
+	line.Substring(start, finish - start)
