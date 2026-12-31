@@ -1,21 +1,21 @@
 has names Texts
-has shapes List(TypeShape)
-constant Linked = WordSpread(CrossChanges.Linked.names, CrossChanges.Linked.shapes)
-constant Lower = WordSpread(("Desk", "Room", "Hall"), (TypeShape("has a"), TypeShape("constant Best = desks.First"), TypeShape("constant Most = Desktop.Size")))
+has lines List(Texts)
+constant Linked = WordSpread(("C", "B", "A"), (List(Text) + "constant Wide = B.Width", List(Text) + "constant Width = (A.Width, 1)", List(Text)))
+constant Lower = WordSpread(("Desk", "Room", "Hall"), (List(Text), List(Text) + "constant Best = desks.First", List(Text) + "constant Most = Desktop.Size"))
 Of(changed Texts) Texts
 	Linked.Of(List(Text) + "A") is ("A", "B", "C")
 	Linked.Of(List(Text) + "C") is ("C")
 	Lower.Of(List(Text) + "Desk") is ("Desk", "Room")
 	Lower.Of(List(Text) + "Tries/Desk") is ("Tries/Desk", "Room")
-	Reach(ConstantWords, changed, Mentions.MarkNames(CrossChanges.Spellings(changed)))
-ConstantWords List(Texts)
-	Lower.ConstantWords.Last is ("constant", "Most", "Desktop", "Size")
-	for shapes
-		Words(ConstantLines(value.lines).Unindented)
-Words(lines Texts) Texts
+	Reach(NamedWords, changed, Mark(Dictionary(Text, Boolean), Spellings(changed)))
+NamedWords List(Texts)
+	Lower.NamedWords.Last is ("constant", "Most", "Desktop", "Size")
+	for lines
+		Words(value)
+Words(texts Texts) Texts
 	WordSpread.Words(("x = Mock.Go(2)", "", "a")) is ("x", "Mock", "Go", "2", "a")
 	mutable words = List(Mutable(Text))
-	for lines
+	for texts
 		words = words + Cut(value)
 	words
 Cut(line Text) Texts
@@ -32,19 +32,32 @@ Cut(line Text) Texts
 		words.Add(line.Substring(start, line.Length - start))
 	words
 Reach(words List(Texts), changed Texts, spelled Dictionary(Text, Boolean)) Texts
-	Linked.Reach(Linked.ConstantWords, List(Text) + "B", Mentions.MarkNames(List(Text) + "B")) is ("B", "C")
+	Linked.Reach(Linked.NamedWords, List(Text) + "B", Dictionary(("B", true))) is ("B", "C")
 	mutable next = changed
 	mutable marked = spelled
 	for names
 		if value is not in next and HasKnown(words(index), marked)
 			next = next + value
-			for CrossChanges.Spellings(List(Text) + value)
-				marked(value) = true
+			marked = Mark(marked, Spellings(List(Text) + value))
 	next.Length is changed.Length then changed else Reach(words, next, marked)
 HasKnown(words Texts, marked Dictionary(Text, Boolean)) Boolean
-	WordSpread.HasKnown(("a", "Mocks"), Mentions.MarkNames(List(Text) + "Mock"))
-	WordSpread.HasKnown(("a", "Mocking"), Mentions.MarkNames(List(Text) + "Mock")) is false
+	WordSpread.HasKnown(("a", "Mocks"), Dictionary(("Mock", true)))
+	WordSpread.HasKnown(("a", "Mocking"), Dictionary(("Mock", true))) is false
 	for words
-		if Mentions.IsKnown(value, marked)
+		if value is in marked or value.EndsWith("s") and value.Substring(0, value.Length - 1) is in marked
 			return true
 	false
+Mark(marked Dictionary(Text, Boolean), spelled Texts) Dictionary(Text, Boolean)
+	WordSpread.Mark(Dictionary(("a", true)), ("b", "a")).Length is 2
+	mutable added = marked
+	for spelled
+		added(value) = true
+	added
+Spellings(types Texts) Texts
+	WordSpread.Spellings(("Mock", "Tries/Mock", "A/Level")) is ("Mock", "mock", "Level", "level")
+	mutable spelled = List(Text)
+	for types
+		short = value.Split("/").Last
+		if short is not in spelled
+			spelled = spelled + short + (short.First.Lower + short.Substring(1))
+	spelled

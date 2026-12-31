@@ -85,27 +85,23 @@ Overloads(types KnownTypes) List(Scope)
 Spread(changed Texts) Texts
 	Linked.Spread(List(Text) + "A") is ("A", "B", "C")
 	Linked.Spread(List(Text) + "C") is ("C")
-	WordSpread(names, shapes).Of(changed)
+	WordSpread(names, ConstantTexts).Of(changed)
+ConstantTexts List(Texts)
+	Linked.ConstantTexts.First is ("constant Wide = B.Width")
+	for shapes
+		ConstantLines(value.lines).Unindented
 HasAny(lines Texts, targets Texts) Boolean
 	CrossChanges.HasAny(List(Text) + "x + Mock.Go", List(Text) + "Mock")
 	CrossChanges.HasAny(List(Text) + "x + Mocking.Go(Hammock)", List(Text) + "Mock") is false
 	CrossChanges.HasAny(List(Text) + "mutable mock", List(Text) + "Mock")
 	CrossChanges.HasAny(List(Text) + "constant First = Mock.Empty", List(Text) + "Tries/Mock")
-	spelled = Spellings(targets)
+	spelled = WordSpread.Spellings(targets)
 	for lines
 		line = value
 		for spelled
 			if IsNamed(line, value)
 				return true
 	false
-Spellings(types Texts) Texts
-	CrossChanges.Spellings(("Mock", "Tries/Mock", "A/Level")) is (
-		"Mock", "mock", "Level", "level"
-	)
-	mutable spelled = List(Text)
-	for ResolveCheck.TypeNames(types).Unique
-		spelled = spelled + value + (value.First.Lower + value.Substring(1))
-	spelled
 IsNamed(line Text, name Text, start = 0) Boolean
 	CrossChanges.IsNamed("Mocks(3)", "Mock") and CrossChanges.IsNamed("has mocks", "mock")
 	CrossChanges.IsNamed("Mocking + Mock", "Mock") and CrossChanges.IsNamed("Mocking", "Mock") is false
