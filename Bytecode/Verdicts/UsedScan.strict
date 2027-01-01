@@ -2,16 +2,30 @@ has parts List(UsedPart)
 has words = Dictionary(Text, Boolean)
 has needed = Dictionary(Text, Boolean)
 has targets = Dictionary(Text, Texts)
-has consts = Dictionary(Text, Texts)
+has consts = Dictionary(Text, Number)
+has earlier = Dictionary(Number, Number)
 has done = Dictionary(Number, Boolean)
 has found = Texts
 constant Sample = UsedScan(List(UsedPart) + UsedPart.Plain)
 constant supplyScan = UsedScan(List(UsedPart) + UsedPart.Supply)
+constant twice = UsedScan((UsedPart.Supply, UsedPart.Supply))
 constant pluralSuffix = "s"
 constant stride = 100000
 Prepare UsedScan
 	Sample.Prepare.targets("Supply").First is "Supply"
-	UsedScan(parts, words, needed, TargetMap, ConstantMap)
+	UsedScan(parts, words, needed, TargetMap).Placed
+Placed UsedScan
+	twice.Placed.earlier(twice.Placed.consts("Base")) is twice.Placed.consts("Base") - stride
+	mutable last = Dictionary(Text, Number)
+	mutable prior = Dictionary(Number, Number)
+	for parts
+		part = value
+		partPlace = index * stride
+		for part.Starts
+			if part.kept(value + 1) is SourceBlock.Constant and part.kept(value) is not ""
+				prior(partPlace + value) = part.kept(value) is in last then last(part.kept(value)) else -1
+				last(part.kept(value)) = partPlace + value
+	UsedScan(value, consts = last, earlier = prior)
 ResolveNeeded(initialNeeded Dictionary(Text, Boolean), initialWords Dictionary(Text, Boolean)) UsedScan
 	Sample.Prepare.ResolveNeeded(Dictionary(Text, Boolean), Dictionary(Text, Boolean)).needed.Length is 0
 	mutable scan = UsedScan(value, words = CopyDict(initialWords), needed = CopyDict(initialNeeded))
@@ -52,12 +66,18 @@ MergeFresh(candidates Texts) UsedScan
 	UsedScan(value, words = nextWords, found = fresh)
 FollowFresh(fresh Texts) Texts
 	supplyScan.Prepare.FollowFresh(List(Text) + "Base") is ("constant", "Base")
-	mutable next = List(Mutable(Text))
-	for fresh
-		if value is in consts
-			for consts(value)
-				next.Add(value)
-	next
+	twice.Prepare.FollowFresh(List(Text) + "Base").Length is 4
+	for name, word in fresh, ConstantWords(name)
+		word
+ConstantWords(name Text) Texts
+	twice.Prepare.ConstantWords("Base") is ("constant", "Base", "constant", "Base")
+	mutable told = List(Mutable(Text))
+	mutable place = name is in consts then consts(name) else -1
+	for as long as place >= 0
+		for parts((place / stride).Floor).WordsAt(place % stride)
+			told.Add(value)
+		place = earlier(place)
+	told
 CollectStep UsedScan
 	Sample.Prepare.CollectStep.found.Length is 0
 	mutable nextDone = CopyNumbers(done)
@@ -89,15 +109,6 @@ BlockTargets(part UsedPart, at Number) Texts
 				if value is not part.typeName and value is not in needed
 					matched.Add(value)
 	matched
-CollectWords(blockWords Texts, owner Text, currentFound Texts) Texts
-	Sample.Prepare.CollectWords(List(Text) + "Supply", "Other", List(Text)) is ("Supply")
-	mutable result = currentFound
-	for blockWords
-		if value is in targets
-			for targets(value)
-				if value is not owner and value is not in needed and value is not in result
-					result = result + value
-	result
 IsActiveBlock(part UsedPart, start Number, currentWords Dictionary(Text, Boolean), isNeeded Boolean) Boolean
 	Sample.IsActiveBlock(UsedPart.Plain, 2, Dictionary(Text, Boolean), false) is false
 	name = part.kept(start)
@@ -125,18 +136,6 @@ TargetMap Dictionary(Text, Texts)
 			existing = value is in map then map(value) else List(Text)
 			if type is not in existing
 				map(value) = existing + type
-	map
-ConstantMap Dictionary(Text, Texts)
-	supplyScan.ConstantMap("Base") is ("constant", "Base")
-	mutable map = Dictionary(Text, Texts)
-	for parts
-		part = value
-		for Range(0, ((part.kept.Length - UsedFile.Head) / SourceBlock.Size).Floor)
-			at = UsedFile.Head + value * SourceBlock.Size
-			if part.kept(at + 1) is SourceBlock.Constant and part.kept(at) is not ""
-				key = part.kept(at)
-				wordsList = part.WordsAt(at)
-				map(key) = key is in map then (map(key) + wordsList).Unique else wordsList
 	map
 CopyDict(source Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
 	Sample.CopyDict(Dictionary(("A", true))) is Dictionary(("A", true))
