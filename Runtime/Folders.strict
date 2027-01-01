@@ -157,7 +157,7 @@ Verify(pending Texts, root Text, isSplit = true, way = TestWay) Number slow
 	Folders.Verify(heavy, ".") is 2
 	logger.Capture(false).IndexOf("--no-recursive") > 0 is (ToolRunner.Wave(GpuMemory.HostAvailable, 2) is 2)
 	serve = FolderServe(Execute(way = way))
-	if pending.Length <= 8 and isSplit and UserTests.IsWorth(Weigh(pending)) is false
+	if pending.Length <= 8 and isSplit and TestWay.IsWorth(Weigh(pending)) is false
 		return pending.Length is 0 then 0 else serve.RunBatch(pending, root, false, List(Text)).code
 	serve.VerifyChunks(pending, root, Width(ServerFamily.Threads), isSplit)
 VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
