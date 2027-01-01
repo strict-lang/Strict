@@ -16,6 +16,7 @@ constant reader = "obj/output/Releasing/ReleaseReader.strict"
 constant redText = "Go Number\n\tReleaseRed.Go is 2\n\t1"
 constant readText = "Run Number\n\tReleaseRed.Go"
 constant checkCommand = "check \""
+constant limitReached = "Error: LimitReached, "
 constant quotedJoin = "\" \""
 constant checkedPrefix = "Checked "
 constant checkedSuffix = " with all its tests and rules"
@@ -199,12 +200,15 @@ Reasons(lines Texts) Texts
 	ReleaseFolder(Logger, user).Reasons(("A.strict:line 3: Hint: slow", "exited with 2")) is ("exited with 2")
 	ReleaseFolder(Logger, user).Reasons(("a", "FileNotFound: b")) is ("FileNotFound: b")
 	ReleaseFolder(Logger, user).Reasons((ToolRunner.Calm + "A", "b")) is (ToolRunner.Calm + "A")
+	ReleaseFolder(Logger, user).Reasons(("exited with 1", "04.5s: Ran the tests")) is ("exited with 1")
+	ReleaseFolder(Logger, user).Reasons((limitReached + "3 GB", "exited with 1")) is (limitReached + "3 GB")
 	mutable kept = List(Mutable(Text))
 	mutable reasons = List(Mutable(Text))
 	for lines
-		if RunnerText.IsHint(value) is false
+		if RunnerText.IsHint(value) is false and Phases.Times(List(Text) + value, Phases.Timed, "").Length is 0
 			kept.Add(value)
 			isPlaced = value.StartsWith("Test passed") is false and value.IndexOf(":line ") >= 0
-			if isPlaced or value.StartsWith("  got:") or value.StartsWith(ToolRunner.Calm)
+			isTold = value.StartsWith(ToolRunner.Calm) or value.StartsWith(limitReached)
+			if isPlaced or value.StartsWith("  got:") or isTold
 				reasons.Add(value)
 	reasons.Length > 0 then reasons else kept.Slice((kept.Length - 1).Maximum(0), kept.Length.Minimum(1))
