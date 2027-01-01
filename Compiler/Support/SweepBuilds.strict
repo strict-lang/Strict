@@ -3,6 +3,7 @@ has folder Text
 has home Text
 has mode = "list"
 constant Command = "sweep"
+constant asking = "\" " + Command + " \""
 constant telling = "list"
 constant removing = "remove"
 constant Emptying = "remove-all"
@@ -79,12 +80,14 @@ Start(now = Time.Now) slow
 	if (isOwnDue or isHomeDue) is false
 		return
 	File((isOwnDue then folder else home) + mark).Write("started")
-	executable = Process.Current.executable
-	given = " " + Command + " \"" + (isOwnDue then folder else home) + "\" " + removing
-	if Process.OperatingSystem is windows
-		line = "/c \"\"" + executable + "\"" + given + " >nul 2>&1\""
-		return CommandLimit(List(Text) + Command).Detach(Process.Find(cmd), line)
-	ignore(Process.RunTool("sh", "-c \"nohup '" + executable + "'" + given.Replace("\"", "'") + " >/dev/null 2>&1 &\""))
+	started = "\"" + Process.Current.executable + asking + (isOwnDue then folder else home) + "\" " + removing
+	place = Directory.Current
+	Directory.Change(home)
+	shell = "-c \"nohup " + started.Replace("\"", "'") + " >/dev/null 2>&1 &\""
+	ignore(Process.OperatingSystem is windows then CommandLimit(List(Text) + Command).Detach(
+		Process.Find(cmd), "/c \"" + started + " >nul 2>&1\""
+	) else Process.RunTool("sh", shell).exitCode)
+	Directory.Change(place)
 Run slow
 	Sample.IsMade and SweepBuilds(Logger, trial, trial, "LIST").Run is Error
 	SweepBuilds(Logger, trial, trial).Run is not Error and File(ours).Exists
