@@ -3,10 +3,23 @@ has isLinking = false
 constant Older = TestWay
 constant Linking = TestWay(isLinking = true)
 constant Candidate = "Candidate"
+constant enough = 3000
+constant plenty = 64e9
 Choose(selection Text) TestWay
 	Older.Choose(TestCodegen.Everything).isLinking and Older.Choose(TestCodegen.Everything + "Go").isLinking
 	Older.Choose("").isLinking is false and Older.Choose("Go") is Older
 	selection.StartsWith(TestCodegen.Everything) then Linking else value
+IsWorth(weights Numbers, isBeside = false, available = GpuMemory.HostAvailable) Boolean
+	TestWay.IsWorth((2400, 2300, 900), false, plenty) is (ToolRunner.Wave(plenty, 3) is 3)
+	TestWay.IsWorth((3200, 3100), false, plenty) and TestWay.IsWorth((2400, 2300, 900), false, 1e9) is false
+	TestWay.IsWorth((2400, 200, 80)) is false
+	TestWay.IsWorth(List(Number)) is false and TestWay.IsWorth(List(Number) + 9000) is false
+	TestWay.IsWorth((1900, 1800), true, plenty) and TestWay.IsWorth(List(Number) + 1900, true, plenty)
+	TestWay.IsWorth((300, 200), true) is false and TestWay.IsWorth(List(Number), true) is false
+	if weights.Length is 0
+		return false
+	saved = isBeside then weights.Sum * 2 else weights.Sum - weights.Maximum
+	saved >= enough and ToolRunner.Wave(available, weights.Length) is weights.Length
 Count(types List(TypeEntry), targets List(TypeEntry), path Text, isQuiet Boolean) FileCounts slow
 	Older.Count(List(TypeEntry), List(TypeEntry), "Any.strict", true).IsEmpty
 	Linking.Count(List(TypeEntry), List(TypeEntry) + TypeEntry.HelloLogger, "Any.strict", true).perFile is (0)
