@@ -98,7 +98,8 @@ Run slow
 	if TestLanes(logger, home).IsTaken(folder + locking) is false
 		return logger.Log("Another strict removes files of old builds in " + folder)
 	told = Clear
-	File(folder + mark).Write(told)
+	if Directory.Exists(folder + objFolder)
+		File(folder + mark).Write(told)
 	logger.Log(told)
 	File(folder + locking).Delete
 Clear Text slow
