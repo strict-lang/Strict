@@ -25,6 +25,7 @@ constant preJs = " --pre-js "
 constant preJsText = ".pre.js"
 constant mlirExtension = ".mlir"
 constant webExtension = ".web"
+constant asked = "module {\n  func.call @strict_gpu_finish(%a)\n}"
 constant exiting = "    llvm.call @exit(%exit) : (i32) -> ()\n"
 constant poolStarted = "func.call @strict_pool_started() : () -> i64"
 constant forking = "func.call @strict_parallel_forced() : () -> i1"
@@ -116,14 +117,17 @@ Declare(line Text) Text
 	line.StartsWith(start) then line.Substring(start.Length, line.IndexOf("(") - start.Length) else ""
 BuildShaders(program Text, base Text, isWritten Boolean) Text
 	WebBuild.BuildShaders("module {\n}", "obj/output/Unshaded", true) is "module {\n}"
-	WebBuild.BuildShaders("module {\n}\n" + WgslShader.Marker + "\nx", "obj/output/Shaded", true) is "module {\n}"
+	WebBuild.BuildShaders(asked + "\n" + WgslShader.Marker + "\nx", "obj/output/Shaded", true) is asked
 	Missing.Script("obj/output/Shaded") is " --pre-js \"obj/output/Shaded.shaders.js\""
+	WebBuild.BuildShaders("module {\n}\n" + WgslShader.Marker + "\nx", "obj/output/Plain", true) is "module {\n}"
+	Missing.Script("obj/output/Plain") is ""
 	marker = program.IndexOf("\n" + WgslShader.Marker + "\n")
 	if marker < 0
 		return program
 	start = marker + WgslShader.Marker.Length + 2
 	if isWritten
-		File(base + shadersJs).Write(program.Substring(start, program.Length - start))
+		isAsked = GpuUse(program).IsAsked
+		File(base + shadersJs).Write(isAsked then program.Substring(start) else "")
 	program.Substring(0, marker)
 Shell(base Text) Text
 	Missing.Shell("obj/output/missing") is "obj/output/missing.WebShell.html"
@@ -139,7 +143,7 @@ Inputs(base Text) Texts
 	List(Text) + (BuildOutput.Deliver(base) + shellHtml) + (Release(base).Parent + "/" + ContentList.FileName)
 Script(base Text) Text
 	Missing.Script("obj/output/missing") is ""
-	File(base + shadersJs).Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
+	File(base + shadersJs).Length > 0 then " --pre-js \"" + base + ".shaders.js\"" else ""
 Preload(folder Text, base Text) Text
 	Missing.Preload("obj/output/missing", "obj/output/missing") is ""
 	Directory.Create("obj/output/WebPreload/Content") is not Error

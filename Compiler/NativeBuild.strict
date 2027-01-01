@@ -306,7 +306,7 @@ Mlir(program Text, files RuntimeFiles, platform Number, architecture = "") Text 
 	webModule.IndexOf("@memset(!llvm.ptr, i32, i64)") is -1
 	NativeBuild(false).Mlir(emptyModule, RuntimeFiles.Edited, Platform.Linux).Split(cpuNotice).Length is 2
 	NativeBuild(isWeb = true).Mlir(emptyModule, RuntimeFiles.Shipped, Platform.Linux).IndexOf(disabledNotice) > 0
-	read = GpuUse(program).Fit(files.Read("NativeRuntime.mlir"))
+	read = GpuUse(program).Fit(files.Read("NativeRuntime.mlir"), platform is Platform.Web)
 	runtime = isWeb then read.Replace(cpuNotice, cpuNotice.Replace("(1 : i64)", disabledNotice)) else read
 	mutable system = files.Assemble(platform, architecture)
 	if platform is Platform.Windows and WindowsLink.IsGnu

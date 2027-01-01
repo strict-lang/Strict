@@ -1,9 +1,24 @@
 has program Text
 constant wanted = "llvm.mlir.global internal constant @strict_gpu_wants(1 : i64)"
+constant called = "call @strict_gpu_"
+constant asking = (
+	"require", "trim_unused", "evict_all", "yield", "finish", "held", "freed", "reserve", "address", "available",
+	"islockfree", "stamped", "elapse", "tune"
+)
 constant unwanted = wanted.Replace("(1 ", "(0 ")
-Fit(runtime Text) Text
+Fit(runtime Text, isWeb = false) Text
 	GpuUse("a").Fit("b\n" + wanted + "\nc") is "b\n" + unwanted + "\nc"
 	GpuUse("func.call @strict_gpu_run(%a)").Fit(wanted) is wanted
 	GpuUse("func.call @strict_rows_web(%a)").Fit(wanted) is wanted
-	isUsing = "call @strict_gpu_" is in program or "@strict_rows_web(" is in program
+	GpuUse("func.call @strict_gpu_run(%a)").Fit(wanted, true) is unwanted
+	GpuUse("func.call @strict_gpu_finish(%a)").Fit(wanted, true) is wanted
+	isUsing = isWeb then IsAsked else called is in program or "@strict_rows_web(" is in program
 	isUsing then runtime else runtime.Replace(wanted, unwanted)
+IsAsked Boolean
+	GpuUse("func.call @strict_gpu_run(%a)\nfunc.call @strict_gpu_require(%a)").IsAsked
+	GpuUse("func.call @strict_gpu_wanted(%a)\nfunc.call @strict_gpu_hosttotal(%a)").IsAsked is false
+	GpuUse("func.func @strict_gpu_finish(%a)").IsAsked is false
+	for program.Split(called)
+		if index > 0 and value.Split("(").First is in asking
+			return true
+	false
