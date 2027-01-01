@@ -62,7 +62,7 @@ jobs:
         run: |
           failed=0
           for folder in $UNITS; do
-            ./strict test "$folder" unit > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
+            ./strict test "$folder" unit > "$folder/unit.log" 2>&1 || { sh .github/tell.sh "unit tests of $folder, exit code $?" "$folder/unit.log"; failed=1; }
           done
           exit $failed
       - name: Examples in the VM of strict run
@@ -70,23 +70,26 @@ jobs:
         env:
           STRICT_SLOW_TESTS: tell
         run: |
-          ./strict test Examples steps > steps.log 2>&1 || { grep -v "^Test passed" steps.log; exit 1; }
-          ./strict run Compiler/Checks/Outside/CheckSteps.strict
+          ./strict test Examples steps > steps.log 2>&1 || { sh .github/tell.sh "Examples in the VM, exit code $?" steps.log; exit 1; }
+          ./strict run Compiler/Checks/Outside/CheckSteps.strict > steps.log 2>&1 || { sh .github/tell.sh "CheckSteps, exit code $?" steps.log; exit 1; }
+          cat steps.log
       - name: All tests of each file on the Strict VM and natively, one process per file on all cores
         if: env.FILES != ''
         env:
           STRICT_THREADS: 2
         run: |
           for folder in $FILES; do ls "$folder"/*.strict; done | awk -v part="${PART%/*}" -v parts="${PART#*/}" '(NR - 1) % parts == part' > files.txt
-          xargs -P "$(nproc)" -I {} sh -c 'for mode in vm native; do option=unit; export STRICT_RUN=vm; [ "$mode" = native ] && option=native && export STRICT_RUN=; ./strict test "$1" $option > "$1.$mode.log" 2>&1 || { code=$?; grep -v "^Test passed" "$1.$mode.log"; echo "::error::$1 $mode ended with exit code $code"; exit 1; }; done' _ {} < files.txt
+          xargs -P "$(nproc)" -I {} sh -c 'for mode in vm native; do option=unit; export STRICT_RUN=vm; [ "$mode" = native ] && option=native && export STRICT_RUN=; ./strict test "$1" $option > "$1.$mode.log" 2>&1 || { sh .github/tell.sh "$1 $mode, exit code $?" "$1.$mode.log"; exit 1; }; done' _ {} < files.txt
       - name: Unit and Slow tests built natively, one test executable per folder
         if: env.NATIVE != ''
         run: |
+          failed=0
           for folder in $NATIVE; do
             echo "$folder"; started=$SECONDS
-            ./strict test "$folder" native $OPTIONS > native.log 2>&1 || { code=$?; grep -v "^Test passed" native.log; echo "::error::native tests of $folder failed with exit code $code"; exit 1; }
+            ./strict test "$folder" native $OPTIONS > native.log 2>&1 || { sh .github/tell.sh "native tests of $folder, exit code $?" native.log; failed=1; continue; }
             echo "  passed in $((SECONDS - started)) s"
           done
+          exit $failed
   gnu-link:
     name: windows gnu link
     runs-on: ubuntu-latest
@@ -156,13 +159,15 @@ jobs:
         run: |
           failed=0
           for folder in $UNITS; do
-            ./strict.exe test "$folder" unit > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
+            ./strict.exe test "$folder" unit > "$folder/unit.log" 2>&1 || { sh .github/tell.sh "unit tests of $folder, exit code $?" "$folder/unit.log"; failed=1; }
           done
           exit $failed
       - name: Unit and Slow tests built natively, one test executable per folder
         run: |
+          failed=0
           for folder in $NATIVE; do
             echo "$folder"; started=$SECONDS
-            ./strict.exe test "$folder" native > native.log 2>&1 || { code=$?; grep -v "^Test passed" native.log; echo "::error::native tests of $folder failed with exit code $code"; exit 1; }
+            ./strict.exe test "$folder" native > native.log 2>&1 || { sh .github/tell.sh "native tests of $folder, exit code $?" native.log; failed=1; continue; }
             echo "  passed in $((SECONDS - started)) s"
           done
+          exit $failed
