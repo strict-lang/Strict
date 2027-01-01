@@ -122,6 +122,7 @@ JudgeRefused slow
 	Expect(build, false, "Test failed: Score.Points is 9")
 	Process.ChangeVariable("CI", "")
 	Expect(stop, true, "")
+	UntoldTests("Untold").Judge
 Score(wanted Number, given Number) Text
 	CheckLaterTests.Score(9, 8) is "Points Number\n\tScore.Points is 9\n\t8"
 	"Points Number\n\tScore.Points is " + wanted + "\n\t" + given

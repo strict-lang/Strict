@@ -15,13 +15,15 @@ Path Text
 Save(bytes Bytes)
 	Probe.Save(Greeting) is not Error and WholeFile(Probe.Path).SealedBytes is Greeting
 	WholeFile(Path).Seal(bytes)
-Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
+Pack(header Numbers, types List(TypeEntry), links Texts, isOpen = false) Bytes
 	Probe.Pack((1, 2), List(TypeEntry), List(Text)).Length > 50
 	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is linksText
+	PassedMark(Probe.Unpack(Probe.Pack(1, List(TypeEntry) + TypeEntry.HelloLogger, List(Text), true))).IsOpen
 	encoded = EntryNames.EncodeAll(types)
 	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(sources, ByteEncoder.Empty.SevenBits(header).bytes)
 	for types
-		entries.Add(ZipEntry(value.Name + bytecodeExtension, encoded(index)))
+		extension = isOpen and index is 0 then PassedMark.Open else bytecodeExtension
+		entries.Add(ZipEntry(value.Name + extension, encoded(index)))
 	if links.Length > 0
 		entries.Add(ZipEntry(linksText, ByteEncoder.Empty.UnicodeBytes(Text.Combine(links, "\n"))))
 	ZipWriter(entries, false).AsBytes
@@ -38,8 +40,11 @@ Head(bytes Bytes) List(ZipEntry)
 Rewritten(header Numbers, own TypeEntry, rest List(ZipEntry)) Bytes
 	Probe.Unpack(Probe.Rewritten((1, 0, 7), TypeEntry.HelloLogger, Packing + ZipEntry("x", 97))).Last.Name is "x"
 	Probe.Unpack(Probe.Rewritten((1, 0, 7), TypeEntry.HelloLogger, List(ZipEntry))).Length is 2
+	PassedMark(Probe.Unpack(Probe.Rewritten(1, TypeEntry.HelloLogger, Probe.Unpack(
+		Probe.Pack(1, List(TypeEntry) + TypeEntry.HelloLogger, List(Text), true)
+	)))).IsOpen
 	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(sources, ByteEncoder.Empty.SevenBits(header).bytes)
-	entries.Add(ZipEntry(own.Name + bytecodeExtension, own.Bytes))
+	entries.Add(ZipEntry(own.Name + (PassedMark(rest).IsOpen then PassedMark.Open else bytecodeExtension), own.Bytes))
 	for rest
 		if index > 1
 			entries.Add(value)

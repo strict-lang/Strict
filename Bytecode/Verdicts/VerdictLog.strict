@@ -7,9 +7,11 @@ constant binaryExtension = ".strictbinary"
 constant headLength = 4
 constant packed = Logging.cache.Pack(FileUse.Single.Header, first, List(Text) + FileUse.GiveLine)
 constant tested = Logging.cache.Pack(FileUse.Single.Header, List(TypeEntry) + BinaryLinks.Tested, List(Text) + FileUse.GiveLine)
+constant waiting = Logging.cache.Pack(FileUse.Single.Header, List(TypeEntry) + BinaryLinks.Tested, List(Text) + FileUse.GiveLine, true)
 constant grown = Logging.cache.Pack(FileUse.Single.Header, first, List(Text) + FileUse.GiveLine.Replace("Give", "Give;Spare"))
-constant isSupplied = FileUse.Single.Header.Length > 0 and FileUse.Single.IsWritten("Give Number\n	1")
-constant isLogged = isSupplied and Directory.Create(FileUse.Folder + "/obj") is not Error and Logging.cache.Save(packed) is not Error and Logging.Renew is not Error
+constant isPlaced = Directory.Create(FileUse.Folder + "/obj") is not Error and File(Logging.cache.source).Write("Use Number\n	UseSupply.Give") is not Error
+constant isSupplied = isPlaced and FileUse.Single.Header.Length > 0 and FileUse.Single.IsWritten("Give Number\n	1")
+constant isLogged = isSupplied and Logging.cache.Save(packed) is not Error and Logging.Renew is not Error
 constant edited = BinarySources(List(Text) + FileUse.Single.cache.source, List(Number) + 1)
 constant unknownHash = "0"
 constant provenKind = "proven"
@@ -98,6 +100,12 @@ IsRemembered(known = Dictionary(Text, Number)) Boolean slow
 	named = NamedFiles(Dictionary(Text, Boolean), known)
 	mark = File(NamedFiles.Rerun(cache.source))
 	mark.Exists and InputMark(mark.ReadText).IsOutdated then false else IsPassed(named, true)
+Close(stored PassedMark) slow
+	Logging.cache.Save(waiting) is not Error
+	Logging.Close(PassedMark(Logging.cache.Unpack(waiting))) is not Error
+	WholeFile(Logging.cache.Path).SealedBytes is tested
+	if stored.IsOpen
+		cache.Save(ZipWriter(stored.Closed, false).AsBytes)
 Fail(stored Texts) Texts
 	Logging.Fail(("1", "2", "3", "A=4")) is ("1", "2", "0", "A=4")
 	for stored
@@ -121,10 +129,14 @@ Renew(sourced = BinarySources(List(Text)))
 	isLogged and File(Logging.Path).Delete is not Error and Logging.Renew(edited) is not Error
 	File(Logging.Path).Exists is false
 	Logging.Renew is not Error and File(Logging.Path).ReadLines.Length >= headLength
+	Logging.cache.Save(waiting) is not Error and Logging.Renew is not Error
+	BinaryLinks(Logging.cache).IsTested(Logging.cache.Unpack(WholeFile(Logging.cache.Path).SealedBytes))
 	if isLogging
-		uses = FileUse(cache).Uses(cache.Unpack(WholeFile(cache.Path).SealedBytes))
+		stored = PassedMark(cache.Unpack(WholeFile(cache.Path).SealedBytes))
+		uses = FileUse(cache).Uses(stored.Closed)
 		lines = Head(uses) + uses
 		if sourced.IsUnchanged
+			Close(stored)
 			File(Path).Write(lines)
 			StoredFile(Path).NoteWritten
 			if File(FailedPath).Exists

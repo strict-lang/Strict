@@ -58,7 +58,8 @@ SaveLinks(stale Texts) slow
 	if isServed is false and gate.files.Length >= InferenceDisk.MinimumFiles and gate.known.Length > 0
 		ignore(LinkCache(root).Save(BinarySources(gate.files).Stamped(gate.stamps, false), gate.known, List(Text) + path, 0))
 	if gate.pending.NeedsTests and gate.pending.linked.entries.Length > 0 and gate.pending.IsUnchanged
-		Execute("Go", isDeferringTests = true).Store(
+		isOpen = FileCompiler.Normalize(path) is in stale
+		Execute("Go", isDeferringTests = true, isOpen = isOpen).Store(
 			gate.pending.file, gate.pending.stamped, gate.pending.linked, gate.pending.times
 		)
 Finish(builtCode Number) Answer slow

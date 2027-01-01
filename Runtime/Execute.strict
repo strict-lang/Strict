@@ -16,6 +16,7 @@ has vault = LinkVault.Empty
 has isPrechecked = false
 has isDeferring = false
 has isDeferringTests = false
+has isOpen = false
 has constantLines = Dictionary(Text, Text)
 has editedFiles = List(Text)
 has isAllowing = false
@@ -381,7 +382,8 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 		cache.Save(cache.Pack(
 			sourced.Seal(cache.source),
 			(List(TypeEntry) + whole) + kept.Slice(1, kept.Length - 1),
-			links - ""
+			links - "",
+			isOpen
 		))
 		if isDeferringTests is false
 			VerdictLog.Of(cache.source).Renew(sourced)

@@ -95,25 +95,34 @@ SaveMain slow
 			if TestReads.HasApplied(file.source) is false
 				Baseline(Mutants(file.source)).Mark(linked.entries)
 			Trace.Note(file.source)
-			Execute("Go", isDeferringTests = NeedsTests).Store(file, stamped, linked, times)
+			isOpen = IsReused and (NeedsTests or IsUntested)
+			Execute("Go", isDeferringTests = NeedsTests or isOpen, isOpen = isOpen).Store(file, stamped, linked, times)
 		ignore(FolderServe.Keep(Answer(0, known), root, file.source, checked))
+IsUntested Boolean slow
+	awayReady and Away.Save is PendingStore.Empty and Away.IsUntested is false
+	VerdictLog.Of(awayMain).MarkFailed is not Error and Away.IsUntested
+	VerdictLog.Of(awayMain).ClearFailed is not Error and Away.IsUntested is false
+	PassedMark(file.Head(WholeFile(file.Path).SealedBytes)).IsOpen or VerdictLog.Of(file.source).IsFailed
 SaveRounds slow
 	PendingStore.Empty.SaveRounds is not Error
 	for rounds
 		path = value.linker.SourcePath(value.linker.main.fullName)
 		if Execute.IsEdited(path) is false and value.linker.Sourced.sources is given.sources
 			Execute.Record(path, "", LinkRound(value, linker = Linker(value.linker, Sourced = given)))
-Later(found List(LinkRound)) PendingStore
+Later(found List(LinkRound), isNoted = false) PendingStore
 	PendingStore.Empty.Later(List(LinkRound)) is PendingStore.Empty
 	PendingStore.Empty.Later(List(LinkRound) + LinkRound.Greeting).rounds.Length is 1
 	PendingStore.Empty.Later(List(LinkRound) + LinkRound.Greeting).code.text.StartsWith("C")
+	constant noted = PendingStore.Empty.Later(List(LinkRound) + LinkRound.Greeting, true)
+	noted.IsReused and noted.rounds.Length is 0 and PendingStore.Empty.Later(List(LinkRound), true).IsReused
+	reused = PendingStore(value, IsReused = isNoted or IsReused)
 	if found.Length is 0
-		return value
+		return reused
 	sourced = found.First.linker.Sourced
 	PendingStore(
-		value,
+		reused,
 		folder = Directory.Current,
-		rounds = found,
+		rounds = isNoted then List(LinkRound) else found,
 		given = BinarySources(sourced, digests = sourced.ReadDigests),
 		code = code.text is "" then NativeCode(sourced.sources).Taken else code
 	)

@@ -1,13 +1,22 @@
 has entries List(ZipEntry)
 constant Entry = "passed"
+constant Open = ".open.bytecode"
 constant sources = ZipEntry("sources", (1, 0, TypeEntry.FormatVersion, 5, 6))
 constant own = ZipEntry("A.bytecode", (1, 2))
 constant Stored = PassedMark((sources, own))
 constant carried = PassedMark((ZipEntry("sources", (1, 0, TypeEntry.FormatVersion, 7, 6)), own, ZipEntry(Entry, sources.content)))
+constant waiting = PassedMark((sources, ZipEntry("A" + Open, (1, 2))))
 constant otherFormat = PassedMark((ZipEntry("sources", (1, 0, 1, 5, 6)), own))
 IsFormat Boolean
 	Stored.IsFormat and otherFormat.IsFormat is false and PassedMark(List(ZipEntry)).IsFormat is false
 	entries.Length > 1 and IsCurrent(entries.First.content)
+IsOpen Boolean
+	waiting.IsOpen and Stored.IsOpen is false and PassedMark(List(ZipEntry)).IsOpen is false
+	entries.Length > 1 and entries(1).Name.EndsWith(Open)
+Closed List(ZipEntry)
+	waiting.Closed is Stored.entries and carried.Closed is carried.entries
+	for entries
+		index is 1 then ZipEntry(value.Name.Replace(Open, ".bytecode"), value.content) else value
 IsCurrent(content Numbers) Boolean
 	Stored.IsCurrent(sources.content) and Stored.IsCurrent((1, 0, 1, 5, 6)) is false and Stored.IsCurrent((1, 2)) is false
 	integers = ByteEncoder(content).Integers

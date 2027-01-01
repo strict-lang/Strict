@@ -115,11 +115,8 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 		digests = isClean then builder.answer.digests else gate.digests,
 		constants = runningTests.target is not "" then verified.constants else gate.constants,
 		trial = runningTests.target is not "" then verified.trial else gate.trial,
-		pending = answer.pending.IsServed and verified.code is 0 then PendingStore(
-			gate.pending.Later(runningTests.depRounds),
-			rounds = LaterTests.IsLater(rest) and OpenTest.Of(rest(0)).path is not "" then List(
-				LinkRound
-			) else runningTests.depRounds
+		pending = answer.pending.IsServed and verified.code is 0 then gate.pending.Later(
+			runningTests.depRounds, LaterTests.IsLater(rest) and OpenTest.Of(rest(0)).path is not ""
 		) else gate.pending
 	)
 	late = SlowTests.Slow(gate.code + verified.code + builder.tested.Maximum(0))
