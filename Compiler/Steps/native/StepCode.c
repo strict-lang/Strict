@@ -2621,7 +2621,7 @@ static const char* plain_name(later* image, const part* one)
 		*strrchr(plain, '_') = isName ? '.' : 0;
 	return plain;
 }
-static void tell(char* told, size_t size, const char* form, ...)
+static void write_told(char* told, size_t size, const char* form, ...)
 {
 	size_t used = strlen(told);
 	va_list given;
@@ -2656,15 +2656,15 @@ static const char* tell_changes(later* image, const running* seen, int methods, 
 	for (int index = 0; index < seen->count; index++)
 		methods -= !is_told(seen, index) && is_counted(seen->runs[index].of);
 	if (methods + constants > 0)
-		tell(told, sizeof told, "%d methods and %d constants changed", methods, constants);
+		write_told(told, sizeof told, "%d methods and %d constants changed", methods, constants);
 	if (reshaped)
-		tell(told, sizeof told, "%.*s has other members, start the program again to use them", (int)strcspn(reshaped, " "), reshaped);
+		write_told(told, sizeof told, "%.*s has other members, start the program again to use them", (int)strcspn(reshaped, " "), reshaped);
 	for (int index = 0; index < seen->count && strlen(told) < sizeof told / 2; index++)
 		if (!is_told(seen, index))
-			tell(told, sizeof told, "%s still runs with the code before, start the program again to use its change",
+			write_told(told, sizeof told, "%s still runs with the code before, start the program again to use its change",
 				plain_name(image, seen->runs[index].of));
 	if (image->apart && !reshaped && !seen->count)
-		tell(told, sizeof told, "%s is called in another way now, a method that runs already keeps the one before",
+		write_told(told, sizeof told, "%s is called in another way now, a method that runs already keeps the one before",
 			plain_name(image, image->apart));
 	return isTaken || reshaped ? told : "";
 }
