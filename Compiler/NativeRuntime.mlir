@@ -4110,8 +4110,10 @@
     %isUnknown = arith.cmpi eq, %hostBytes, %unknownHost : i64
     %halfShift = arith.constant 1 : i64
     %halfHost = arith.shrui %hostBytes, %halfShift : i64
-    %unlimited = arith.constant -1 : i64
-    %roomy = arith.select %isUnknown, %unlimited, %halfHost : i64
+    // a page is not told how much it gets, a phone ends one long before the heap is full
+    %eighthOfHeap = arith.constant 3 : i64
+    %pageRoomy = arith.shrui %heapBytes, %eighthOfHeap : i64
+    %roomy = arith.select %isUnknown, %pageRoomy, %halfHost : i64
     %roomySlot = llvm.mlir.addressof @strict_gc_roomy : !llvm.ptr
     llvm.store %roomy, %roomySlot : i64, !llvm.ptr
     func.call @strict_gc_left_init(%hostBytes) : (i64) -> ()
@@ -6847,13 +6849,8 @@
   ^done:
     return
   }
-  // the safepoint of allocations inside pool jobs: a due collection is a young one, it frees what the job threads made
-  // since the last one while they all wait; a full one waits until the job ends unless the young ones kept too much
-  func.func private @strict_gc_poll_due() {
-    func.call @strict_gc_poll() : () -> ()
-    %due = func.call @strict_gc_young_due() : () -> i1
-    cf.cond_br %due, ^collect, ^done
-  ^collect:
+  // a collection while the pool works on a loop
+  func.func private @strict_gc_collect_job() {
     %youngSlot = llvm.mlir.addressof @strict_gc_young : !llvm.ptr
     %youngBytes = llvm.load %youngSlot : !llvm.ptr -> i64
     %topSlot = llvm.mlir.addressof @strict_gc_top : !llvm.ptr
@@ -6867,6 +6864,22 @@
     llvm.store %grew, %grewSlot : i64, !llvm.ptr
     %full = func.call @strict_gc_job_full() : () -> i1
     func.call @strict_gc_run(%full) : (i1) -> ()
+    return
+  }
+  // the safepoint of allocations inside pool jobs: a due collection is a young one, it frees what the job threads made
+  // since the last one while they all wait; a full one waits until the job ends unless the young ones kept too much
+  func.func private @strict_gc_poll_due() {
+    func.call @strict_gc_poll() : () -> ()
+    %due = func.call @strict_gc_young_due() : () -> i1
+    cf.cond_br %due, ^ask, ^done
+  ^ask:
+    %waits = func.call @strict_gc_waits() : () -> i1
+    cf.cond_br %waits, ^later, ^collect
+  ^later:
+    func.call @strict_gc_collect_soon() : () -> ()
+    cf.br ^done
+  ^collect:
+    func.call @strict_gc_collect_job() : () -> ()
     cf.br ^done
   ^done:
     return
@@ -7551,12 +7564,109 @@
     %big = func.call @strict_gc_large_alloc(%size, %list, %busy) : (i64, i64, i1) -> !llvm.ptr
     return %big : !llvm.ptr
   }
+  // on the web a collection finds the values in locals only by unwinding the whole stack, so every function it can start
+  // in has to be built for that (Asyncify, half of a program): there an allocation only asks for it, the next safe place
+  // (strict_safe_place: a turn of a loop that allocates, a method that calls itself) or the end of the frame collects.
+  // Bits of the wish: 1 what is due, 2 a full one that makes room, 4 a reclaim. WebBuild.Patch turns the false into true
+  llvm.mlir.global internal @strict_gc_wished(0 : i64) : i64
+  func.func private @strict_gc_waits() -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %never = arith.constant false
+    return %never : i1
+  }
+  // set when the browser refused memory: from then on the heap has to do with what it has
+  llvm.mlir.global internal @strict_gc_tight(0 : i64) : i64
+  // asked before pages are taken: in a heap that can not grow by 32 MB any more a collection comes once half of what the last
+  // full one left free was allocated again, and never before 1 MB
+  func.func private @strict_gc_tight_wish() {
+    %waits = func.call @strict_gc_waits() : () -> i1
+    cf.cond_br %waits, ^look, ^done
+  ^look:
+    %none = arith.constant 0 : i64
+    %tightSlot = llvm.mlir.addressof @strict_gc_tight : !llvm.ptr
+    %tight = llvm.load %tightSlot : !llvm.ptr -> i64
+    %isRefused = arith.cmpi ne, %tight, %none : i64
+    %committedSlot = llvm.mlir.addressof @strict_gc_committed : !llvm.ptr
+    %committed = llvm.load %committedSlot : !llvm.ptr -> i64
+    %limitSlot = llvm.mlir.addressof @strict_gc_limit : !llvm.ptr
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %left = arith.subi %limit, %committed : i64
+    %reserve = arith.constant 33554432 : i64
+    %isNear = arith.cmpi ult, %left, %reserve : i64
+    %isTight = arith.ori %isRefused, %isNear : i1
+    cf.cond_br %isTight, ^measure, ^done
+  ^measure:
+    %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %keptSlot = llvm.mlir.addressof @strict_gc_kept : !llvm.ptr
+    %kept = llvm.load %keptSlot : !llvm.ptr -> i64
+    %allocatedSlot = llvm.mlir.addressof @strict_gc_allocated : !llvm.ptr
+    %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
+    %ending = arith.select %isRefused, %committed, %limit : i64
+    %heap = arith.subi %ending, %base : i64
+    %free = arith.subi %heap, %kept : i64
+    %one = arith.constant 1 : i64
+    %half = arith.shrsi %free, %one : i64
+    %least = arith.constant 1048576 : i64
+    %step = arith.maxsi %half, %least : i64
+    %isDue = arith.cmpi sge, %allocated, %step : i64
+    cf.cond_br %isDue, ^wish, ^done
+  ^wish:
+    %room = arith.constant 2 : i64
+    func.call @strict_gc_wish(%room) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_gc_wish(%kind: i64) attributes {llvm.passthrough = ["noinline"]} {
+    %slot = llvm.mlir.addressof @strict_gc_wished : !llvm.ptr
+    %before = llvm.load %slot : !llvm.ptr -> i64
+    %wished = arith.ori %before, %kind : i64
+    llvm.store %wished, %slot : i64, !llvm.ptr
+    return
+  }
+  func.func private @strict_gc_collect_soon() {
+    %waits = func.call @strict_gc_waits() : () -> i1
+    cf.cond_br %waits, ^later, ^now
+  ^later:
+    %due = arith.constant 1 : i64
+    func.call @strict_gc_wish(%due) : (i64) -> ()
+    return
+  ^now:
+    func.call @strict_gc_collect() : () -> ()
+    return
+  }
+  func.func private @strict_rc_reclaim_soon() {
+    %waits = func.call @strict_gc_waits() : () -> i1
+    cf.cond_br %waits, ^later, ^now
+  ^later:
+    %reclaim = arith.constant 4 : i64
+    func.call @strict_gc_wish(%reclaim) : (i64) -> ()
+    return
+  ^now:
+    func.call @strict_rc_reclaim() : () -> ()
+    return
+  }
+  // a full collection that gives the free pages back before the heap grows
+  func.func private @strict_gc_make_room() {
+    %full = arith.constant true
+    %hostMemory = arith.constant 3 : i64
+    func.call @strict_gc_run_for(%full, %hostMemory) : (i1, i64) -> ()
+    func.call @strict_gc_sweep_all() : () -> ()
+    func.call @strict_gc_pool_runs() : () -> ()
+    %keptPages = arith.constant 1024 : i64
+    func.call @strict_gc_trim_pool(%keptPages) : (i64) -> ()
+    %keptRuns = arith.constant 67108864 : i64
+    func.call @strict_gc_trim_runs(%keptRuns) : (i64) -> ()
+    func.call @strict_gpu_unpin_spare() : () -> ()
+    func.call @strict_gpu_unspill_copies() : () -> ()
+    return
+  }
   func.func private @strict_gc_count(%bytes: i64) {
     func.call @strict_gc_add(%bytes) : (i64) -> ()
     %due = func.call @strict_gc_due() : () -> i1
     cf.cond_br %due, ^collect, ^done
   ^collect:
-    func.call @strict_gc_collect() : () -> ()
+    func.call @strict_gc_collect_soon() : () -> ()
     cf.br ^done
   ^done:
     return
@@ -7795,7 +7905,7 @@
     %isDue = arith.cmpi uge, %allocated, %limit : i64
     cf.cond_br %isDue, ^reclaim, ^recycle
   ^reclaim:
-    func.call @strict_rc_reclaim() : () -> ()
+    func.call @strict_rc_reclaim_soon() : () -> ()
     cf.br ^recycle
   ^recycle:
     %busy = func.call @strict_rc_busy() : () -> i1
@@ -7852,7 +7962,7 @@
     %spanSlot = llvm.getelementptr %spans[0, %class] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x i64>
     cf.cond_br %due, ^collect, ^search
   ^collect:
-    func.call @strict_gc_collect() : () -> ()
+    func.call @strict_gc_collect_soon() : () -> ()
     cf.br ^search
   ^search:
     %bytes = func.call @strict_gc_pop_span(%class, %spanSlot) : (i64, !llvm.ptr) -> i64
@@ -8294,7 +8404,7 @@
     %isDue = arith.cmpi uge, %allocated, %limit : i64
     cf.cond_br %isDue, ^reclaim, ^sweep
   ^reclaim:
-    func.call @strict_rc_reclaim() : () -> ()
+    func.call @strict_rc_reclaim_soon() : () -> ()
     cf.br ^sweep
   ^sweep:
     %waiting = func.call @strict_gc_waiting(%class) : (i64) -> i64
@@ -8346,6 +8456,7 @@
   // and iOS, and on Windows the commit fails long before the 64 GB heap is full (H3Video: 27 GB of a dead text encoder
   // and 21 GB of H3 on a 64 GB PC), free single pages join the runs (strict_gc_pool_runs)
   func.func private @strict_gc_take_pages(%count: i64) -> i64 {
+    func.call @strict_gc_tight_wish() : () -> ()
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %pageSize = arith.constant 65536 : i64
@@ -8416,19 +8527,12 @@
     cf.cond_br %isFirst, ^collect, ^fail
   ^collect:
     %busy = func.call @strict_rc_busy() : () -> i1
-    cf.cond_br %busy, ^fail, ^collecting
+    %waits = func.call @strict_gc_waits() : () -> i1
+    %unable = arith.ori %busy, %waits : i1
+    cf.cond_br %unable, ^fail, ^collecting
   ^collecting:
     %full = arith.constant true
-    %hostMemory = arith.constant 3 : i64
-    func.call @strict_gc_run_for(%full, %hostMemory) : (i1, i64) -> ()
-    func.call @strict_gc_sweep_all() : () -> ()
-    func.call @strict_gc_pool_runs() : () -> ()
-    %keptPages = arith.constant 1024 : i64
-    func.call @strict_gc_trim_pool(%keptPages) : (i64) -> ()
-    %keptRuns = arith.constant 67108864 : i64
-    func.call @strict_gc_trim_runs(%keptRuns) : (i64) -> ()
-    func.call @strict_gpu_unpin_spare() : () -> ()
-    func.call @strict_gpu_unspill_copies() : () -> ()
+    func.call @strict_gc_make_room() : () -> ()
     cf.br ^runs(%full : i1)
   ^fail:
     cf.cond_br %exceeds, ^failed, ^refused
@@ -8480,7 +8584,14 @@
     func.call @strict_gc_fail_bytes(%shortName, %commitBytes) : (!llvm.ptr, i64) -> ()
     return %zero : i64
   ^weighed:
-    cf.cond_br %collectFirst, ^exhausted, ^committing
+    cf.cond_br %collectFirst, ^asked, ^committing
+  ^asked:
+    %waitsFirst = func.call @strict_gc_waits() : () -> i1
+    cf.cond_br %waitsFirst, ^wish, ^exhausted
+  ^wish:
+    %room = arith.constant 2 : i64
+    func.call @strict_gc_wish(%room) : (i64) -> ()
+    cf.br ^committing
   ^committing:
     %isCommitted = func.call @strict_committed(%committedPointer, %commitBytes) : (!llvm.ptr, i64) -> i1
     cf.cond_br %isCommitted, ^cards, ^exhausted
@@ -10816,6 +10927,7 @@
   // waits for new entries, by then the code moved on and wrote over the slot (a list read in a returned method)
   llvm.mlir.global internal @strict_rc_examined(0 : i64) : i64
   // a long list whose holders died is in the table: reclaiming before taking new pages reuses its pages at once
+  llvm.mlir.global internal @strict_rc_asked(0 : i64) : i64
   func.func private @strict_rc_reclaim_waiting() {
     %zero = arith.constant 0 : i64
     %lengthSlot = llvm.mlir.addressof @strict_rc_length : !llvm.ptr
@@ -10826,9 +10938,27 @@
     %busy = func.call @strict_pool_shared() : () -> i64
     %idle = arith.cmpi eq, %busy, %zero : i64
     %due = arith.andi %waiting, %idle : i1
-    cf.cond_br %due, ^reclaim, ^done
+    cf.cond_br %due, ^asked, ^done
+  ^asked:
+    %waits = func.call @strict_gc_waits() : () -> i1
+    cf.cond_br %waits, ^spaced, ^reclaim
+  // the web unwinds the whole stack for each, one for every 4 MB is enough there
+  ^spaced:
+    %youngSlot = llvm.mlir.addressof @strict_gc_young : !llvm.ptr
+    %young = llvm.load %youngSlot : !llvm.ptr -> i64
+    %askedSlot = llvm.mlir.addressof @strict_rc_asked : !llvm.ptr
+    %askedAt = llvm.load %askedSlot : !llvm.ptr -> i64
+    %step = arith.constant 4194304 : i64
+    %nextAt = arith.addi %askedAt, %step : i64
+    %isPassed = arith.cmpi uge, %young, %nextAt : i64
+    %isReset = arith.cmpi ult, %young, %askedAt : i64
+    %isNext = arith.ori %isPassed, %isReset : i1
+    cf.cond_br %isNext, ^noted, ^done
+  ^noted:
+    llvm.store %young, %askedSlot : i64, !llvm.ptr
+    cf.br ^reclaim
   ^reclaim:
-    func.call @strict_rc_reclaim() : () -> ()
+    func.call @strict_rc_reclaim_soon() : () -> ()
     cf.br ^done
   ^done:
     return
@@ -13660,6 +13790,12 @@
   ^deferred:
     return
   ^collect:
+    %wishedSlot = llvm.mlir.addressof @strict_gc_wished : !llvm.ptr
+    %wishedRoom = arith.constant 2 : i64
+    %wishedBefore = llvm.load %wishedSlot : !llvm.ptr -> i64
+    %roomWished = arith.andi %wishedBefore, %wishedRoom : i64
+    %stillWished = arith.select %requested, %zero, %roomWished : i64
+    llvm.store %stillWished, %wishedSlot : i64, !llvm.ptr
     func.call @strict_gc_epoch_next() : () -> ()
     %pinnedLastSlot = llvm.mlir.addressof @strict_rc_pinned_last : !llvm.ptr
     llvm.store %zero, %pinnedLastSlot : i64, !llvm.ptr

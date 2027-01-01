@@ -1,0 +1,91 @@
+has lines Texts
+constant Call = "    func.call @strict_safe_place() : () -> ()"
+constant wish = "strict_gc_wish"
+constant guard = "func.call @strict_stack_short()"
+constant own = "@strict_"
+constant inside = "    "
+constant making = ("  func.func @A_Make_0() {", "    func.call @strict_take() : () -> ()", "    return", "  }")
+constant taking = ("  func.func private @strict_take() {", "  ^loop0:", "    func.call @strict_gc_wish(%a) : (i64) -> ()", "    cf.br ^loop0", "  }")
+constant wishing = ("  func.func private @strict_gc_wish(%kind: i64) {", "    return", "  }")
+constant Runtime = making + taking + wishing
+constant turning = ("  func.func @A_Run_0() {", "  ^loop0(%i: i64):", "    cf.cond_br %c, ^loop0body, ^loop0exit", "  ^loop0body:", "    func.call @A_Make_0() : () -> ()", "    cf.br ^loop0(%n : i64)", "  ^loop0exit:", "    return", "  }")
+constant Turning = SafePlaces(turning + Runtime)
+constant calm = ("  func.func @A_Sum_0() {", "    func.call @A_Make_0() : () -> ()", "  ^loop0:", "    cf.cond_br %c, ^loop0, ^loop0exit", "  ^loop0exit:", "    func.call @A_Make_0() : () -> ()", "  }")
+constant late = ("  func.func @A_Late_0() {", "  ^loop0:", "    cf.cond_br %c, ^more, ^loop0next", "  ^loop0next:", "    cf.br ^loop0", "  ^more:", "    func.call @A_Make_0() : () -> ()", "    cf.br ^loop0next", "  }")
+constant again = ("  func.func @A_Again_0() {", "    %stackShort = func.call @strict_stack_short() : () -> i1", "    func.call @A_Make_0() : () -> ()", "  }")
+Placed Texts
+	Turning.Placed(1) is "  ^loop0(%i: i64):\n" + Call
+	SafePlaces(calm + Runtime).Placed is calm + Runtime
+	SafePlaces(late + Runtime).Placed(1) is "  ^loop0:\n" + Call
+	SafePlaces(again + Runtime).Placed(1) is Call + "\n" + again(1)
+	SafePlaces(again).Placed is again
+	Turning.Placed.Slice(turning.Length, Runtime.Length) is Runtime
+	starts = MlirSplit(lines).Starts
+	links = Link(starts)
+	asking = Ask(links, Settle(starts, links))
+	mutable placed = lines
+	for starts
+		if lines(value).IndexOf(own) < 0
+			for Choose(LoopRegions(lines, value, index + 1 < starts.Length then starts(index + 1) else lines.Length), asking)
+				placed(value) = Mark(lines(value))
+	placed
+Choose(loops LoopRegions, asking Booleans) Numbers
+	Turning.Choose(LoopRegions(turning, 0, turning.Length), (false, false, false, false, true)) is (1)
+	SafePlaces(again).Choose(LoopRegions(again, 0, again.Length), (false, false, true, false)) is (1)
+	SafePlaces(again).Choose(LoopRegions(again, 0, again.Length), (false, false, false, false)).Length is 0
+	if loops.HasCall((loops.start, loops.last - 1), asking) is false
+		return List(Number)
+	mutable chosen = loops.Choose(asking)
+	for Range(loops.start, loops.last)
+		if guard is in lines(value)
+			chosen.Add(value)
+	chosen
+Link(starts Numbers) Numbers
+	Turning.Link((0, 9, 13, 18)).Slice(4, 7) is (1, -1, -1, -1, -1, -1, 2)
+	SafePlaces(wishing).Link(0) is (-1, -1, -1)
+	mutable names = Dictionary(Text, Number)
+	for starts
+		names(MlirSplit.Name(lines(value))) = index
+	for lines
+		value.StartsWith(inside) then Find(value, names) else Number.NotFound
+Find(line Text, names Dictionary(Text, Number)) Number
+	SafePlaces.Find("    func.call @a(%b) : () -> ()", Dictionary(("a", 3))) is 3
+	SafePlaces.Find("    %f = func.constant @a : () -> ()", Dictionary(("a", 3))) is 3
+	SafePlaces.Find("    func.call @b(%a) : () -> ()", Dictionary(("a", 3))) is -1
+	SafePlaces.Find("    return", Dictionary(("a", 3))) is -1
+	start = line.IndexOf("@") + 1
+	if start is 0
+		return Number.NotFound
+	name = line.Substring(start, line.IndexOf(" ", start) - start).Split("(").First
+	name is in names then names(name) else Number.NotFound
+Settle(starts Numbers, links Numbers) Booleans
+	Turning.Settle((0, 9, 13, 18), Turning.Link((0, 9, 13, 18))) is (true, true, true, true)
+	SafePlaces(again).Settle(0, (-1, -1, -1, -1)) is (false)
+	mutable waiting = List(Mutable(Boolean))
+	for starts
+		waiting.Add(MlirSplit.Name(lines(value)) is wish)
+	mutable isSettled = false
+	for as long as isSettled is false
+		spread = Spread(starts, links, waiting)
+		isSettled = spread is waiting
+		waiting = spread
+	waiting
+Spread(starts Numbers, links Numbers, waiting Booleans) Booleans
+	Turning.Spread((0, 2), (-1, 1, -1, -1), (false, true)) is (true, true)
+	Turning.Spread((0, 2), (-1, 1, -1, 0), (false, false)) is (false, false)
+	mutable spread = waiting
+	mutable place = -1
+	for links
+		if place + 1 < starts.Length and index is starts(place + 1)
+			place = place + 1
+		if value >= 0 and spread(value)
+			spread(place) = true
+	spread
+Ask(links Numbers, waiting Booleans) Booleans
+	Turning.Ask((-1, 0, 1), (false, true)) is (false, false, true)
+	for links
+		value >= 0 and waiting(value)
+Mark(line Text) Text
+	SafePlaces.Mark("  ^a:") is "  ^a:\n" + Call
+	SafePlaces.Mark("    %a = b") is Call + "\n    %a = b"
+	line.StartsWith(inside) then Call + "\n" + line else line + "\n" + Call

@@ -28,6 +28,8 @@ constant webExtension = ".web"
 constant exiting = "    llvm.call @exit(%exit) : (i32) -> ()\n"
 constant poolStarted = "func.call @strict_pool_started() : () -> i64"
 constant forking = "func.call @strict_parallel_forced() : () -> i1"
+constant alwaysTrue = "arith.constant true"
+constant waiting = "func.call @strict_gc_waits() : () -> i1"
 constant threadTotal = "func.call @strict_gc_thread_total() : () -> i64"
 constant inlined = " -sBINARYEN_EXTRA_PASSES=--one-caller-inline-max-function-size=1000"
 constant htmlExtension = ".html"
@@ -93,17 +95,18 @@ Patch(mlir Text) Text
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
 	WebBuild.Patch(ProgramEntry.Return) is exiting + ProgramEntry.Return
 	WebBuild.Patch(poolStarted + "\n" + threadTotal) is "arith.constant 0 : i64\narith.constant 1 : i64"
-	WebBuild.Patch(forking) is "arith.constant true"
+	WebBuild.Patch(forking + "\n" + waiting) is alwaysTrue + "\n" + alwaysTrue
+	WebBuild.Patch(Text.Combine(SafePlaces.Turning.lines, "\n")).IndexOf(SafePlaces.Call) > 0
 	WebBuild.Patch(ProgramEntry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
 	mutable kept = List(Mutable(Text))
-	for mlir.Lines
+	for SafePlaces(mlir.Lines).Placed
 		if Declare(value) is not in Sizes
 			kept.Add(value.Replace(ParameterSlots.ReadScope, "").Replace(ParameterSlots.WriteScope, ""))
 	mutable sized = Text.Combine(kept, "\n")
 	for Sizes
 		sized = sized.Replace("@" + value + "(", "@strict_c_" + value + "(")
 	alone = sized.Replace(poolStarted, "arith.constant 0 : i64").Replace(threadTotal, "arith.constant 1 : i64")
-	forked = alone.Replace(forking, "arith.constant true")
+	forked = alone.Replace(forking, alwaysTrue).Replace(waiting, alwaysTrue)
 	started = forked.Replace("\"llvm.addressofreturnaddress.p0\"()", "\"llvm.stacksave.p0\"()")
 	started.Replace(ProgramEntry.Return, exiting + ProgramEntry.Return)
 Declare(line Text) Text

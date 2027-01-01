@@ -1,0 +1,103 @@
+has logger
+constant seconds = 180
+constant folderBase = "obj/output/SafeCheck"
+constant settled = "STRICT_GC_LOG"
+constant heapSetting = "STRICT_HEAP"
+constant smallHeap = "64"
+constant skipped = "CheckWebSafe skipped: web builds need Tools/emsdk"
+constant passed = "CheckWebSafe passed: a web program that makes more garbage than a page has memory is collected in loops and recursion"
+constant expected = ("turned 4500000000", "gathered 4500", "listed 1500000", "nested 1048575", "large 2013265920")
+constant source = (
+	"has logger",
+	"constant rounds = 4500",
+	"constant many = 1000",
+	"constant long = 1000",
+	"constant deepest = 20",
+	"constant doublings = 20",
+	"constant block = \"0123456789abcdef\".Repeat(60)",
+	"constant piece = \"y\".Repeat(long - 1)",
+	"Run",
+	"\tlogger.Log(\"turned \" + Turn(rounds))",
+	"\tlogger.Log(\"gathered \" + Gather(rounds).Length)",
+	"\tlogger.Log(\"listed \" + Lists(many * 3 / 2))",
+	"\tlogger.Log(\"nested \" + Nest(deepest))",
+	"\tlogger.Log(\"large \" + (Large(doublings) + Large(doublings)))",
+	"Turn(count Number) Number",
+	"\tWebTwiceApp.Turn(1) is 1000000",
+	"\tmutable total = 0",
+	"\tmutable turn = 0",
+	"\tfor as long as turn < count",
+	"\t\tfor many",
+	"\t\t\ttotal = total + Piece(index).Length",
+	"\t\tturn = turn + 1",
+	"\ttotal",
+	"Gather(count Number) Numbers",
+	"\tWebTwiceApp.Gather(1) is (1000000)",
+	"\tfor count",
+	"\t\tText.Combine(Fill(index), \"\").Length",
+	"Fill(seed Number) Texts",
+	"\tWebTwiceApp.Fill(1).Length is many",
+	"\tfor many",
+	"\t\tPiece(seed + index)",
+	"Piece(seed Number) Text",
+	"\tWebTwiceApp.Piece(1).Length is long",
+	"\tpiece + seed % 7",
+	"Lists(count Number) Number",
+	"\tWebTwiceApp.Lists(1) is 1000",
+	"\tmutable total = 0",
+	"\tfor count",
+	"\t\tmutable numbers = List(Number)",
+	"\t\tfor many",
+	"\t\t\tnumbers = numbers + index",
+	"\t\ttotal = total + numbers.Length",
+	"\ttotal",
+	"Nest(depth Number) Number",
+	"\tWebTwiceApp.Nest(1) is 1",
+	"\tWebTwiceApp.Nest(3) is 7",
+	"\tdepth is 0 then 0 else Nest(depth - 1) + Keep(depth) + Nest(depth - 1)",
+	"Keep(seed Number) Number",
+	"\tWebTwiceApp.Keep(1) is 1",
+	"\t(Piece(seed), Piece(seed + 1), Piece(seed + 2), Piece(seed + 3), Piece(seed + 4)).Length / 5",
+	"Large(count Number) Number",
+	"\tWebTwiceApp.Large(2) is 3840",
+	"\tmutable text = block",
+	"\tfor count",
+	"\t\ttext = text + text",
+	"\ttext.Length"
+)
+Run Number
+	nodes = Directory.Directories("Tools/emsdk/node")
+	if nodes is Error or nodes.Length is 0
+		logger.Log(skipped)
+		return 0
+	folder = folderBase + 1000000.Random.Floor
+	found = Try(folder, nodes.First + "/node")
+	Directory.Delete(folder)
+	if found is not ""
+		return Error(found + " with " + CheckTests.Tool)
+	logger.Log(passed)
+	0
+Try(folder Text, node Text) Text slow
+	Directory.Create(folder)
+	File(folder + CheckWeb.MainFile).Write(source)
+	roomy = Judge(Show(folder, node, ""), expected)
+	roomy is "" then Judge(Show(folder, node, smallHeap), expected - expected.Last) else roomy
+Show(folder Text, node Text, heap Text) Text slow
+	options = heap is "" then " web" else " web edit"
+	built = Process.RunTool(CheckTests.Tool, "build \"" + folder + CheckWeb.MainFile + "\"" + options, seconds)
+	if built.exitCode is not 0
+		return "WebSafeNotBuilt: " + built.Output + built.error
+	Process.ChangeVariable(settled, "1")
+	Process.ChangeVariable(heapSetting, heap)
+	page = heap is "" then CheckWebLoops.Page else CheckWebMemory.Trial
+	ran = Process.RunTool(node, CheckWebLoops.Runner + folder + page, seconds)
+	Process.ChangeVariable(settled, "")
+	Process.ChangeVariable(heapSetting, "")
+	ran.Output + ran.error
+Judge(shown Text, wanted Texts) Text
+	CheckWebSafe.Judge(Text.Combine(expected, "\r\n"), expected) is ""
+	CheckWebSafe.Judge(expected.First + "\nout of memory", expected).StartsWith("SafePlaceMissing: no gathered 4500")
+	for wanted
+		if value is not in shown.Replace("\r", "").Lines
+			return "SafePlaceMissing: no " + value + ", the page printed " + shown
+	""

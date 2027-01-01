@@ -1,0 +1,61 @@
+has lines Texts
+has start Number
+has last Number
+constant label = "  ^"
+constant target = "^"
+constant ends = "(:,] "
+constant Inner = ("  func.func @A() {", "  ^a(%i: i64):", "    cf.cond_br %c, ^b, ^d", "  ^b:", "    cf.br ^a(%n : i64)", "  ^d:", "    cf.br ^b", "  }")
+constant Looping = LoopRegions(Inner, 0, Inner.Length)
+constant flat = ("  func.func @A() {", "    cf.br ^a", "  ^a:", "    return", "  }")
+Choose(asking Booleans) Numbers
+	Looping.Choose((false, false, false, false, false, false, true, false)) is (1, 3)
+	Looping.Choose((true, false, false, false, false, false, false, true)).Length is 0
+	LoopRegions(flat, 0, flat.Length).Choose((true, true, true, true, true)).Length is 0
+	for Regions
+		if HasCall(value, asking)
+			value.First
+Regions List(Numbers)
+	Looping.Regions is ((1, 6), (3, 6))
+	LoopRegions(Inner, 0, 5).Regions is (List(Numbers) + (1, 4))
+	LoopRegions(Inner, 1, 5).Regions.Length is 0
+	mutable places = Dictionary(Text, Number)
+	mutable regions = List(Mutable(Numbers))
+	for Range(start + 1, last)
+		line = lines(value)
+		if line.StartsWith(label)
+			places(Cut(line.Substring(label.Length))) = value
+		else if target is in line
+			for FindEarlier(line, places)
+				regions = Extend(regions, value, outer.value)
+	regions
+FindEarlier(line Text, places Dictionary(Text, Number)) Numbers
+	LoopRegions.FindEarlier("    cf.cond_br %c, ^b(%x : i64), ^a", Dictionary(("a", 4), ("b", 2))) is (2, 4)
+	LoopRegions.FindEarlier("    cf.switch %c : i64, [default: ^b, 1: ^a]", Dictionary(("a", 4), ("c", 2))) is (4)
+	for line.Split(target)
+		name = Cut(value)
+		if index > 0 and name is in places
+			places(name)
+Extend(regions List(Numbers), head Number, turn Number) List(Numbers)
+	LoopRegions.Extend(List(Numbers), 2, 5) is (List(Numbers) + (2, 5))
+	LoopRegions.Extend(((2, 5), (7, 8)), 2, 9) is ((2, 9), (7, 8))
+	LoopRegions.Extend(((2, 5), (7, 8)), 4, 6) is ((2, 6), (7, 8), (4, 6))
+	mutable extended = List(Mutable(Numbers))
+	mutable isKnown = false
+	for regions
+		extended.Add(value.First <= head and value.Last >= head then (value.First, turn) else value)
+		isKnown = isKnown or value.First is head
+	isKnown then extended else extended + (head, turn)
+HasCall(region Numbers, asking Booleans) Boolean
+	LoopRegions.HasCall((1, 2), (false, false, true, false))
+	LoopRegions.HasCall((1, 2), (true, false, false, true)) is false
+	for Range(region.First, region.Last + 1)
+		if asking(value)
+			return true
+	false
+Cut(text Text) Text
+	LoopRegions.Cut("loop0(%i: i64):") is "loop0"
+	LoopRegions.Cut("a:") is "a" and LoopRegions.Cut("b]") is "b" and LoopRegions.Cut("c") is "c"
+	for text
+		if value is in ends
+			return text.Substring(0, index)
+	text

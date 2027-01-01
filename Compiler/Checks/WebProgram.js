@@ -70,7 +70,7 @@ const asked = async Module => {
 	vm.createContext(sandbox);
 	vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], sandbox);
 	sandbox.Module.waitsForFirstFrame = true;
-	Object.assign(settings, Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("STRICT_GC_") || name === "STRICT_RC_CHECK" || name === "STRICT_YOUNG")));
+	Object.assign(settings, Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("STRICT_GC_") || name === "STRICT_HEAP" || name === "STRICT_RC_CHECK" || name === "STRICT_YOUNG")));
 	sandbox.Module.preRun = [sandbox.Module.preRun ?? [], () => Object.assign(sandbox.ENV ?? {}, settings)].flat();
 	vm.runInContext(fs.readFileSync(process.argv[2].replace(/html$/, "js"), "utf8"), sandbox);
 	if (sandbox.Module.strictAskedFiles) broken["Content/never.jpg"] = [() => new Promise(() => {})];

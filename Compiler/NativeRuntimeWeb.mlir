@@ -38,6 +38,61 @@
     llvm.store %copiedEnd, %endSlot : i64, !llvm.ptr
     llvm.return
   }
+  // where a collection an allocation asked for may start (strict_gc_wish), SafePlaces puts it into the program
+  func.func private @strict_safe_place() attributes {llvm.passthrough = ["alwaysinline"]} {
+    %slot = llvm.mlir.addressof @strict_gc_wished : !llvm.ptr
+    %wished = llvm.load %slot : !llvm.ptr -> i64
+    %none = arith.constant 0 : i64
+    %isWished = arith.cmpi ne, %wished, %none : i64
+    cf.cond_br %isWished, ^wished, ^done
+  ^wished:
+    func.call @strict_safe_collect(%wished) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_safe_collect(%wished: i64) attributes {llvm.passthrough = ["noinline", "cold"]} {
+    %none = arith.constant 0 : i64
+    %slot = llvm.mlir.addressof @strict_gc_wished : !llvm.ptr
+    llvm.store %none, %slot : i64, !llvm.ptr
+    %due = arith.constant 1 : i64
+    %dueBit = arith.andi %wished, %due : i64
+    %isDue = arith.cmpi ne, %dueBit, %none : i64
+    %room = arith.constant 2 : i64
+    %roomBit = arith.andi %wished, %room : i64
+    %isRoom = arith.cmpi ne, %roomBit, %none : i64
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^inside, ^alone
+  // within a loop a full one waits for its end unless it makes room, what is still due then is asked for again
+  ^inside:
+    cf.cond_br %isRoom, ^makeRoom, ^young
+  ^young:
+    %collects = func.call @strict_gc_young_due() : () -> i1
+    cf.cond_br %collects, ^job, ^counts
+  ^counts:
+    %reclaims = arith.constant 4 : i64
+    %reclaimBit = arith.andi %wished, %reclaims : i64
+    %isReclaim = arith.cmpi ne, %reclaimBit, %none : i64
+    cf.cond_br %isReclaim, ^reclaim, ^over
+  ^over:
+    return
+  ^job:
+    func.call @strict_gc_collect_job() : () -> ()
+    return
+  ^alone:
+    cf.cond_br %isRoom, ^makeRoom, ^rest
+  ^makeRoom:
+    func.call @strict_gc_make_room() : () -> ()
+    return
+  ^rest:
+    cf.cond_br %isDue, ^collect, ^reclaim
+  ^collect:
+    func.call @strict_gc_collect() : () -> ()
+    return
+  ^reclaim:
+    func.call @strict_rc_reclaim() : () -> ()
+    return
+  }
   func.func private @strict_registers_spilled() -> (i64, i64) {
     %copy = llvm.mlir.addressof @strict_registers_copy : !llvm.ptr
     llvm.call @strict_scan_registers(%copy) : (!llvm.ptr) -> ()
@@ -289,7 +344,24 @@
     %isGrowing = arith.cmpi ugt, %end, %heapWide : i64
     %fits = arith.constant true
     cf.cond_br %isGrowing, ^grow, ^done(%fits : i1)
+  // a page is not told how much it gets: 32 MB more than needed are asked for, a refusal says the end is near while
+  // there is still room, a full collection at the next safe place then frees what it can (an allocation can not)
   ^grow:
+    %reserve = arith.constant 33554432 : i64
+    %ahead = arith.addi %end, %reserve : i64
+    %most = arith.constant 4294901760 : i64
+    %asked = arith.minui %ahead, %most : i64
+    %askedNarrow = arith.trunci %asked : i64 to i32
+    %given = llvm.call @emscripten_resize_heap(%askedNarrow) : (i32) -> i32
+    %refused = arith.constant 0 : i32
+    %isGiven = arith.cmpi ne, %given, %refused : i32
+    cf.cond_br %isGiven, ^done(%fits : i1), ^last
+  ^last:
+    %tight = arith.constant 1 : i64
+    %tightSlot = llvm.mlir.addressof @strict_gc_tight : !llvm.ptr
+    llvm.store %tight, %tightSlot : i64, !llvm.ptr
+    %room = arith.constant 2 : i64
+    func.call @strict_gc_wish(%room) : (i64) -> ()
     %narrow = arith.trunci %end : i64 to i32
     %grown = llvm.call @emscripten_resize_heap(%narrow) : (i32) -> i32
     %failed = arith.constant 0 : i32

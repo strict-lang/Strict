@@ -1,7 +1,7 @@
 has logger
 constant seconds = 120
 constant folderBase = "obj/output/MemoryCheck"
-constant trial = "/Release/Trial/Web/WebTwiceApp.html\""
+constant Trial = "/Release/Trial/Web/WebTwiceApp.html\""
 constant settings = ("STRICT_GC_LOG", "STRICT_RC_CHECK", "STRICT_YOUNG")
 constant fewRounds = "constant rounds = 40"
 constant manyRounds = "constant rounds = 900"
@@ -143,7 +143,7 @@ Grow(folder Text, node Text) Text slow
 		return "WebMemoryNotBuilt: " + built.Output + built.error
 	for settings
 		Process.ChangeVariable(value, "1")
-	ran = Process.RunTool(node, CheckWebLoops.Runner + folder + trial, seconds)
+	ran = Process.RunTool(node, CheckWebLoops.Runner + folder + Trial, seconds)
 	for settings
 		Process.ChangeVariable(value, "")
 	Judge(ran.Output.Lines)

@@ -10,6 +10,7 @@ constant Programs = (
 	"Compiler/Checks/CheckDeadline", "Runtime/Core/CheckCache", "Runtime/Core/CheckTests",
 	"Runtime/Core/CheckServer", "Compiler/Checks/CheckParallel", "Compiler/Checks/Browser/CheckWebLoops",
 	"Compiler/Checks/Browser/CheckWebNumbers", "Compiler/Checks/Browser/CheckWebMemory",
+	"Compiler/Checks/Browser/CheckWebSafe",
 	"Compiler/Checks/Device/CheckKernelFiles", "Compiler/Checks/Device/CheckFarPositions",
 	"Compiler/Checks/Device/CheckSmallCard", "Compiler/Checks/Device/CheckBytesLoops",
 	"Compiler/Checks/Device/CheckByteResultLoops", "Compiler/Checks/Device/CheckFastLoops",
