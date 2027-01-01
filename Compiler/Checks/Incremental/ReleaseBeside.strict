@@ -1,0 +1,39 @@
+has logger
+constant beside = CheckRelease.Home + "_Beside"
+constant drawFile = beside + "/Frames/Draw.strict"
+constant cupFile = "Shared/Cup.strict"
+constant playFile = "Apps/Play.strict"
+constant build = "build " + playFile
+constant release = build + " " + Process.OperatingSystem.Lower
+constant rule = ParameterLimit.Rule
+constant excused = "Frames/Draw.strict: " + rule + ": Line has 5"
+constant code = "has number\nLine(one Number, two Number, three Number, four Number, five Number) Number\n\tDraw(1).Line(1, 2, 3, 4, 5) is 16\n\tnumber + one + two + three + four + five"
+constant good = "has number\nTwo Number\n\tCup(1).Two is 2\n\tnumber + 1"
+constant play = "has logger\nRun\n\tlogger.Log(Draw(1).Line(1, 2, 3, 4, 5) + Cup(1).Two)"
+Judge slow
+	Prepare
+	JudgeOther
+	JudgeOwn
+	Directory.Delete("Apps")
+	Directory.Delete("Shared")
+	Directory.Delete(beside)
+Prepare slow
+	Directory.Create(beside + "/.git")
+	File(drawFile).Write(code)
+	File(beside + "/" + RuleExceptions.FileName).Write(excused)
+	File(cupFile).Write(good)
+	File(playFile).Write(play)
+JudgeOther slow
+	Expect(release, true, "")
+	File(drawFile).Write(code.Replace("is 16", "is 17"))
+	Expect(release, true, "")
+	Expect(build, true, "")
+JudgeOwn slow
+	File(cupFile).Write(good.Replace("is 2", "is 3"))
+	Expect(release, false, "Test failed: Cup(1).Two is 3")
+	File(cupFile).Write(code.Replace("Draw", "Cup") + good.Replace("has number", ""))
+	Expect(release, false, rule)
+	File(cupFile).Write(good)
+	Expect(release, true, "")
+Expect(command Text, isGood Boolean, wanted Text) slow
+	CheckRelease(logger).Expect(command, isGood, wanted)

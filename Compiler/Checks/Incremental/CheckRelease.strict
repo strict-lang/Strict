@@ -2,7 +2,7 @@ has logger
 constant seconds = CommandLimit.Scale(120)
 constant way = "STRICT_RUN"
 constant variables = ("STRICT_SERVER", "STRICT_SLOT", "CI", CommandLimit.HeldText, LaterTests.Switch, way)
-constant home = Directory.Temporary + "/ReleaseTests_" + Process.Id
+constant Home = Directory.Temporary + "/ReleaseTests_" + Process.Id
 constant build = "build Main.strict"
 constant release = build + " " + Process.OperatingSystem.Lower
 constant types = ("Low", "Reader", "User")
@@ -54,14 +54,15 @@ Judge slow
 	Prepare
 	JudgeTests
 	JudgeRule
+	ReleaseBeside(logger).Judge
 	JudgeCycle
 	JudgeOutside
 	JudgeLater
 	Directory.Change(before)
-	Directory.Delete(home)
+	Directory.Delete(Home)
 Prepare slow
-	Directory.Create(home + "/.git")
-	Directory.Change(home)
+	Directory.Create(Home + "/.git")
+	Directory.Change(Home)
 	File(mainFile).Write(main)
 	File(lowFile).Write(low)
 	File("User.strict").Write(user)

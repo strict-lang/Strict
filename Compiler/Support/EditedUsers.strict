@@ -9,6 +9,7 @@ constant Catalog = "./Examples/Worlds/Catalog.strict"
 constant Sample = EditedUsers((Body, Ghost, Catalog), List(Text) + Body)
 constant None = EditedUsers(List(Text), List(Text))
 constant red = "obj/output/EditedUser.strict"
+constant another = "obj/output/EditedBeside"
 constant strictExtension = ".strict"
 constant strictBody = "Strict/Body"
 constant strictNumber = "Strict/Number"
@@ -53,6 +54,12 @@ IsOwn(path Text, place = ".") Boolean
 	EditedUsers(Sample, root = "C:/base").IsOwn("C:/base/obj/Shop/Till.strict", "C:/base/obj/Shop")
 	EditedUsers(Sample, root = "C:/base").IsOwn("C:/base/Text.strict", "C:/base/obj/Shop") is false
 	EditedUsers(Sample, root = "C:/base").IsOwn("C:/base/Text.strict", "C:/base") is false
+	Directory.Create(another + "/.git") is not Error and Sample.IsOwn(another + "/A.strict") is false
+	EditedUsers(Sample, root = "C:/base").IsOwn(another + "/A.strict") is false
+	Sample.IsOwn("./" + another + "/A.strict") and Sample.IsOwn("Q:/a/B.strict")
+	project = path.StartsWith("./") then "" else TypeSource.Project(path)
+	if project is not "" and project is not TypeSource.Project(".")
+		return false
 	if root is "."
 		return true
 	base = RealPath.Key(TypeSource.Absolute(root)) + "/"
