@@ -1,0 +1,77 @@
+name: Fresh computer
+# What a new user does, on computers that have nothing of Strict (Compiler/Checks/Outside/fresh.sh): clone, bootstrap, a first program.
+# ci.yml brings its own LLVM and keeps it, so it does not see when a new user is stuck
+on:
+  schedule:
+    - cron: "30 4 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - Compiler/Bootstrap.cmd
+      - Compiler/bootstrap.sh
+      - Compiler/Tools.cmd
+      - Compiler/Tools.sh
+      - Compiler/WindowsClang.c
+      - Compiler/Checks/Outside/fresh.sh
+      - .github/workflows/fresh.yml
+concurrency:
+  group: fresh-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STRICT_GPU: cpu
+jobs:
+  windows:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows as it is
+          - name: Windows without LLVM, SDK, C runtime and MSYS2
+            hidden: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hide LLVM, the Windows SDK, Visual Studio and MSYS2
+        if: matrix.hidden
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($folder in 'C:\Program Files\LLVM', 'C:\Program Files\Microsoft Visual Studio', 'C:\Program Files (x86)\Microsoft Visual Studio', 'C:\Program Files (x86)\Windows Kits', 'C:\msys64') {
+            if (Test-Path $folder) { Rename-Item $folder ((Split-Path $folder -Leaf) + '.hidden'); "hidden: $folder" }
+          }
+          if (Get-Command clang -ErrorAction SilentlyContinue) { throw 'clang is still on the PATH' }
+      - name: What a new user does
+        shell: bash
+        run: sh Compiler/Checks/Outside/fresh.sh "$USERPROFILE/fresh" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
+  ubuntu:
+    name: Ubuntu as it is
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: What a new user does
+        run: sh Compiler/Checks/Outside/fresh.sh "$HOME/fresh" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
+  bare:
+    name: Debian without compilers
+    runs-on: ubuntu-latest
+    container: debian:stable
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only git, the bootstrap has to say what else is missing
+        run: apt-get update -q && apt-get install -q -y --no-install-recommends git ca-certificates
+      - name: What a new user does
+        env:
+          FRESH_BARE: 1
+        run: sh Compiler/Checks/Outside/fresh.sh /root/fresh "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
+  macos:
+    name: macOS on an Apple processor, a folder with a space in its name
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: What a new user does
+        run: sh Compiler/Checks/Outside/fresh.sh "$HOME/My Programs" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"

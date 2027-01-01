@@ -1,6 +1,7 @@
 has known Dictionary(Text, Boolean)
 has stamps = Dictionary(Text, Number)
 has files Texts
+has byType = Dictionary(Text, Texts)
 constant Probing = BinaryFile("./obj/output/NamedProbing.strict")
 constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
 constant UsingProject = BinaryFile("./obj/output/UsingProject.strict")
@@ -33,9 +34,13 @@ constant engineDep = List(Text) + "./Engine/Dep.strict"
 Of(paths Texts) NamedFiles
 	"Choice" is in Clashing.known and Clashing.known.Length is 2
 	mutable marked = Dictionary(Text, Boolean)
+	mutable types = Dictionary(Text, Texts)
 	for paths
-		marked(TypeFolders.FileType(value)) = true
-	NamedFiles(marked, files = paths)
+		name = TypeFolders.FileType(value)
+		marked(name) = true
+		normalized = FileCompiler.Normalize(value)
+		types(name) = name is in types then types(name) + normalized else List(Text) + normalized
+	NamedFiles(marked, files = paths, byType = types)
 Project(paths Texts) NamedFiles slow
 	NamedFiles.Project(List(Text)).known.Length is 0
 	"Folders" is in NamedFiles.Project(List(Text) + "Runtime/Execute.strict").known
@@ -114,13 +119,19 @@ Candidates(recorded Texts) Texts
 	Clashing.Candidates(List(Text) + "./B/Main.strict").Length is 0
 	listed = Of(recorded).known
 	watched = WatchedFolders(TypeSource.Root)
-	for watched.IsFar(recorded) then files + watched.Siblings else files
-		if TypeFolders.FileType(value) is in listed and FileCompiler.Normalize(value) is not in recorded
-			FileCompiler.Normalize(value)
+	extra = watched.IsFar(recorded) then watched.Siblings else List(Text)
+	mutable pool = byType.Length > 0 then extra else files + extra
+	for byType.Length > 0 then Keys(listed) else List(Text)
+		pool = value is in byType then pool + byType(value) else pool
+	for pool
+		normalized = FileCompiler.Normalize(value)
+		if TypeFolders.FileType(value) is in listed and normalized is not in recorded
+			normalized
 Unlist(source Text, paths Texts) Texts
 	IsWritten and Clashing.Unlist(Probing.source, List(Text) + "./Number.strict") is ("Choice")
 	listed = Of(paths)
-	for SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
+	sources = SourceFiles(".")
+	for sources.Mention(source) + sources.Heads(List(Text) + source)
 		if Mentions.IsKnown(value, listed.known) is false
 			value
 Stamped(paths Texts, knownStamps = Dictionary(Text, Number)) NamedFiles slow
@@ -164,7 +175,7 @@ IsRerun(path Text) Boolean
 	if text is Directory.Current
 		return false
 	text.StartsWith(ReadDeps.FilesPrefix + "\n") then ReadDeps.IsFilesChanged(text) else true
-IsPassed(path Text, isRerun = false, isKept = false) Boolean
+IsPassed(path Text, isRerun = false, isKept = false, preloaded = List(ZipEntry)) Boolean
 	Clashing.IsPassed("Missing.strict") is false
 	IsRerunWritten and Clashing.IsPassed(Rerunning.source) is false and Clashing.IsPassed(Rerunning.source, true)
 	IsOtherWritten and Clashing.IsPassed(otherStrict.source, true) is false
@@ -173,11 +184,11 @@ IsPassed(path Text, isRerun = false, isKept = false) Boolean
 	if isRerun is false and IsRerun(path)
 		return false
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	bytes = WholeFile(cache.Path).SealedBytes
-	head = isKept then List(ZipEntry) else cache.Head(bytes)
+	bytes = preloaded.Length > 0 then List(Byte) else WholeFile(cache.Path).SealedBytes
+	head = preloaded.Length > 0 then preloaded else cache.Head(bytes)
 	if isKept is false and cache.IsCurrent(head, stamps) is false
 		return false
-	if isRerun and isKept is false
-		return IsListed(cache, head) and BinaryLinks(cache).IsTested(head)
-	entries = cache.Unpack(bytes)
-	(isKept or cache.IsFresh(entries, stamps)) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)
+	if isRerun or isKept
+		return head.Length > 0 and IsListed(cache, head) and BinaryLinks(cache).IsTested(head)
+	entries = cache.Unpack(bytes.Length > 0 then bytes else WholeFile(cache.Path).SealedBytes)
+	cache.IsFresh(entries, stamps) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

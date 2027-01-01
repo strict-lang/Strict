@@ -39,6 +39,7 @@ set "CLANG_DIR=%TEMP%\strict-clang"
 set "CLANG_WRAP=%CLANG_DIR%\clang.exe"
 set "LINK_CACHE=%~dp0..\obj\windows-link"
 set "BLOCKED="
+set "REASON=The Windows SDK or the C runtime was not found (Tools.cmd sdk installs them)"
 set "COMPILE_CLANG=%CLANG%"
 set "TARGET_FLAGS="
 set "LINK_FLAGS=-Wl,-Brepro -Wl,/STACK:67108864"
@@ -94,7 +95,10 @@ if not exist "%CLANG%" goto :gnu_needed
 if errorlevel 1 set "BLOCKED=%CLANG%"
 if not errorlevel 0 set "BLOCKED=%CLANG%"
 if defined BLOCKED goto :blocked
-goto :probe
+rem an older one cannot read the code mlir-translate 23 writes
+set "REASON=%CLANG% is older than LLVM 23"
+for /l %%V in (23,1,40) do findstr /c:"clang version %%V." "%TOOL_CHECK%" >nul && goto :probe
+goto :gnu_needed
 :blocked
 echo Windows blocked %BLOCKED% (Smart App Control / App Control for Business).
 echo Open Windows Security ^> App ^& browser control ^> Smart App Control settings and turn it off.
@@ -106,6 +110,7 @@ goto :stopped
 
 :probe
 rem The LLVM release clang targets MSVC. When it can link, keep the old flags and install nothing else
+set "REASON=The Windows SDK or the C runtime was not found (Tools.cmd sdk installs them)"
 call :write_probe
 "%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_needed
@@ -119,7 +124,7 @@ if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 goto :build
 
 :gnu_needed
-echo The Windows SDK or the C runtime was not found ^(Tools.cmd sdk installs them^), linking with the msys2 ucrt64 clang instead.
+echo %REASON%, linking with the msys2 ucrt64 clang instead.
 if exist "%GNU_CLANG%" goto :gnu_present
 echo Installing the msys2 ucrt64 clang...
 call "%~dp0Tools.cmd" clang
@@ -127,7 +132,7 @@ if errorlevel 1 goto :gnu_install_failed
 if not errorlevel 0 goto :gnu_install_failed
 if exist "%GNU_CLANG%" goto :gnu_present
 :gnu_install_failed
-echo The msys2 ucrt64 clang was not installed.
+echo The msys2 ucrt64 clang was not installed, the lines above say why. Run Bootstrap.cmd again when that is solved.
 :stopped
 rd /s /q "%PROBE%" 2>nul
 exit /b 1
@@ -149,7 +154,7 @@ if errorlevel 1 goto :gnu_compile_failed
 if not errorlevel 0 goto :gnu_compile_failed
 goto :gnu_ready
 :gnu_compile_failed
-echo The msys2 ucrt64 clang could not compile a C file.
+echo The msys2 ucrt64 clang could not compile a C file. As administrator run Compiler\Tools.cmd sdk, then Bootstrap.cmd again: it links with the libraries of Microsoft then. The message of clang:
 type "%TOOL_CHECK%"
 goto :stopped
 :gnu_ready
@@ -161,7 +166,7 @@ if errorlevel 1 goto :wrap_failed
 if not errorlevel 0 goto :wrap_failed
 goto :gnu_wrapped
 :wrap_failed
-echo Failed to build the clang wrapper %CLANG_WRAP%
+echo Could not write %CLANG_WRAP%, close programs that use it and run Bootstrap.cmd again. The message of clang:
 type "%TOOL_CHECK%"
 goto :stopped
 :gnu_wrapped

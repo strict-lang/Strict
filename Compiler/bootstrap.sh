@@ -37,6 +37,34 @@ architecture=""
 PATH="$(cd .. && pwd)/Tools/LLVM-23.1.3-Linux-X64/bin:$(cd .. && pwd)/Tools/LLVM-23.1.3-MacOS/bin:$PATH"
 # a fresh Linux or Mac gets LLVM in Tools, every download is compared with its SHA-256 before anything of it is unpacked. On Linux
 # clang links with the system C library (build-essential)
+# a plain computer is told in one line what to install, before anything is downloaded
+needs() {
+	echo "Strict needs $1 first: $2"
+	exit 1
+}
+# links <compiler>: whether it finds the C library and a linker
+links() {
+	probe=$(mktemp -d)
+	printf '#include <stdio.h>\nint main(void) { return 0; }\n' >"$probe/probe.c"
+	linking=1
+	command -v "$1" >/dev/null && "$1" "$probe/probe.c" -o "$probe/probe" -lm -lpthread >/dev/null 2>&1 && linking=0
+	rm -rf "$probe"
+	return $linking
+}
+if [ $platform = MacOS ]; then
+	xcode-select -p >/dev/null 2>&1 || needs "the command line tools of Apple" "xcode-select --install"
+else
+	lacking=
+	command -v mlir-opt >/dev/null || { command -v curl >/dev/null && command -v xz >/dev/null; } || lacking=1
+	links clang || links cc || links gcc || lacking=1
+	if [ -n "$lacking" ]; then
+		installing="apt-get install build-essential curl ca-certificates xz-utils"
+		command -v dnf >/dev/null && installing="dnf install gcc glibc-devel curl tar xz"
+		command -v pacman >/dev/null && installing="pacman -S base-devel curl xz"
+		command -v zypper >/dev/null && installing="zypper install gcc glibc-devel curl tar xz"
+		needs "a C library with a linker, curl and xz" "sudo $installing"
+	fi
+fi
 command -v mlir-opt >/dev/null || sh Tools.sh "$(cd .. && pwd)"
 # the seed is LLVM code already, only the runtime of the current sources is lowered. Bootstrap.mlir declares for it what the seed
 # has. The seed uses values of the runtime, they must be visible to its parts

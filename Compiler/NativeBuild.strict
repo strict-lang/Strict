@@ -87,32 +87,17 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	Build(base, program, Toolchain(Platform.Current, root, natives, isWeb), isCounting)
 Emit(base Text, root Text) Text
 	started = Process.Elapsed
-	direct = EditedEmit(
-		module,
-		cached.inlined.Split,
-		EditedEmit.IsSafe and isStepped is false and EditedModule(module.memory.module, base).IsHosted(value) and (
-			Process.Variable(emissionCheck) is not "1"
-		)
-	).Applied
-	initial = direct.isApplied then EditedModule.Skipped else module.Text
-	Phases.Report("MLIR emission (" + (direct.isApplied then "edited" else direct.reason) + ")", started)
+	text = module.Text
+	Phases.Report("MLIR emission", started)
 	before = Process.Elapsed
-	kept = EditedModule(
-		direct.isApplied then direct.memory.module else module.memory.module, base
-	).Fit(value, initial)
-	text = direct.isApplied and kept.isFitted is false then module.Text else initial
-	fitted = text is initial then kept else EditedModule(module.memory.module, base).Fit(value, text)
+	fitted = EditedModule(module.memory.module, base).Fit(value, text)
 	ready = fitted.isFitted and isStepped is false and Process.Variable(
 		emissionCheck
 	) is not "1" then EditedModule.Skipped else Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
 	saveAt = Process.Elapsed
 	cached = EmissionMemory(
-		isLate then (direct.isApplied and text is initial then direct.memory else module.memory) else (
-			direct.isApplied and text is initial then direct.memory.Kept(module.Cached) else module.memory.Kept(
-				module.Cached
-			)
-		),
+		isLate then module.memory else module.memory.Kept(module.Cached),
 		module = isStepped then module.memory.module else fitted,
 		Unsaved = isLate then TypeSource.Absolute(module.Cached) else ""
 	)
