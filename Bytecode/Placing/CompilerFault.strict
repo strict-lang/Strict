@@ -1,0 +1,64 @@
+has text Text
+constant faults = (
+	"CanOnlyConvertSingleDigit",
+	"DuplicateKey",
+	"IndexOutOfRange",
+	"InvalidBoolean",
+	"InvalidCharacter",
+	"KeyNotFound",
+	"ModuloByZero",
+	"SliceOutOfRange",
+	"SubstringOutOfRange"
+)
+constant packages = ("Bytecode", "Compiler", "Expressions", "Runtime", "Validators")
+constant errorTag = "Error: "
+constant inText = " in "
+constant frameTag = "\tat "
+constant userFrame = "\n\tat List.get in List.strict:line 7\n\tat Game.Run in Game/Game.strict:line 3"
+constant ownFrame = "\n\tat HeaderTokens.TypeName in Expressions/Syntax/HeaderTokens.strict:line 88"
+constant Note = ", the fault is in strict or in a stored file and not in this source"
+constant Sample = CompilerFault("Error: IndexOutOfRange\n\tat List.get in List.strict:line 7" + ownFrame)
+constant Scripted = CompilerFault("Error: IndexOutOfRange" + userFrame)
+constant Named = CompilerFault("Error: NameNotStored: a in A.strict:line 0" + ownFrame)
+constant told = "CompilerFault: IndexOutOfRange at HeaderTokens.TypeName, Expressions/Syntax/HeaderTokens.strict:line 88"
+Name Text
+	Sample.Name is "IndexOutOfRange" and CompilerFault("").Name is ""
+	Named.Name is "NameNotStored: a in A.strict:line 0"
+	text is "" then "" else text.Lines.First.Replace(errorTag, "")
+IsKnown Boolean
+	Sample.IsKnown and CompilerFault("KeyNotFound").IsKnown and Named.IsKnown is false
+	Name is in faults
+IsOwn Boolean
+	Sample.IsOwn and Scripted.IsOwn is false and Named.IsOwn is false
+	CompilerFault("IndexOutOfRange").IsOwn is false
+	IsKnown and Origin is not ""
+Origin Text
+	Sample.Origin is "HeaderTokens.TypeName in Expressions/Syntax/HeaderTokens.strict:line 88"
+	Scripted.Origin is "" and CompilerFault("").Origin is ""
+	for text.Split(frameTag)
+		if value.Split(inText).Last.Split("/").First is in packages
+			return value.Trim
+	""
+Told Text
+	Sample.Told is Sample.text and Named.Told is Named.Name and CompilerFault("").Told is ""
+	IsKnown then text else Name
+Problem Text
+	Sample.Problem is told and Named.Problem is Named.Name
+	CompilerFault("KeyNotFound").Problem is "CompilerFault: KeyNotFound"
+	place = Origin is "" then "" else " at " + Origin.Replace(inText, ", ")
+	IsKnown then "CompilerFault: " + Name + place else Name
+Issue(path Text, files Texts) Text slow
+	Sample.Issue("A.strict", List(Text)) is "A.strict: " + told + Note
+	Sample.Issue("A.strict", List(Text) + "./Any.strict") is "A.strict: " + told + Note
+	read = Reading(files)
+	path + ": " + Problem + (read is "" then "" else " while reading " + read) + Note
+Reading(files Texts) Text slow
+	CompilerFault.Reading(("./Any.strict", "./Number.strict")) is ""
+	for files
+		if IsRead(value) is false
+			return value
+	""
+IsRead(file Text) Boolean slow
+	CompilerFault.IsRead("./Any.strict")
+	lines = Mentions(Fusion.Read(file))
+	(lines.Types + lines.Heads) is not Error

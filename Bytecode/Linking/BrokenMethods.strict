@@ -18,6 +18,7 @@ constant blankLines = ("A0 Number", "	1", "", "A1 Number", "	2")
 constant unusedError = "ResultMustBeUsed: 1 + 2 in A.strict:line 2, use"
 constant otherError = "ResultMustBeUsed: 1 + 2 in Logger.strict:line 4, use"
 constant otherIssue = "./Logger.strict:line 4: ResultMustBeUsed: 1 + 2, use"
+constant aFault = "A.strict: CompilerFault: "
 constant missingText = "missing:"
 constant typeNotFound = "TypeNotFound: "
 constant number0 = " = 0"
@@ -29,6 +30,9 @@ constant unstamping = BrokenMethods(FileCompiler(true, "", true, 1), unstamped, 
 Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound native
 	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
 	File(unstamped).Write(unstampedLines) is not Error
+	unstamping.Recover(CompilerFault.Sample.text, notes).entries.Length is 0
+	Process.Variable(CachePrune.Doubted).IndexOf(": CompilerFault: ") > 0 is (CachePrune.IsCold is false)
+	Process.ChangeVariable(CachePrune.Doubted, "") is not Error
 	logger.Capture(true) is ""
 	unstamping.Recover("", unstampedFiles).entries.Length is 0
 	logger.Capture(false).IndexOf("NameNotFound: Broken") > 0 and logger.Capture(true) is ""
@@ -38,12 +42,11 @@ Recover(problem = "", files = List(Text), inference TypeInference = InferenceDis
 	raw = Fusion.Read(source)
 	if File(source).Exists is false or Text.Combine(raw, "").Trim is "" or FileCompiler.IsMarked(File(source).ReadBytes)
 		return FileCompiler.Unlinked
-	if isTested is false
+	if isTested is false or CompilerFault(problem).IsKnown and CachePrune.IsCold is false
 		if problem is not ""
-			logger.Log(BrokenMethods(compiler, source, root, chosen = files).CodegenIssue(raw, 0, problem))
+			CachePrune.Tell(BrokenMethods(compiler, source, root, chosen = files).CodegenIssue(raw, 0, problem))
 		return FileCompiler.Unlinked
-	allFiles = files.Length > 0 then files else SourceFiles(root).Of(source)
-	selected = InferenceDisk(root).ChosenFiles(source, allFiles)
+	selected = InferenceDisk(root).ChosenFiles(source, files.Length > 0 then files else SourceFiles(root).Of(source))
 	loaded = selected is files and inference.types.names.Length > 0
 	current = loaded then inference else InferenceDisk(root).Load(selected, stamped)
 	logged = BrokenMethods(compiler, source, root, stamped = stamped).AlreadyLogged(raw, selected, current, problem)
@@ -80,15 +83,15 @@ LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry), problem = "") Link
 	if entry is Error
 		cleaned = CleanCodegen(stubbed, inferred)
 		if cleaned is stubbed
-			logger.Log(CodegenIssue(stubbed, 0, entry.Name))
+			CachePrune.Tell(CodegenIssue(stubbed, 0, CompilerFault(entry to Text).Told))
 		return cleaned is not stubbed and HasHealthy(cleaned) then LinkStubbed(cleaned, known) else FileCompiler.Unlinked
 	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(chosen).Stamped(stamped)), entry)
 	if linked is Error
-		logger.Log(CodegenIssue(stubbed, 0, linked.Name))
+		CachePrune.Tell(CodegenIssue(stubbed, 0, CompilerFault(linked to Text).Told))
 	checked = linked is Error then List(TypeEntry) else compiler.Check(linked.linker, linked.entries, path, inferred)
 	round = linked is Error then FileCompiler.Unlinked else LinkHomes(linked.With(checked)).Saved
 	if problem is not "" and round.entries.Length > 0
-		logger.Log(CodegenIssue(stubbed, 0, problem))
+		CachePrune.Tell(CodegenIssue(stubbed, 0, problem))
 	round
 HasHealthy(lines Texts) Boolean
 	Sample.HasHealthy(sampleLines)
@@ -104,7 +107,7 @@ DropIssues(lines Texts, issues Texts, skipFirst = false) Texts slow
 	mutable current = lines
 	for issues
 		if (skipFirst and index is 0) is false and value is not in already
-			logger.Log(value)
+			CachePrune.Tell(value)
 		at = LineFrom(value) - 1
 		isBlank = at >= 0 and at < current.Length and current(at).Trim is ""
 		method = current.Length is 0 then Number.NotFound else MethodAt(current, at)
@@ -173,15 +176,19 @@ CleanCodegen(lines Texts, inferred TypeInference) Texts slow
 MethodProblem(main TypeCodegen, tester TestCodegen, block CodeBlock, start Number) Text slow
 	compiled = main.Method(start)
 	if compiled is Error
-		return compiled.Name
+		return CompilerFault(compiled to Text).Problem
 	if tester.IsIncluded(main.lines(start)) is false
 		return ""
 	tested = tester.Method(start, block)
-	tested is Error then tested.Name else ""
+	tested is Error then CompilerFault(tested to Text).Problem else ""
 CodegenIssue(lines Texts, header Number, problem Text) Text
 	Sample.CodegenIssue(("Run", "	1 + 2", "	3"), 0, unusedError) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
 	Sample.CodegenIssue(sampleLines, 0, otherError) is otherIssue
 	Sample.CodegenIssue(("Run", "	for 3"), 0, "LoopBodyMissing: body") is "A.strict:line 2: LoopBodyMissing: body"
+	Sample.CodegenIssue(sampleLines, 0, CompilerFault.Sample.text).StartsWith(aFault + "IndexOutOfRange at ")
+	Sample.CodegenIssue(sampleLines, 0, "Error: KeyNotFound").StartsWith(aFault + "KeyNotFound, ")
+	if CompilerFault(problem).IsKnown
+		return CompilerFault(problem).Issue(path, chosen)
 	inPos = problem.IndexOf(" in ")
 	linePos = problem.IndexOf(lineTag)
 	if inPos < 0 or linePos <= inPos

@@ -149,7 +149,9 @@ constant Scenarios = (
 	ChangedConstants.RefuseRenamedFile, ChangedConstants.RefuseNearerFile,
 	HandedNumbers.Argument, HandedNumbers.Itself, HandedNumbers.Condition, HandedNumbers.Kept,
 	HandedNumbers.Bound, HandedNumbers.BoundLast, HandedNumbers.Summed, HandedNumbers.Listed,
-	HandedNumbers.Table, HandedNumbers.Lost, HandedNumbers.Truth, HandedNumbers.Twice
+	HandedNumbers.Table, HandedNumbers.Lost, HandedNumbers.Truth, HandedNumbers.Twice,
+	HandedShapes.Constant, HandedShapes.Inlined, HandedShapes.Returned, HandedShapes.Narrowed,
+	HandedShapes.Generic, HandedShapes.Looped, HandedShapes.Listed, HandedShapes.Changed
 )
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
@@ -168,7 +170,9 @@ constant names = (
 	"RefuseMemberType", "RefuseRemovedMethod", "RefuseConstantTest", "RefuseRenamedFile", "RefuseNearerFile",
 	"HandedArgument", "HandedItself", "HandedCondition", "HandedKept",
 	"HandedBound", "HandedBoundLast", "HandedSummed", "HandedListed",
-	"HandedTable", "HandedLost", "HandedTruth", "HandedTwice"
+	"HandedTable", "HandedLost", "HandedTruth", "HandedTwice",
+	"HandedConstant", "HandedInlined", "HandedReturned", "HandedNarrowed",
+	"HandedGeneric", "HandedLooped", "HandedValues", "HandedMutable"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false

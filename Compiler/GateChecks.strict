@@ -28,7 +28,8 @@ constant Programs = (
 	"Compiler/Checks/Outside/CheckSweep", "Compiler/Checks/Outside/CheckOwnProject",
 	"Compiler/Checks/Outside/CheckStridedProducts", "Compiler/Checks/Outside/CheckValues",
 	"Compiler/Checks/CheckProfile",
-	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckSameProgram",
+	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckUnfit",
+	"Compiler/Checks/Incremental/CheckSameProgram",
 	"Compiler/Checks/Swept/CheckSwept", "Compiler/Checks/Incremental/CheckEdited",
 	"Compiler/Checks/Incremental/CheckRelease", "Compiler/Checks/Incremental/CheckPacked",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
@@ -79,6 +80,7 @@ Rest(end Texts, sharded GateShards) Text slow
 	)
 	count = rest.Length + end.Length
 	logger.Log(Told(count, Width(commands.Length)))
+	CommandLimit.Full.Arm(CommandLimit.Full.Stretch(Width(commands.Length)))
 	ran = Beside(commands, labels)
 	Phases.Step("Checked " + count + " programs, tests and folders side by side", 0)
 	refused = JudgeAll(rest, sharded.Merge(ran))

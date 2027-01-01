@@ -1,0 +1,52 @@
+constant middleFile = "Middle.strict"
+constant useFile = "Use.strict"
+constant seven = "987366"
+constant eight = "481046"
+constant half = HandedNumbers.Pick("amount % 5")
+constant calling = "Leaf.Half(Middle.Amount, index)"
+constant amount = "Amount Number\n\t"
+constant sum = "has amount Number\nhas more Number\nAll Number\n\tamount + more"
+constant local = "\tamount = 7\n\tfor 300\n\t\tByte(Leaf.Half(amount, index))\nTotal"
+constant Constant = HandedShapes.Steps(
+	(seven, eight), half, calling, ("constant Amount = 7", "constant Amount = 8")
+)
+constant Inlined = HandedShapes.Steps(
+	(seven, eight), half, "Middle.Give(index)", (HandedShapes.Give("7", "row"), HandedShapes.Give("8", "row"))
+)
+constant Returned = HandedShapes.Steps((seven, eight), half, calling, (amount + "7", "Amount Byte\n\tByte(8)"))
+constant Narrowed = HandedShapes.Steps(
+	("925861", "925861"),
+	HandedNumbers.Pick("(amount * 10).Floor % 200"),
+	"Leaf.Half(Middle(16777216, 1).All, index)",
+	(sum, sum.Replace("amount Number", "amount Float32").Replace("more Number", "more Float32"))
+)
+constant Generic = HandedShapes.Steps(
+	(seven, eight), half, "Middle(index).Give", (HandedShapes.Carton("7"), HandedShapes.Carton("8"))
+)
+constant Looped = HandedShapes.Steps((seven, eight), half, calling, (HandedShapes.Loop("7"), HandedShapes.Loop("8")))
+constant Listed = HandedShapes.Steps((seven, eight), half, calling, (HandedShapes.Table("7"), HandedShapes.Table("8")))
+constant Changed = (
+	HandedShapes.Steps((seven, eight), half, "index", (amount + "7", amount + "7")).First + (
+		useFile, HandedShapes.Local(local)
+	),
+	(eight, useFile, HandedShapes.Local(local.Replace("amount = 7", "mutable amount = 7\n\tamount = amount + 1")))
+)
+Give(given Text, row Text) Text
+	HandedShapes.Give("7", "row").EndsWith("Leaf.Half(7, row)")
+	"Give(row Number) Number\n\tLeaf.Half(" + given + ", " + row + ")"
+Carton(given Text) Text
+	HandedShapes.Carton("7").StartsWith("has inner Generic")
+	"has inner Generic\n" + Give(given, "inner").Replace("(row Number)", "")
+Loop(count Text) Text
+	HandedShapes.Loop("7").IndexOf("for 7") > 0
+	amount + "mutable last = 0\n\tfor " + count + "\n\t\tlast = last + 1\n\tlast"
+Table(middle Text) Text
+	HandedShapes.Table("7").StartsWith("constant Table = (1, 7, 3)")
+	"constant Table = (1, " + middle + ", 3)\n" + amount + "Table(1)"
+Local(body Text) Text
+	HandedShapes.Local(local).IndexOf("\tamount = 7\n\tfor 300") > 0
+	HandedNumbers.Rows("index").Replace("\tfor 300\n\t\tByte(index)\nTotal", body)
+Steps(wanted Texts, leaf Text, given Text, contents Texts) List(Texts)
+	HandedShapes.Steps(("1", "2"), "a", "b", ("c", "d")).Last is ("2", middleFile, "d")
+	first = HandedNumbers.Steps(wanted, leaf, given, "").First
+	(first + (middleFile, contents.First), (wanted.Last, middleFile, contents.Last))

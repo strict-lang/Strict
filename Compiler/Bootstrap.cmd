@@ -37,14 +37,27 @@ set "LLVM_RC=%MSYS_BIN%\llvm-rc.exe"
 if exist "%LLVM_BIN%\llvm-rc.exe" set "LLVM_RC=%LLVM_BIN%\llvm-rc.exe"
 set "CLANG_DIR=%TEMP%\strict-clang"
 set "CLANG_WRAP=%CLANG_DIR%\clang.exe"
-set "TOOL_CHECK=%TEMP%\strict-tool-check.txt"
-set "PROBE_C=%TEMP%\strict-sdk-probe.c"
-set "PROBE_EXE=%TEMP%\strict-sdk-probe.exe"
 set "LINK_CACHE=%~dp0..\obj\windows-link"
 set "BLOCKED="
+set "REASON=The Windows SDK or the C runtime was not found (Tools.cmd sdk installs them)"
 set "COMPILE_CLANG=%CLANG%"
 set "TARGET_FLAGS="
 set "LINK_FLAGS=-Wl,-Brepro -Wl,/STACK:67108864"
+
+rem a folder of its own for each run: two at the same time write and delete nothing of each other. mkdir fails for a name that is taken,
+rem %RANDOM% alone is the same for two that start in one second
+set "TRIES=0"
+:own_folder
+set /a "TRIES+=1"
+set "PROBE=%TEMP%\strict-probe-%RANDOM%-%TRIES%"
+mkdir "%PROBE%" 2>nul && goto :own_ready
+if %TRIES% lss 50 goto :own_folder
+echo Could not create a folder in %TEMP%
+exit /b 1
+:own_ready
+set "TOOL_CHECK=%PROBE%\tool-check.txt"
+set "PROBE_C=%PROBE%\sdk-probe.c"
+set "PROBE_EXE=%PROBE%\sdk-probe.exe"
 
 rem Check for required tools and install if missing
 set "MSYS_TOOLS_MISSING=0"
@@ -58,15 +71,15 @@ echo Installing required build tools...
 
 rem Tools.cmd compares every download with its SHA-256 before anything of it is unpacked
 call "%~dp0Tools.cmd" llvm
-if errorlevel 1 exit /b 1
+if errorlevel 1 goto :stopped
 rem Verify tools are now present
 if not exist "%MLIR_OPT%" (
     echo ERROR: mlir-opt.exe not found at %MLIR_OPT% after installation
-    exit /b 1
+    goto :stopped
 )
 if not exist "%MLIR_TRANSLATE%" (
     echo ERROR: mlir-translate.exe not found at %MLIR_TRANSLATE% after installation
-    exit /b 1
+    goto :stopped
 )
 echo MSYS2 tools installed successfully
 
@@ -82,7 +95,10 @@ if not exist "%CLANG%" goto :gnu_needed
 if errorlevel 1 set "BLOCKED=%CLANG%"
 if not errorlevel 0 set "BLOCKED=%CLANG%"
 if defined BLOCKED goto :blocked
-goto :probe
+rem an older one cannot read the code mlir-translate 23 writes
+set "REASON=%CLANG% is older than LLVM 23"
+for /l %%V in (23,1,40) do findstr /c:"clang version %%V." "%TOOL_CHECK%" >nul && goto :probe
+goto :gnu_needed
 :blocked
 echo Windows blocked %BLOCKED% (Smart App Control / App Control for Business).
 echo Open Windows Security ^> App ^& browser control ^> Smart App Control settings and turn it off.
@@ -90,14 +106,12 @@ echo On an older Windows 11 that cannot be undone without reinstalling Windows. 
 echo On a managed PC, ask the admin to allow C:\msys64\ucrt64\bin.
 echo Then rerun Bootstrap.cmd.
 type "%TOOL_CHECK%"
-exit /b 1
+goto :stopped
 
 :probe
 rem The LLVM release clang targets MSVC. When it can link, keep the old flags and install nothing else
-> "%PROBE_C%" echo #include ^<stdio.h^>
->> "%PROBE_C%" echo #include ^<winsock2.h^>
->> "%PROBE_C%" echo #include ^<windows.h^>
->> "%PROBE_C%" echo int main(void^) { return 0; }
+set "REASON=The Windows SDK or the C runtime was not found (Tools.cmd sdk installs them)"
+call :write_probe
 "%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_needed
 if not errorlevel 0 goto :gnu_needed
@@ -110,7 +124,7 @@ if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 goto :build
 
 :gnu_needed
-echo The Windows SDK or the C runtime was not found ^(Tools.cmd sdk installs them^), linking with the msys2 ucrt64 clang instead.
+echo %REASON%, linking with the msys2 ucrt64 clang instead.
 if exist "%GNU_CLANG%" goto :gnu_present
 echo Installing the msys2 ucrt64 clang...
 call "%~dp0Tools.cmd" clang
@@ -118,21 +132,31 @@ if errorlevel 1 goto :gnu_install_failed
 if not errorlevel 0 goto :gnu_install_failed
 if exist "%GNU_CLANG%" goto :gnu_present
 :gnu_install_failed
-echo The msys2 ucrt64 clang was not installed.
+echo The msys2 ucrt64 clang was not installed, the lines above say why. Run Bootstrap.cmd again when that is solved.
+:stopped
+rd /s /q "%PROBE%" 2>nul
 exit /b 1
+rem written before each use: without the clang of LLVM only the one of msys2 is tried
+:write_probe
+> "%PROBE_C%" echo #include ^<stdio.h^>
+>> "%PROBE_C%" echo #include ^<winsock2.h^>
+>> "%PROBE_C%" echo #include ^<windows.h^>
+>> "%PROBE_C%" echo int main(void^) { return 0; }
+exit /b 0
 :gnu_present
 "%GNU_CLANG%" --version >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 set "BLOCKED=%GNU_CLANG%"
 if not errorlevel 0 set "BLOCKED=%GNU_CLANG%"
 if defined BLOCKED goto :blocked
+call :write_probe
 "%GNU_CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 -lws2_32 -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_compile_failed
 if not errorlevel 0 goto :gnu_compile_failed
 goto :gnu_ready
 :gnu_compile_failed
-echo The msys2 ucrt64 clang could not compile a C file.
+echo The msys2 ucrt64 clang could not compile a C file. As administrator run Compiler\Tools.cmd sdk, then Bootstrap.cmd again: it links with the libraries of Microsoft then. The message of clang:
 type "%TOOL_CHECK%"
-exit /b 1
+goto :stopped
 :gnu_ready
 if not exist "%CLANG_DIR%" mkdir "%CLANG_DIR%"
 rem the seed still passes MSVC link flags. The ucrt64 clang that just linked the probe builds the rewriter.
@@ -142,9 +166,9 @@ if errorlevel 1 goto :wrap_failed
 if not errorlevel 0 goto :wrap_failed
 goto :gnu_wrapped
 :wrap_failed
-echo Failed to build the clang wrapper %CLANG_WRAP%
+echo Could not write %CLANG_WRAP%, close programs that use it and run Bootstrap.cmd again. The message of clang:
 type "%TOOL_CHECK%"
-exit /b 1
+goto :stopped
 :gnu_wrapped
 if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 > "%LINK_CACHE%" echo gnu
@@ -160,19 +184,17 @@ rem all files of the seed go to obj: a check beside other builds writes and dele
 if not exist ..\obj mkdir ..\obj
 set "WORK=..\obj\Seed"
 if defined CHECK set "WORK=..\obj\SeedCheck"
-if exist "%PROBE_C%" del "%PROBE_C%"
-if exist "%PROBE_EXE%" del "%PROBE_EXE%"
-if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
+rd /s /q "%PROBE%" 2>nul
 if defined CHECK if exist "%~dp0..\obj\SeedCheckCompiler.exe" goto :check_cached
 if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > %WORK%.mlir
 goto :lower
 :gnu_mlir
 rem MinGW ld.lld has no liblegacy_stdio_definitions.a; snprintf is already in libucrt. The MSVC path keeps the line.
-findstr /v /b /c:"  llvm.linker_options" NativeRuntimeWindows.mlir > "%TEMP%\strict-runtime-windows.mlir"
+findstr /v /b /c:"  llvm.linker_options" NativeRuntimeWindows.mlir > %WORK%.windows.mlir
 if errorlevel 1 goto :strip_failed
 if not errorlevel 0 goto :strip_failed
-(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type "%TEMP%\strict-runtime-windows.mlir" & echo. & echo }) > %WORK%.mlir
+(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type %WORK%.windows.mlir & echo. & echo }) > %WORK%.mlir
 goto :lower
 :strip_failed
 echo Could not drop the MSVC linker options from the runtime.

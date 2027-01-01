@@ -7,14 +7,22 @@ setlocal
 set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
 set "ENDING=-any.pkg.tar.zst"
 set "PACMAN=C:\msys64\usr\bin\pacman.exe"
-set "PACKAGES=%TEMP%\strict-packages-%RANDOM%"
 set "FILES="
 set "LLVM=C:\Program Files\LLVM\bin"
 set "KITS=C:\Program Files (x86)\Windows Kits\10\Lib\10.0.26100.0\um\x64\kernel32.lib"
 set "VERSION=14.44.35207"
 set "RUNTIME=C:\Program Files\Microsoft Visual C++ Libraries\%VERSION%"
 set "MICROSOFT=https://download.visualstudio.microsoft.com/download/pr"
-mkdir "%PACKAGES%" 2>nul
+rem a folder of its own for each run, %RANDOM% alone is the same for two that start in one second
+set "TRIES=0"
+:own_folder
+set /a "TRIES+=1"
+set "PACKAGES=%TEMP%\strict-packages-%RANDOM%-%TRIES%"
+mkdir "%PACKAGES%" 2>nul && goto :own_ready
+if %TRIES% lss 50 goto :own_folder
+echo Could not create a folder in %TEMP%
+exit /b 1
+:own_ready
 if /i "%~1"=="sdk" goto :sdk
 if exist "%PACMAN%" goto :msys_ready
 echo Installing MSYS2...
@@ -24,9 +32,12 @@ if errorlevel 1 goto :no_msys
 set "FILES="
 if not exist "%PACMAN%" goto :no_msys
 :msys_ready
-if exist "C:\msys64\var\lib\pacman\sync\ucrt64.db" goto :synced
+rem a new MSYS2 brings these lists along, but not the keys they are compared with: only a list that is proven shows that it is set up
+C:\msys64\usr\bin\bash.exe -lc "cd /var/lib/pacman/sync && gpg --homedir /etc/pacman.d/gnupg --batch --verify ucrt64.db.sig ucrt64.db" >nul 2>&1 && goto :synced
 echo Initializing the MSYS2 keyring...
-C:\msys64\usr\bin\bash.exe -lc "pacman-key --init && pacman-key --populate msys2" || echo Warning: the keyring had issues, going on anyway
+C:\msys64\usr\bin\bash.exe -lc "pacman-key --init && pacman-key --populate msys2" || echo Warning: the keyring had issues, going on anyway. When the packages are refused below, run Tools.cmd again
+rem the key program stays in the background, a program that reads the output of this one would wait for it forever
+C:\msys64\usr\bin\bash.exe -lc "gpgconf --homedir /etc/pacman.d/gnupg --kill all" >nul 2>&1
 "%PACMAN%" -Sy --noconfirm || (echo Failed to sync the package databases & exit /b 1)
 :synced
 if /i not "%~1"=="llvm" if /i not "%~2"=="llvm" goto :clang
