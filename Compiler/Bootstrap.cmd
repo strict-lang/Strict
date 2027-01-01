@@ -65,6 +65,12 @@ set "CLANG_MISSING=0"
 if not exist "%MLIR_OPT%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%MLIR_TRANSLATE%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%LLVM_SPLIT%" set "MSYS_TOOLS_MISSING=1"
+rem an MSYS2 that was there before can have older ones, and libraries that are too old for the new ones: then Windows ends the program
+rem with -1073741515, a library is missing, or with -1073741511, a function in it is missing
+call :packaged mlir 23 || set "MSYS_TOOLS_MISSING=1"
+"%MLIR_OPT%" --version >nul 2>&1
+if "%ERRORLEVEL%"=="-1073741515" set "MSYS_TOOLS_MISSING=1"
+if "%ERRORLEVEL%"=="-1073741511" set "MSYS_TOOLS_MISSING=1"
 
 if "%MSYS_TOOLS_MISSING%"=="0" goto :tools_ready
 echo Installing required build tools...
@@ -125,7 +131,8 @@ goto :build
 
 :gnu_needed
 echo %REASON%, linking with the msys2 ucrt64 clang instead.
-if exist "%GNU_CLANG%" goto :gnu_present
+rem the headers of an older MSYS2 stay old when only clang is new, then the C files of games do not compile
+call :packaged clang 23 && call :packaged headers 14 && if exist "%GNU_CLANG%" goto :gnu_present
 echo Installing the msys2 ucrt64 clang...
 call "%~dp0Tools.cmd" clang
 if errorlevel 1 goto :gnu_install_failed
@@ -135,6 +142,10 @@ if exist "%GNU_CLANG%" goto :gnu_present
 echo The msys2 ucrt64 clang was not installed, the lines above say why. Run Bootstrap.cmd again when that is solved.
 :stopped
 rd /s /q "%PROBE%" 2>nul
+exit /b 1
+rem packaged <name> <version>: whether MSYS2 has this package in this version or a newer one
+:packaged
+for /l %%V in (%2,1,60) do if exist "C:\msys64\var\lib\pacman\local\mingw-w64-ucrt-x86_64-%1-%%V.*" exit /b 0
 exit /b 1
 rem written before each use: without the clang of LLVM only the one of msys2 is tried
 :write_probe
