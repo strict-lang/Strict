@@ -35,6 +35,7 @@ Neighbor(folder Text) Text slow
 	outside = FarProject(Directory.Temporary + "/PulledChecks_" + Process.Id, project.Clean.Executable)
 	inside = FarProject(folder + "/Strict/obj/output/PulledChecks", project.Clean.Executable)
 	told = Release(outside) + outside.Try(FarProject.Far) + inside.Try(FarProject.Far.Slice(0, 2)) + outside.Serve
+	ignore(Process.RunTool(project.Clean.Executable, "stop"))
 	Directory.Change(folder)
 	if told is ""
 		Directory.Delete(outside.folder)
