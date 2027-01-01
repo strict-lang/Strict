@@ -35,7 +35,8 @@ Run Number slow
 	logger.Log(judged)
 	0
 Settle slow
-	CheckRunForms.Settle is not Error
+	CheckRunForms.Settle is not Error and Process.Variable(WholeFile.Since) is ""
+	Process.ChangeVariable(WholeFile.Since, "")
 	if Process.Variable(checked) is not ""
 		Process.ChangeVariable(checked, TypeSource.Absolute(Process.Variable(checked)))
 JudgeModes(place Text) slow
