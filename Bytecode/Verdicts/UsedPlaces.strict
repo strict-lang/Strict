@@ -1,0 +1,68 @@
+has parts List(UsedPart)
+has last = Dictionary(Text, Number)
+has earlier = Dictionary(Number, Number)
+constant Sample = UsedPlaces(List(UsedPart) + UsedPart.Plain)
+constant supplies = UsedPlaces((UsedPart.Supply, UsedPart.Supply))
+constant None = UsedPlaces(List(UsedPart))
+constant stride = 100000
+constant valueMark = "\n"
+Filled UsedPlaces
+	supplies.Filled.earlier(supplies.Filled.last("Base")) is supplies.Filled.last("Base") - stride
+	mutable named = Dictionary(Text, Number)
+	mutable before = Dictionary(Number, Number)
+	for parts
+		part = value
+		partPlace = index * stride
+		for part.Starts
+			name = Name(part, value)
+			before(partPlace + value) = name is in named then named(name) else -1
+			named(name) = partPlace + value
+	UsedPlaces(parts, named, before)
+Name(part UsedPart, start Number) Text
+	Sample.Name(UsedPart.Supply, 2) is valueMark + "Supply" and Sample.Name(UsedPart.Supply, 7) is "Base"
+	part.kept(start + 1) is SourceBlock.Declared then valueMark + part.typeName else part.kept(start)
+Marks(types Texts) Texts
+	Sample.Marks(List(Text) + "A") is (valueMark + "A")
+	for types
+		valueMark + value
+Linked Numbers
+	UsedPlaces(List(UsedPart) + UsedPart(UsedPart.Supply, isLinked = false)).Linked.Length is 0
+	UsedPlaces(List(UsedPart) + UsedPart(UsedPart.Supply, linked = List(Text) + "Base", isLinked = true)).Linked is (7)
+	mutable found = List(Mutable(Number))
+	for parts
+		part = value
+		partPlace = index * stride
+		for part.isLinked then part.Starts else List(Number)
+			if part.kept(value + 1) is not SourceBlock.Declared and part.kept(value) is not "" and (
+				part.kept(value) is in part.linked
+			)
+				found.Add(partPlace + value)
+	found
+Places(name Text) Numbers
+	supplies.Filled.Places("Base").Length is 2 and supplies.Filled.Places("").Length is 0
+	supplies.Filled.Places(valueMark + "Supply").Length is 2 and supplies.Filled.Places("Missing").Length is 0
+	mutable found = List(Mutable(Number))
+	mutable place = name is not "" and name is in last then last(name) else -1
+	for as long as place >= 0
+		found.Add(place)
+		place = earlier(place)
+	found
+Collect(names Texts) Numbers
+	supplies.Filled.Collect(("Base", "Missing")).Length is 2
+	for name, place in names, Places(name)
+		place
+Part(place Number) UsedPart
+	supplies.Part(stride + 7).typeName is "Supply"
+	parts((place / stride).Floor)
+Start(place Number) Number
+	supplies.Start(stride + 7) is 7
+	place % stride
+ConstantWords(name Text) Texts
+	supplies.Filled.ConstantWords("Base") is ("constant", "Base", "constant", "Base")
+	mutable told = List(Mutable(Text))
+	for Places(name)
+		part = Part(value)
+		if part.kept(Start(value) + 1) is SourceBlock.Constant
+			for part.WordsAt(Start(value))
+				told.Add(value)
+	told

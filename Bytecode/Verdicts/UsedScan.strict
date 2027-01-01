@@ -2,54 +2,38 @@ has parts List(UsedPart)
 has words = Dictionary(Text, Boolean)
 has needed = Dictionary(Text, Boolean)
 has targets = Dictionary(Text, Texts)
-has consts = Dictionary(Text, Number)
-has earlier = Dictionary(Number, Number)
-has done = Dictionary(Number, Boolean)
+has places = UsedPlaces.None
 has found = Texts
 constant Sample = UsedScan(List(UsedPart) + UsedPart.Plain)
 constant supplyScan = UsedScan(List(UsedPart) + UsedPart.Supply)
-constant twice = UsedScan((UsedPart.Supply, UsedPart.Supply))
 constant pluralSuffix = "s"
-constant stride = 100000
+constant none = Dictionary(Text, Boolean)
 Prepare UsedScan
 	Sample.Prepare.targets("Supply").First is "Supply"
-	UsedScan(parts, words, needed, TargetMap).Placed
-Placed UsedScan
-	twice.Placed.earlier(twice.Placed.consts("Base")) is twice.Placed.consts("Base") - stride
-	mutable last = Dictionary(Text, Number)
-	mutable prior = Dictionary(Number, Number)
-	for parts
-		part = value
-		partPlace = index * stride
-		for part.Starts
-			if part.kept(value + 1) is SourceBlock.Constant and part.kept(value) is not ""
-				prior(partPlace + value) = part.kept(value) is in last then last(part.kept(value)) else -1
-				last(part.kept(value)) = partPlace + value
-	UsedScan(value, consts = last, earlier = prior)
+	UsedScan(parts, words, needed, TargetMap, UsedPlaces(parts).Filled)
 ResolveNeeded(initialNeeded Dictionary(Text, Boolean), initialWords Dictionary(Text, Boolean)) UsedScan
-	Sample.Prepare.ResolveNeeded(Dictionary(Text, Boolean), Dictionary(Text, Boolean)).needed.Length is 0
-	mutable scan = UsedScan(value, words = CopyDict(initialWords), needed = CopyDict(initialNeeded))
-	for as long as true
-		scan = scan.CollectStep
-		if scan.found.Length is 0
-			return scan
-		scan = scan.AddNeeded
+	Sample.Prepare.ResolveNeeded(none, none).needed.Length is 0
+	start = UsedScan(value, words = initialWords, needed = initialNeeded)
+	mutable scan = start.Step(Keys(initialWords) + places.Marks(Keys(initialNeeded)), places.Linked)
+	for as long as scan.found.Length > 0
+		scan = scan.AddNeeded.Step(places.Marks(scan.found))
 	scan
 AddNeeded UsedScan
 	Sample.AddNeeded.needed.Length is 0
-	mutable nextNeeded = CopyDict(needed)
+	mutable nextNeeded = needed
 	for found
 		nextNeeded(value) = true
 	UsedScan(value, needed = nextNeeded)
 ResolveAll(initialNeeded Dictionary(Text, Boolean), seed Texts) UsedScan
-	"Base" is in supplyScan.Prepare.ResolveAll(Dictionary(Text, Boolean), UsedPart.Supply.Direct).words
-	mutable scan = UsedScan(value, needed = CopyDict(initialNeeded)).MergeFresh(seed)
-	for as long as true
-		fresh = scan.found
-		scan = scan.CollectStep
-		if scan.found.Length is 0 and fresh.Length is 0
-			return scan
-		scan = scan.StepWords(fresh)
+	"Base" is in supplyScan.Prepare.ResolveAll(none, UsedPart.Supply.Direct).words
+	start = UsedScan(value, needed = initialNeeded).MergeFresh(seed)
+	mutable fresh = start.found
+	mutable scan = start.Step(places.Marks(Keys(initialNeeded)) + fresh, places.Linked)
+	for as long as scan.found.Length > 0 or fresh.Length > 0
+		marks = places.Marks(scan.found)
+		merged = scan.StepWords(fresh)
+		fresh = merged.found
+		scan = merged.Step(marks + fresh)
 	scan
 StepWords(fresh Texts) UsedScan
 	Sample.StepWords(List(Text)).found.Length is 0
@@ -57,7 +41,7 @@ StepWords(fresh Texts) UsedScan
 	next.MergeFresh(next.FollowFresh(fresh) + DirectWords(next.found))
 MergeFresh(candidates Texts) UsedScan
 	"A" is in Sample.MergeFresh(List(Text) + "A").words
-	mutable nextWords = CopyDict(words)
+	mutable nextWords = words
 	mutable fresh = List(Mutable(Text))
 	for candidates
 		if value is not "" and value is not in nextWords
@@ -66,40 +50,15 @@ MergeFresh(candidates Texts) UsedScan
 	UsedScan(value, words = nextWords, found = fresh)
 FollowFresh(fresh Texts) Texts
 	supplyScan.Prepare.FollowFresh(List(Text) + "Base") is ("constant", "Base")
-	twice.Prepare.FollowFresh(List(Text) + "Base").Length is 4
-	for name, word in fresh, ConstantWords(name)
+	for name, word in fresh, places.ConstantWords(name)
 		word
-ConstantWords(name Text) Texts
-	twice.Prepare.ConstantWords("Base") is ("constant", "Base", "constant", "Base")
-	mutable told = List(Mutable(Text))
-	mutable place = name is in consts then consts(name) else -1
-	for as long as place >= 0
-		for parts((place / stride).Floor).WordsAt(place % stride)
-			told.Add(value)
-		place = earlier(place)
-	told
-CollectStep UsedScan
-	Sample.Prepare.CollectStep.found.Length is 0
-	mutable nextDone = CopyNumbers(done)
+Step(names Texts, active = List(Number)) UsedScan
+	Sample.Prepare.Step(List(Text)).found.Length is 0
+	supplyScan.Prepare.Step(List(Text) + "Base").found.Length is 0
 	mutable nextFound = List(Mutable(Text))
-	for parts
-		pOffset = index * stride
-		part = value
-		for ActiveStarts(part, pOffset, nextDone)
-			nextDone(pOffset + value) = true
-			for BlockTargets(part, value)
-				nextFound.Add(value)
-	UsedScan(value, done = nextDone, found = nextFound.Unique)
-ActiveStarts(part UsedPart, pOffset Number, curDone Dictionary(Number, Boolean)) Numbers
-	Sample.ActiveStarts(UsedPart.Plain, 0, Dictionary(Number, Boolean)).Length is 0
-	isNeeded = part.typeName is in needed
-	mutable starts = List(Mutable(Number))
-	mutable at = UsedFile.Head
-	for as long as at + SourceBlock.Size <= part.kept.Length
-		if pOffset + at is not in curDone and IsActiveBlock(part, at, words, isNeeded)
-			starts.Add(at)
-		at = at + SourceBlock.Size
-	starts
+	for place, word in active + places.Collect(names), BlockTargets(places.Part(place), places.Start(place))
+		nextFound.Add(word)
+	UsedScan(value, found = nextFound.Unique)
 BlockTargets(part UsedPart, at Number) Texts
 	Sample.Prepare.BlockTargets(UsedPart.Plain, 2).Length is 0
 	mutable matched = List(Mutable(Text))
@@ -109,12 +68,10 @@ BlockTargets(part UsedPart, at Number) Texts
 				if value is not part.typeName and value is not in needed
 					matched.Add(value)
 	matched
-IsActiveBlock(part UsedPart, start Number, currentWords Dictionary(Text, Boolean), isNeeded Boolean) Boolean
-	Sample.IsActiveBlock(UsedPart.Plain, 2, Dictionary(Text, Boolean), false) is false
-	name = part.kept(start)
-	part.kept(start + 1) is SourceBlock.Declared then isNeeded else name is not "" and (
-		part.isLinked and name is in part.linked or name is in currentWords
-	)
+Keys(source Dictionary(Text, Boolean)) Texts
+	Sample.Keys(Dictionary(("A", true))) is ("A")
+	for source.keysAndValues
+		value.Key
 DirectWords(added Texts) Texts
 	supplyScan.DirectWords(List(Text) + "Supply") is UsedPart.Supply.Direct
 	mutable result = List(Mutable(Text))
@@ -137,18 +94,3 @@ TargetMap Dictionary(Text, Texts)
 			if type is not in existing
 				map(value) = existing + type
 	map
-CopyDict(source Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
-	Sample.CopyDict(Dictionary(("A", true))) is Dictionary(("A", true))
-	mutable copy = Dictionary(Text, Boolean)
-	for source.keysAndValues
-		copy(value.Key) = value.Value
-	copy
-CopyNumbers(source Dictionary(Number, Boolean)) Dictionary(Number, Boolean)
-	Sample.CopyNumbers(Dictionary((1, true))) is Dictionary((1, true))
-	mutable copy = Dictionary(Number, Boolean)
-	for source.keysAndValues
-		copy(value.Key) = value.Value
-	copy
-HasText(lowerText Text, typeName Text) Boolean
-	Sample.HasText("a = supply", "Supply") and Sample.HasText("a = other", "Supply") is false
-	typeName.Length > 0 and lowerText.IndexOf(typeName.Lower) >= 0
