@@ -163,3 +163,25 @@ IsMapped(collection Text, type Text) Boolean
 	ListJoins.IsMapped(listed + mapped + ")", "Texts") is false
 	isPlural = collection.StartsWith(dictionary) and collection.EndsWith(")s")
 	type.StartsWith(dictionary) and (isPlural or collection.StartsWith(listed + dictionary))
+Option(collection Text, type Text) Text
+	Plain.Option("List(Numbers)", "Numbers") is "Numbers"
+	Plain.Option("List(Number or Texts)", "Texts") is "Texts"
+	Plain.Option("List(Number or Texts)", "List(Text, Text)") is "Texts"
+	Plain.Option("List(Number or Texts)", "Numbers") is "Number"
+	Plain.Option("List(Boolean or Numbers)", "List(Number)") is "Numbers"
+	Plain.Option("List(Number or Texts)", "Number or Texts") is "Number or Texts"
+	isSpelled = collection.StartsWith(listed) and collection.IndexOf(",") < 0
+	types = values.inference.types
+	element = isSpelled then collection.Substring(5, collection.Length - 6) else types.ElementType(collection)
+	options = TypeParts(element).Split(TypeParts.OrText)
+	if options.Length is 1 or type is element or type is in options
+		return options.Length is 1 then element else type
+	fits = ListFits(types)
+	elements = fits.Elements(type)
+	for options
+		if elements.Length > 0 and fits.IsList(value) is false and fits.IsFitting(elements, value)
+			return value
+	for options
+		if fits.IsWidened(type, value)
+			return value
+	options.First

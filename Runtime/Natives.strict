@@ -228,6 +228,8 @@ Initial(member MemberEntry) VmValue
 	constant warm = MemberEntry("Warm", strictText, List(InstructionEntry) + InstructionEntry.Set("warm", (4, -1)), true)
 	constant hue = TypeEntry("Strict/Hue", List(MemberEntry) + warm, List(MethodEntry))
 	Natives(List(TypeEntry) + hue).Initial(MemberEntry("hue", "Strict/Hue", List(InstructionEntry), false)).text is "warm"
+	constant judge = MemberEntry("judge", "Strict/Hue", List(InstructionEntry), false)
+	Natives(List(TypeEntry) + TypeEntry(hue, methods = TraitMethods.Checker.methods)).Initial(judge) is VmValue.None
 	if member.IsConstant or member.initial.Length > 0
 		return member.initial.Length is 0 then VmValue.None else PayloadDecoder(member.initial.First).Value(0)
 	if member.typeName is strictNumber
@@ -238,7 +240,8 @@ Initial(member MemberEntry) VmValue
 		return VmValue.OfList(List(VmValue))
 	type = TypeOf(member.typeName)
 	isNamed = type.members.Length > 0 and type.members.First.typeName is strictText and type.Unconstant.Length is 0
-	type.members.Length is 0 or type.IsStruct and isNamed is false then VmValue.None else Initial(type.members.First)
+	isEmpty = type.members.Length is 0 or TraitMethods(types).IsTrait(type)
+	isEmpty or type.IsStruct and isNamed is false then VmValue.None else Initial(type.members.First)
 IsMemberCall(call Invocation, type TypeEntry, chosen MethodEntry) Boolean
 	Shapes.Convert(VmValue.OfList(VmValue.OfNumber(1)), "Strict/List(Text)") is VmValue.OfList(VmValue.OfText("1"))
 	Shapes.Convert(VmValue.OfNumber(75), strictText).text is "75"

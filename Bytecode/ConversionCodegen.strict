@@ -406,18 +406,17 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	Plain.IsElement("Dictionary(Number, Number)", pairs, CodeBlock.Empty) is false
 	Plain.IsElement("List(List(Number or Text))", Pixels, CodeBlock.Empty.Declare("pixels", "List(Number, Text)"))
 	types = values.inference.types
-	isSpelled = collection.StartsWith("List(") and collection.IndexOf(",") < 0
-	element = isSpelled then collection.Substring(5, collection.Length - 6) else types.ElementType(collection)
 	fits = ListFits(types)
-	isValueListed = types.IsPlural(types.ValueOf(element))
-	isListed = isValueListed or element.StartsWith(dictionary) or fits.IsList(Composition(types).Unwrap(element))
 	type = values.TypeOf(operand, block)
+	element = ListJoins(values).Option(collection, type)
+	isNested = types.IsPlural(types.ValueOf(element)) or fits.IsList(Composition(types).Unwrap(element))
 	if element is TypeName.Text and fits.IsList(type)
 		return false
 	isPair = collection.StartsWith(dictionary) and operand.Kind is NodeKind.List and operand.children.Length is 2
 	isEntry = isPair and operand.children.First.Kind is not NodeKind.List
 	isWidened = PairParts(values).IsFlat(type) or fits.IsList(type) and fits.IsWidened(Composition.Widen(type), element)
-	isEntry or ListJoins.IsMapped(collection, type) or isListed and (type is element or isWidened)
+	isSame = (isNested or element.StartsWith(dictionary) or element.IndexOf(orText) > 0) and (type is element or isWidened)
+	isEntry or ListJoins.IsMapped(collection, type) or isSame
 Textual(node Node, block CodeBlock) Node
 	kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Kind"))), CodeBlock.Empty).text is "to"
 	kinded.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, ValueCodegen.One)), CodeBlock.Empty).text is "1"

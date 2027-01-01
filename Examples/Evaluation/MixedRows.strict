@@ -77,3 +77,11 @@ IsLess(first List(Number or Text), second List(Number or Text)) Boolean
 Write(input List(Number or Text)) Text
 	MixedRows.Write((1, 9, "x")) is "(1, 9, x)"
 	input to Text
+Gather(words Texts) Text
+	MixedRows.Gather(("a", "b")) is "(5, (a, b), (p, q), 1, 2, (a, b))"
+	mutable items = List(Mutable(Number or Texts))
+	items.Add(5)
+	items.Add(words)
+	items = items + ("p", "q")
+	items = items + (1, 2)
+	(items + words) to Text
