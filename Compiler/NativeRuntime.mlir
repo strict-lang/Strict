@@ -1241,12 +1241,32 @@
   }
   // 1 for the first event of a traced line, what writes this event is a traced method too and gets 0 until it is written
   llvm.mlir.global internal thread_local @strict_telling(0.0 : f64) : f64
+  llvm.mlir.global internal thread_local @strict_telling_entered(0.0 : f64) : f64
   func.func private @strict_testbudget_tells(%self: f64, %starting: f64) -> f64 {
     %slot = llvm.mlir.addressof @strict_telling : !llvm.ptr
     %held = llvm.load %slot : !llvm.ptr -> f64
     llvm.store %starting, %slot : f64, !llvm.ptr
     %again = arith.mulf %held, %starting : f64
     %first = arith.subf %starting, %again : f64
+    %zero = arith.constant 0.0 : f64
+    %isFirst = arith.cmpf ogt, %first, %zero : f64
+    cf.cond_br %isFirst, ^enter, ^check_leave
+  ^enter:
+    %entered = func.call @strict_testbudget_entered(%self) : (f64) -> f64
+    %enteredSlot = llvm.mlir.addressof @strict_telling_entered : !llvm.ptr
+    llvm.store %entered, %enteredSlot : f64, !llvm.ptr
+    return %first : f64
+  ^check_leave:
+    %wasHeld = arith.cmpf ogt, %held, %zero : f64
+    %isEnding = arith.cmpf oeq, %starting, %zero : f64
+    %leaving = arith.andi %wasHeld, %isEnding : i1
+    cf.cond_br %leaving, ^leave, ^done
+  ^leave:
+    %leaveSlot = llvm.mlir.addressof @strict_telling_entered : !llvm.ptr
+    %token = llvm.load %leaveSlot : !llvm.ptr -> f64
+    %left = func.call @strict_testbudget_left(%self, %token) : (f64, f64) -> f64
+    return %first : f64
+  ^done:
     return %first : f64
   }
   func.func private @strict_testbudget_isredirected(%self: f64) -> f64 {
@@ -1777,6 +1797,19 @@
     %lastCpu = llvm.load %cpuSlot : !llvm.ptr -> f64
     %wallPassed = arith.subf %wall, %lastWall : f64
     %cpuPassed = arith.subf %cpu, %lastCpu : f64
+    %enteredSlot = llvm.mlir.addressof @strict_test_constants : !llvm.ptr
+    %enteredDepth = llvm.load %enteredSlot : !llvm.ptr -> i64
+    %noEntered = arith.constant 0 : i64
+    %isEntered = arith.cmpi sgt, %enteredDepth, %noEntered : i64
+    cf.cond_br %isEntered, ^pause, ^wait_check
+  ^pause:
+    %heldStart = llvm.load %startSlot : !llvm.ptr -> f64
+    %shiftedStart = arith.addf %heldStart, %cpuPassed : f64
+    llvm.store %shiftedStart, %startSlot : f64, !llvm.ptr
+    llvm.store %wall, %wallSlot : f64, !llvm.ptr
+    llvm.store %cpu, %cpuSlot : f64, !llvm.ptr
+    cf.br ^done(%none : f64)
+  ^wait_check:
     %waited = arith.subf %wallPassed, %cpuPassed : f64
     %idle = arith.cmpf ogt, %waited, %oneFloat : f64
     cf.cond_br %idle, ^reset, ^measure

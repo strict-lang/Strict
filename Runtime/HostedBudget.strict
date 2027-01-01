@@ -6,6 +6,7 @@ constant Rest = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runt
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
 constant confining = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Confine", "Strict/Number", "bytes"), 0, -1), List(VmValue), VmValue.None))
 constant holding = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Hold", "Strict/Number", "bytes", "processes"), (0, 1), -1), List(VmValue), VmValue.None))
+constant telling = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Tells", "Strict/Number", "starting"), 0, -1), List(VmValue) + VmValue.OfNumber(0), VmValue.None))
 constant rest = "Rest"
 constant finish = "Finish"
 constant Testing = "testing"
@@ -14,6 +15,7 @@ Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
 	TestBudget.Finish(0) * 0 + TestBudget.Start("", 1) * 0 is 0
 	TestBudget.Finish(1000000000000) is 0
+	telling.Result.number is 0
 	arguments = call.Arguments
 	if call.MethodName is in ("Start", "Watch")
 		return VmValue.OfNumber(TestBudget.Watch(arguments(0).text, arguments(1).number))
@@ -58,7 +60,9 @@ Decide(arguments List(VmValue)) Number
 	TestBudget.Repays(32768, 1, 0) is 1 and TestBudget.Repays(32767, 1, 0) is 0 and TestBudget.Repays(0, 0, 9) is 0
 	TestBudget.Repays(1, 4, 5) is 1 and TestBudget.Repays(9, 40, 10) is 1 and TestBudget.Repays(9, 45, 10) is 0
 	confining.Decide(List(VmValue) + VmValue.OfNumber(500)) + holding.Decide(List(VmValue)) is 0
-	if call.MethodName is in ("Confine", "Hold", "Limit", "Tells", "Variant")
+	if call.MethodName is "Tells"
+		return TestBudget.Tells(arguments(0).number)
+	if call.MethodName is in ("Confine", "Hold", "Limit", "Variant")
 		return 0
 	if call.MethodName is "Threads"
 		return TestBudget.Threads(arguments(0).text, arguments(1).number)

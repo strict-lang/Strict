@@ -21,7 +21,13 @@ constant sample = (
 	"\tisHigh then Shown(number + 1) else Shown(number)",
 	"Slow Number",
 	"\tShown(300000).Slow is 44999850000",
-	"\tRange(0, number).Sum"
+	"\tRange(0, number).Sum",
+	"Packed(count Number) Texts",
+	"\tShown(1).Packed(800).Length is 800",
+	"\tmutable rows = List(Text)",
+	"\tfor count",
+	"\t\trows = rows + (\"entry-\" + index + \"-\" + index * 2)",
+	"\trows"
 )
 constant told = (
 	"line 5 hit 3 times, each: 0, 1, 2",
@@ -42,7 +48,8 @@ Run slow
 	File(folder + "/Shown.strict").Write(Text.Combine(sample, "\n"))
 	Directory.Change(folder)
 	missing = Missing(tool, "Judge values", told.Slice(4, 2)) + Missing(tool, "profile", sampled)
-	found = Missing(tool, "values", told) + Missing(tool, "trace", hits) + missing
+	packed = Missing(tool, "Packed values", ("line 26 hit 800 times", "All tests passed in Shown.strict"))
+	found = Missing(tool, "values", told) + Missing(tool, "trace", hits) + missing + packed
 	Directory.Change(home)
 	Directory.Delete(folder)
 	if found is not ""

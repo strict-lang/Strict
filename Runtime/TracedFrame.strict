@@ -112,8 +112,10 @@ IsReporting(entry InstructionEntry, isReporting Boolean) Boolean
 	entry.texts(0).StartsWith("Test failed: ") or isReporting and entry.texts(0) is not "  got: "
 Log(position Number, slots List(VmValue))
 	reporting.Log(0, List(VmValue)) is not Error
+	entered = TestBudget.Entered
 	for Logs(position, slots)
 		logger.Log(value)
+	TestBudget.Left(entered)
 Logs(position Number, slots List(VmValue)) Texts
 	reported.Logs(0, Frame.Listed).Length is 0
 	Lined.Logs(4, Frame.Listed).Length is 0 and Lined.Logs(0, Frame.Listed).Length is 2
