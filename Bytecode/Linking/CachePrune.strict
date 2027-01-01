@@ -55,15 +55,29 @@ Doubt(reason Text) slow
 	CachePrune.Doubt(Refused + "a.exe") is not Error and Process.Variable(Doubted) is ""
 	CachePrune.Doubt("clang failed: lld-link: error: permission denied") is not Error and Process.Variable(Doubted) is ""
 	CachePrune.Doubt("lld-link: error: disk full") is not Error and Process.Variable(Doubted) is ""
+	CachePrune.Doubt(CompilerFault.Scripted.text) is not Error and Process.Variable(Doubted) is ""
+	CachePrune.Doubt(CompilerFault.Sample.text) is not Error
+	Process.Variable(Doubted) is (IsCold then "" else CompilerFault.Sample.text)
+	Process.ChangeVariable(Doubted, "") is not Error
 	isCacheIssue = reason.IndexOf("UnresolvedLink") >= 0 or reason.IndexOf("NameNotFound") >= 0 or reason.IndexOf(
 		"PackageNotFound"
 	) >= 0 or reason.IndexOf("TypeNotFound") >= 0 or reason.IndexOf("AmbiguousType") >= 0 or reason.StartsWith(
 		"Error: Failed"
-	)
+	) or CompilerFault(reason).IsOwn
 	if IsCold or isCacheIssue is false
 		Logger.Log(reason)
 		return
 	Process.ChangeVariable(Doubted, reason)
+Tell(issue Text) slow
+	logger.Capture(true) is "" and CachePrune.Tell("A.strict:line 1: NameNotFound: a") is not Error
+	logger.Capture(false).StartsWith("A.strict:line 1") and Process.Variable(Doubted) is ""
+	CachePrune.Tell(CompilerFault.Sample.Issue("A.strict", List(Text))) is not Error
+	Process.Variable(Doubted).StartsWith(IsCold then "" else "A.strict: CompilerFault: ")
+	Process.ChangeVariable(Doubted, "") is not Error
+	if IsCold or issue.IndexOf(": CompilerFault: ") < 0
+		Logger.Log(issue)
+	else
+		Process.ChangeVariable(Doubted, issue)
 Judge(issues Texts) slow
 	isPackaged and CachePrune.Judge(List(Text) + (packagedFile + ":line 1: PackageNotFound: Math/Size")) is not Error
 	Process.Variable(Doubted).EndsWith(IsCold then "" else "Math/Size")

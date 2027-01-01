@@ -12,6 +12,7 @@ constant twinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
 constant twinProbing = BinaryFile("./obj/output/TwinMain.strict")
 constant isTwin = File(twinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
+constant torn = List(ZipEntry) + ZipEntry("sources", (7, 1, 2))
 constant twinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
 constant Rerunning = BinaryFile("./obj/output/Rerunning.strict")
 constant rerunPacked = Rerunning.Pack(BinarySources(List(Text)).Header, List(TypeEntry) + BinaryLinks.Tested, List(Text))
@@ -68,18 +69,16 @@ NeedsProject(ownFolder Text, recorded Texts, baseRoot Text = "") Boolean
 		if folder is not own and isBase is false
 			return true
 	false
-IsListed(cache BinaryFile, entries List(ZipEntry)) Boolean
+IsListed(cache BinaryFile, entries List(ZipEntry), isScoped = true) Boolean
 	IsWritten and Clashing.IsListed(Probing, Headed) is false
 	isTwin and twinClash.IsListed(twinProbing, twinHeaded) is false
 	IsUsing and NamedFiles.None.IsListed(UsingProject, Headed) is false
 	NamedFiles.None.IsListed(BinaryFile.Probe, BinaryFile.Packing)
+	IsWritten and Clashing.IsListed(Probing, torn) is false and Clashing.IsListed(Probing, torn, false) is false
 	Clashing.IsListed(Probing, List(ZipEntry))
-	if entries.Length is 0 or File(cache.source).Exists is false
-		return true
-	recorded = cache.Root(EntryDecoder.Of(entries.First.content).names)
-	names = Unlist(cache.source, recorded)
-	Scope(cache.source, recorded, names).IsInScope(cache, recorded, names)
-IsChecked(cache BinaryFile, entries List(ZipEntry)) Boolean
+	fits = IsChecked(cache, entries, isScoped)
+	fits is Error then false else fits
+IsChecked(cache BinaryFile, entries List(ZipEntry), isScoped = false) Boolean
 	IsWritten and Clashing.IsChecked(Probing, Headed) is false
 	isTwin and twinClash.IsChecked(twinProbing, twinHeaded) is false
 	NamedFiles.None.IsChecked(BinaryFile.Probe, BinaryFile.Packing)
@@ -88,7 +87,8 @@ IsChecked(cache BinaryFile, entries List(ZipEntry)) Boolean
 		return true
 	recorded = cache.Root(EntryDecoder.Of(entries.First.content).names)
 	names = Unlist(cache.source, recorded)
-	IsInScope(cache, recorded, names)
+	scope = isScoped then Scope(cache.source, recorded, names) else value
+	scope.IsInScope(cache, recorded, names)
 IsInScope(cache BinaryFile, recorded Texts, names Texts) Boolean
 	IsWritten and Clashing.IsInScope(Probing, List(Text) + "./A/Other.strict", List(Text) + "Choice") is false
 	Clashing.IsInScope(Probing, List(Text) + "./A/Other.strict", List(Text))

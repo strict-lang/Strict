@@ -1,0 +1,80 @@
+has logger
+constant serverVar = "STRICT_SERVER"
+constant toolSeconds = CommandLimit.Scale(120)
+constant program = "./App/Main" + (Process.OperatingSystem is "Windows" then ".exe" else "")
+constant flag = "has number\nWave Number\n\tFlag(2).Wave is 3\n\tnumber + 1"
+constant textStores = ("*.sources", "*.scans", "*.inference")
+constant sums = "sum 9"
+constant torn = "~"
+constant stored = ("./App/obj", "./Old/obj", "./Outer/obj")
+constant checkOld = "check Old"
+constant checkApp = "check App"
+constant buildApp = "build App/Main.strict"
+constant Files = (
+	(
+		"Outer/native/Sensor.c",
+		"#include \"strict.h\"\n/*\nMade Box(Size,\n*/\nSTRICT_EXPORT double Sensor_Read(double a)\n{\n\treturn a + 2;\n}"
+	),
+	("Outer/Sensor.strict", "has number\nRead Number"),
+	("Old/Flag.strict", flag),
+	("Old/Pole.strict", "has flag\nTop Number\n\tPole(Flag(2)).Top is 7\n\tflag.Wave + Sensor(2).Read"),
+	("Old/Base.strict", "has pole\nAll Number\n\tBase(Pole(Flag(2))).All is 8\n\tpole.Top + 1"),
+	("App/Main.strict", "has logger\nRun\n\tlogger.Log(\"sum \" + Base(Pole(Flag(3))).All)")
+)
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+Run Number
+	if File(tool).Exists is false
+		return Error("ToolNotFound: " + tool)
+	problem = Check
+	if problem is not ""
+		return Error(problem + ", strict run Compiler/Checks/Incremental/CheckUnfit.strict repeats it with " + tool)
+	logger.Log("CheckUnfit passed: a moved type and stored files that do not fit, tested with " + tool)
+	0
+Check Text slow
+	home = Directory.Current
+	served = Process.Variable(serverVar)
+	folder = Directory.Temporary + "/Unfit_" + Process.Id
+	Directory.Create(folder)
+	Directory.Change(folder)
+	Process.ChangeVariable(serverVar, "0")
+	problem = Judge(Write)
+	Process.ChangeVariable(serverVar, served)
+	Directory.Change(home)
+	ignore(problem is "" then Directory.Delete(folder) is not Error else false)
+	problem
+Write Number slow
+	ignore(Process.RunTool("git", "init -q"))
+	for Files
+		Directory.Create(Path(value.First).PathOnly.text)
+		File(value.First).Write(value.Last.Lines)
+	Files.Length
+Judge(written Number) Text slow
+	first = Tell(written + " new files", (checkApp, checkOld, buildApp))
+	moved = first is "" then Move + Tell("a moved type", (checkOld, buildApp, checkApp)) else first
+	binary = moved is "" then TearLinks + Tell("links that do not fit", (checkApp, checkOld, buildApp)) else moved
+	binary is "" then TearTexts + Tell("texts that do not fit", (checkApp, checkOld, buildApp)) else binary
+Move Text slow
+	Directory.Create("New")
+	File("New/Flag.strict").Write(flag.Lines)
+	File("Old/Flag.strict").Delete
+	""
+TearLinks Text slow
+	for folder, path in stored, Directory.Files(folder, "*.strictbinary")
+		entries = BinaryFile(path).Unpack(WholeFile(path).SealedBytes)
+		first = ZipEntry(entries.First.Name, torn.Repeat(entries.First.content.Length).Bytes)
+		rest = entries.Slice(1, entries.Length - 1)
+		WholeFile(path).Seal(ZipWriter(List(ZipEntry) + first + rest, false).AsBytes)
+	""
+TearTexts Text slow
+	for folder, pattern, path in stored, textStores, Directory.Files(folder, pattern)
+		text = WholeFile(path).SealedText
+		WholeFile(path).Seal(torn + text.Substring(0, (text.Length / 2).Floor))
+	""
+Tell(state Text, commands Texts) Text slow
+	for commands
+		result = Process.RunTool(tool, value, toolSeconds)
+		told = result.Output + result.error
+		if result.exitCode is not 0 or told.IndexOf(":line 1: ") >= 0
+			return value + " fails after " + state + ": " + told
+	printed = Process.RunTool(program, "", toolSeconds).Output.Trim
+	printed is sums then "" else "the program prints " + printed + " after " + state
