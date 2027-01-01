@@ -14,6 +14,20 @@ The comparison at the start of ToFahrenheit tests the calculation on the next li
 
 [Watch the SCrunch demo](https://strict-lang.org/img/SCrunchDemo.mp4)
 
+## Get Strict
+
+1. `git clone https://github.com/strict-lang/Strict` and `cd Strict`
+2. Windows: `Compiler\Bootstrap.cmd`. Linux and macOS: `sh Compiler/bootstrap.sh`. It downloads the tools it needs and builds `strict` in a few minutes.
+3. Add the Strict folder to your PATH and open a new terminal, `strict version` answers.
+
+Debian and Ubuntu without compilers first need `sudo apt-get install build-essential curl ca-certificates xz-utils`, a Mac `xcode-select --install`.
+Save this in a new folder as Hello.strict, `strict Hello.strict` builds and runs it:
+
+```strict
+Run
+	logger.Log("Hello Strict")
+```
+
 ## Standard library
 
 Base types such as Number, Text, List, Dictionary, File and Error are available everywhere.
