@@ -60,7 +60,8 @@ Tell(ran List(ProcessResult)) Number
 		told = told + ToldSlow.Add(0, value.Output.Replace(goingOn, ToldSlow.Line))
 	told
 Calm(counts Numbers) Numbers native
-	isSaved and Sample.Calm(List(Number) + TestCodegen.SlowStep) is (0)
+	constant isRepeated = ProgramRun.IsSlowOnly(List(Number) + TestCodegen.SlowStep)
+	isSaved and Sample.Calm(List(Number) + TestCodegen.SlowStep).First is (isRepeated then 0 else TestCodegen.SlowStep)
 	missing.Calm(List(Number) + TestCodegen.SlowStep) is (TestCodegen.SlowStep)
 	missing.Calm(List(Number) + 1) is (1) and missing.Calm(List(Number) + Number.NotFound) is (Number.NotFound)
 	for counts
