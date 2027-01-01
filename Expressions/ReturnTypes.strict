@@ -11,7 +11,6 @@ constant coupling = ReturnTypes(Instantiation.Inferring)
 constant Early = ScopedStatement(Node(NodeKind.Return, "", List(Node) + BranchTypes.Paired.children(1)), Named, 2)
 constant Making = ("Made(first Boolean) Couple", "\tif first", "\t\treturn Couple(1, 2)", "\tCouple(\"a\", 2)")
 constant Bare = ScopedStatement(Node(NodeKind.Return, Keyword.Return), Named, 2)
-constant unreturned = ScopedStatement(Node(NodeKind.Declaration, "let a", Early.statement.children), Named, 2)
 constant Finals = Scope(List(Text) + "Made", List(Text) + "Couple(Text, Number)")
 constant Lines = ("Names Texts", "\tvalue")
 constant Looped = ("Names Texts", "\tfor names", "\t\tvalue")
@@ -33,6 +32,7 @@ constant faulty = ReturnTypes(TypeInference(KnownTypes(List(Text) + "ErrorWithVa
 constant Counting = ("Count Number", "\tDrawn(1)")
 constant Running = ("Run", "\tDrawn(1)")
 constant Keeping = ("Return", "Declaration", "Reassignment", "Ignore")
+constant Reset = ScopedStatement(Node(NodeKind.Reassignment, "", (Wrong.statement.children(0), Tail.statement)), Named, 1)
 constant Calls = ("Call", "Member", "MethodCall", "Identifier")
 constant Measures = ReturnTypes(TypeInference(KnownTypes.Measured, KnownTypes.NoMemberPair))
 constant Unvalued = "ReturnTypeMismatch: Drawn has no return type, its call gives no value"
@@ -206,7 +206,9 @@ Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
 	coupling.Split(Early, Scope(Finals.names, List(Text) + "Couple(Number, Number)"), Making) is ""
 	coupling.Split(Early, Finals, Making).StartsWith("ConditionalBranchesMustHaveOneType: return Couple(1, 2) gives a ")
-	(coupling.Split(unreturned, Finals, Making) + coupling.Split(Bare, Finals, Making)) is ""
+	constant unreturned = Node(NodeKind.Declaration, "let a", Early.statement.children)
+	coupling.Split(ScopedStatement(unreturned, Named, 2), Finals, Making) is ""
+	coupling.Split(Bare, Finals, Making) is ""
 	node = scoped.statement
 	if node.Kind is not NodeKind.Return or node.HasValue is false
 		return ""
@@ -243,18 +245,17 @@ CheckResult(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.CheckResult(unreturning, Drawers, Counting) is Unvalued
 	constant mixed = Looped.Slice(0, 2) + ("\t\tif value is 5", "\t\t\tvalue", "\t\telse", "\t\t\tDrawn(1)")
 	naming.CheckResult(ScopedStatement(Tail.statement, Named, 5), Drawers, mixed) is Unvalued
-	naming.CheckResult(Branched, Drawers, Counting) is Unvalued and naming.CheckResult(Assigned, Drawers, Running) is ""
+	naming.CheckResult(Branched, Drawers, Counting) is Unvalued and naming.CheckResult(Reset, Drawers, Running) is Unvalued
 	(naming.CheckResult(Tail, Drawers, Running) + naming.CheckResult(Compared, Drawers, Counting)) is ""
-	naming.CheckResult(ScopedStatement(Tail.statement, Named, 2), Drawers, Looped) is ""
-	constant untaken = ScopedStatement(Tail.statement, Dropped, 1)
-	naming.CheckResult(unreturning, Drawers, Running) + naming.CheckResult(untaken, Drawers, Counting) is ""
+	naming.CheckResult(ScopedStatement(Tail.statement, Named, 2), Drawers, Looped) is Unvalued
+	(naming.CheckResult(Assigned, Drawers, Running) + naming.CheckResult(unreturning, Drawers, Running)) is ""
 	declared = Declare(lines, scoped.line)
 	if declared is not TypeName.None and (MethodEnd(lines).IsWithoutResult(scoped.line) or IsUnvalued(scoped, lines))
 		name = Header(lines, scoped.line).tokens.First
 		return "MethodMustHaveAResult: " + name + " has none after " + lines(scoped.line).Trim
-	isBranch = lines(MethodEnd(lines).Owner(scoped.line)).Trim.StartsWith("for ") is false
-	isEnd = IsTail(scoped, lines) or isBranch and IsNested(scoped, lines, true)
-	isValue = declared is not TypeName.None and (scoped.statement.Kind is NodeKind.Return or isEnd)
+	isEnd = IsTail(scoped, lines) or IsNested(scoped, lines, true)
+	isResult = declared is not TypeName.None and (scoped.statement.Kind is NodeKind.Return or isEnd)
+	isValue = isResult or scoped.statement.Kind is NodeKind.Reassignment
 	names = Resultless(scoped.statement, isValue, scoped.scope, current)
 	names.Length is 0 then "" else "ReturnTypeMismatch: " + names.First + " has no return type, its call gives no value"
 IsUnvalued(scoped ScopedStatement, lines Texts) Boolean
@@ -294,6 +295,7 @@ IsUsedPart(node Node, index Number) Boolean
 IsTail(scoped ScopedStatement, lines Texts) Boolean
 	naming.IsTail(Tail, Counting)
 	naming.IsTail(argued, Counting) is false
+	naming.CheckResult(ScopedStatement(Tail.statement, Dropped, 1), Drawers, Counting) is ""
 	naming.Resultless(Node(NodeKind.Body, "", List(Node) + Tail.statement), true, Named, Drawers).Length is 0
 	naming.Resultless(Node(NodeKind.Identifier, "shot"), true, Scope("shot", TypeName.None), Drawers).Length is 0
 	scoped.scope.TypeOf(ScopeMarker.Dropped) is "" and Nesting.Indent(lines(scoped.line)) < 2
