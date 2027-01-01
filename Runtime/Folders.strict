@@ -148,8 +148,16 @@ Fail(exitCode Number) Number
 	exitCode >= 0 and exitCode < CrashExitCode then exitCode else 1
 Verify(pending Texts, root Text, isSplit = true, way = TestWay) Number slow
 	Folders.Verify(List(Text), ".") is 0
+	constant heavy = ("obj/output/Beside/First.strict", "obj/output/Beside/Second.strict")
+	Directory.Create("obj/output/Beside/obj") is not Error
+	File(heavy.First).Write("Go Number\n\tFirst.Go is 2\n\t1") is not Error
+	File(heavy.Last).Write("Go Number\n\tSecond.Go is 2\n\t1") is not Error
+	File(BinaryFile("./" + heavy.First).Path).Write("a".Repeat(3e6)) is not Error
+	File(BinaryFile("./" + heavy.Last).Path).Write("a".Repeat(3e6)) is not Error and logger.Capture(true) is ""
+	Folders.Verify(heavy, ".") is 2
+	logger.Capture(false).IndexOf("--no-recursive") > 0 is (ToolRunner.Wave(GpuMemory.HostAvailable, 2) is 2)
 	serve = FolderServe(Execute(way = way))
-	if pending.Length <= 8 and isSplit
+	if pending.Length <= 8 and isSplit and UserTests.IsWorth(Weigh(pending)) is false
 		return pending.Length is 0 then 0 else serve.RunBatch(pending, root, false, List(Text)).code
 	serve.VerifyChunks(pending, root, Width(ServerFamily.Threads), isSplit)
 VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
