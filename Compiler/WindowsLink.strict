@@ -25,6 +25,7 @@ constant GnuEdited = " -Wl,-mllvm=-import-instr-limit=25"
 constant gnuCache = "--thinlto-cache-dir="
 constant gnuPolicy = " -Wl,--thinlto-cache-policy="
 constant IsGnu = WindowsLink.IsMsvcMissing
+constant Sharing = "-shared" + (WindowsLink.IsGnu then GnuTarget + gnuDirect + gnuLink else "")
 IsMsvcMissing Boolean slow
 	Platform.Current is Platform.Windows or WindowsLink.IsMsvcMissing is false
 	IsMsvcMissingFor(llvmClang, TypeSource.Root + Folder)
@@ -115,6 +116,11 @@ Policy(isWeb Boolean) Text
 	WindowsLink.Policy(true) is " -Wl,/lldltocachepolicy:"
 	WindowsLink.Policy(false) is (WindowsLink.IsGnu then gnuPolicy else " -Wl,/lldltocachepolicy:")
 	isWeb or IsGnu is false then " -Wl,/lldltocachepolicy:" else gnuPolicy
+Spell(options Text, isGnu = IsGnu) Text
+	WindowsLink.Spell(" -lm -Wl,/OPT:REF,/OPT:ICF", true) is " -lm -Wl,-Xlink=/OPT:REF,-Xlink=/OPT:ICF"
+	WindowsLink.Spell(" -Wl,-Brepro -Wl,/STACK:5", true) is " -Wl,--no-insert-timestamp -Wl,-Xlink=/STACK:5"
+	WindowsLink.Spell(" -Wl,/OPT:REF,-Brepro", false) is " -Wl,/OPT:REF,-Brepro"
+	isGnu is false then options else options.Replace(",/", ",-Xlink=/").Replace(",-Brepro", ",--no-insert-timestamp")
 WithoutLinkerOptions(text Text) Text
 	WindowsLink.WithoutLinkerOptions("  llvm.linker_options [\"a\"]\n  kept") is "  kept"
 	WindowsLink.WithoutLinkerOptions("  kept\n  llvm.linker_options [\"b\"]") is "  kept"

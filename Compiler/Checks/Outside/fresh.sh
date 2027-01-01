@@ -64,6 +64,51 @@ step "Start what was built" ./Hello
 says "Hello 42"
 step "Check its folder" strict check .
 says "Validation issues: 0"
+# a program with a C file and its own link flags: the library for the tests and the program are linked differently
+mkdir -p "$home/Threads/native"
+cd "$home/Threads" || exit 1
+printf 'Count(wanted Number) Number\n' >Counter.strict
+printf 'Counted Number slow\n\tThreads.Counted is 5\n\tCounter.Count(5)\nRun\n\tlogger.Log("A thread counted to " + Counted)\n' >Threads.strict
+printf -- '-ffunction-sections -fdata-sections -Wl,/OPT:REF,/OPT:ICF -lbcrypt\n' >native/Windows.flags
+cat >native/Counter.c <<'C'
+#include "strict.h"
+
+static void* count(void* wanted)
+{
+	static int counted;
+	while (counted < *(int*)wanted)
+		counted++;
+	return &counted;
+}
+
+#if __has_include(<pthread.h>)
+#include <pthread.h>
+static void* counted_by_thread(int* wanted)
+{
+	pthread_t thread;
+	void* counted = 0;
+	return pthread_create(&thread, 0, count, wanted) == 0 && pthread_join(thread, &counted) == 0 ? counted : 0;
+}
+#else
+#define counted_by_thread count
+#endif
+
+STRICT_EXPORT double Counter_Count(double self, double wanted)
+{
+	int number = (int)wanted;
+	int* counted = counted_by_thread(&number);
+	return counted ? *counted : strict_fail("NoThread");
+}
+C
+step "Test a program with a C file" strict test Threads.strict
+step "Run it" strict run Threads.strict
+says "A thread counted to 5"
+step "Build it" strict build Threads.strict
+step "Start what was built" ./Threads
+says "A thread counted to 5"
+step "Build it for a release" strict build Threads.strict full
+step "Check its folder" strict check .
+says "Validation issues: 0"
 strict stop >/dev/null 2>&1
 cd "$home/Strict" || exit 1
 step "Bootstrap again" bootstrap
