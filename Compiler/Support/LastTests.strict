@@ -23,7 +23,7 @@ IsGreen Boolean slow
 			OpenTest.Current(OpenTest.Slow, notes)
 	)
 IsGoing Boolean slow
-	probe.IsGoing is false
+	Directory.Create(probe.root + "/obj") is not Error and probe.IsGoing is false
 	lanes = TestLanes(logger, root, way = way, notes = notes)
 	deadline = Process.Elapsed + lookSeconds
 	mutable isRunning = lanes.IsRunning(Directory.Current)

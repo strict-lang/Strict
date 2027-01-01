@@ -14,6 +14,8 @@ constant undecided = "catches no mutant alone, decide by what it came with: "
 constant tenth = "reduce, a tenth of its largest number catches the same: "
 constant blocking = "reduce, its time keeps mutants away from "
 constant NotMeasured = "not measured, not mutated"
+constant broken = "./A/User.strict:line 5: AmbiguousType: Doubler"
+constant mutated = " mutants in "
 Code Text
 	Sample.Code is "Doubler(1500).Twice is 3000"
 	lines(line - 1).Trim
@@ -40,6 +42,20 @@ Slow(output Texts, limit Number) Numbers
 	for output
 		if value.StartsWith("Test passed: ") and Time(value) >= limit
 			At(value)
+Missing(output Texts) Text
+	LineWorth.Missing((passed, "A.strict: 0 mutants in 1 method: 0 killed")) is ""
+	LineWorth.Missing((passed, "Removed 0 files", broken)) is "not measured, does not compile: " + broken
+	LineWorth.Missing(List(Text) + "Test failed: a is 2") is "not measured, a test is red: Test failed: a is 2"
+	LineWorth.Missing(List(Text) + passed) is "not measured, did not end in time"
+	mutable found = ""
+	for output
+		if value.IndexOf(mutated) > 0
+			return ""
+		isPlaced = value.IndexOf(placed) > 0 and value.StartsWith("Test ") is false
+		told = value.StartsWith("Test failed: ") then "a test is red: " else (isPlaced then "does not compile: " else "")
+		if told is not "" and found is ""
+			found = told + value
+	"not measured, " + (found is "" then "did not end in time" else found)
 Time(text Text) Number
 	LineWorth.Time(passed) is 0.06 and LineWorth.Time(slower) is 61.2 and LineWorth.Time("Test passed: x") is 0
 	start = text.LastIndexOf(" (")
@@ -61,7 +77,7 @@ IsMeasured(output Texts) Boolean
 	LineWorth.IsMeasured(List(Text) + "A.strict: 0 mutants in 0 methods: 0 killed, 0 survived") is false
 	LineWorth.IsMeasured(List(Text) + passed) is false
 	for output
-		if value.IndexOf(" mutants in ") > 0
+		if value.IndexOf(mutated) > 0
 			return value.IndexOf(": 0 mutants in ") < 0
 	false
 FindSkipped(output Texts, reason = "") Texts

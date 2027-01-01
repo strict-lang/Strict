@@ -1,0 +1,34 @@
+has files Texts
+constant Nights = 8
+constant partFiles = 40
+constant partSeconds = 3600
+constant place = "obj/Worth/"
+constant command = "run Runtime/Cost/TestValue.strict "
+constant Sample = WorthTurn(("A.strict", "B.strict", "C.strict"))
+constant Many = WorthTurn("A.strict ".Repeat(900).Trim.Split(" "))
+Today(date Text) Texts
+	Sample.Today("2026-12-01") is ("A.strict") and Sample.Today("2026-12-03") is ("C.strict")
+	Sample.Today("2026-12-04").Length is 0 and Many.Today("2026-12-02").Length is 113
+	Many.Today("2026-12-08").Length is 112 and Many.Today("2026-12-09").Length is 0
+	night = date.Split("-").Last to Number
+	if night > Nights
+		return List(Text)
+	for files
+		if index % Nights is night - 1
+			value
+Commands(date Text) Texts
+	Sample.Commands("2026-12-01") is command + "A.strict" and Sample.Commands("2026-12-09").Length is 0
+	Many.Commands("2026-12-01").Length is 3
+	today = Today(date)
+	for Range(0, (today.Length / partFiles).Ceiling)
+		command + Text.Combine(today.Slice(value * partFiles, partFiles.Minimum(today.Length - value * partFiles)), " ")
+Report(date Text) Text
+	Sample.Report("2026-12-03") is "obj/Worth/2026-12.txt"
+	place + date.Substring(0, date.LastIndexOf("-")) + ".txt"
+Run(strict Text, date Text) slow
+	Sample.Run("none.exe", "2026-12-09") is not Error
+	for Commands(date)
+		ran = Process.RunTool(strict, value, partSeconds)
+		ending = ran.exitCode is Process.TimedOutExitCode then "\nnot finished within " + partSeconds + " s: " + value else ""
+		Directory.Create(place)
+		File(Report(date)).Append(ran.Output + ran.error + ending + "\n")

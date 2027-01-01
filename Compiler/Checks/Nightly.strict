@@ -24,14 +24,12 @@ Run(when = "idle", only = "") Number
 	scope = only is "" or only.StartsWith("./") then only else "./" + only
 	problems = Problems(scope)
 	Save(problems, scope)
-	if IsMonthly(Time(Time.Now).IsoDate)
-		Monthly(Process.Find(strictName).executable, scope)
+	WorthTurn(Files(scope)).Run(Process.Find(strictName).executable, Time(Time.Now).IsoDate)
 	logger.Log("Nightly: " + problems.Length + " problems, written to " + bugsFile)
 	problems.Length
-IsMonthly(date Text) Boolean
-	Nightly(Logger).IsMonthly("2026-12-01") and Nightly(Logger).IsMonthly("2026-12-02") is false
-	date.EndsWith("-01")
-Monthly(strict Text, scope Text) slow
+Files(scope Text) Texts slow
+	"./Runtime/Cost/LineWorth.strict" is in Nightly(Logger).Files("./Runtime/Cost")
+	"./Examples/Sum.strict" is not in Nightly(Logger).Files("./Runtime/Cost")
 	targets = scope is "" then Packages(".") else List(Text) + scope
 	mutable files = List(Mutable(Text))
 	for targets
@@ -39,10 +37,7 @@ Monthly(strict Text, scope Text) slow
 		for folder, file in folders, Directory.Files(folder, strictFiles)
 			if NativeBuild.IsProgram(file) is false
 				files.Add(file)
-	if files.Length > 0
-		report = Process.RunTool(strict, "run Runtime/Cost/TestValue.strict " + Text.Combine(files, " "), commandSeconds)
-		Directory.Create("obj/Worth")
-		File("obj/Worth/monthly.txt").Write(report.Output)
+	files
 Save(problems Texts, scope Text) slow
 	existing = File(bugsFile).Exists then File(bugsFile).ReadLines else List(Text)
 	lines = Merge(existing, problems, Time(Time.Now).IsoDate, scope)

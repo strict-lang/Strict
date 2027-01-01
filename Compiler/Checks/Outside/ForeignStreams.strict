@@ -15,8 +15,8 @@ Fill ProcessResult slow
 	ForeignStreams.Fill.Output.Length is Much and ForeignStreams.Fill.error.Length is Much
 	Ask(shellLoud, Loud)
 Ask(windows Text, others Text, seconds = Endless) ProcessResult slow
-	ForeignStreams.Ask(shellLate, Late, 3).exitCode is Process.TimedOutExitCode
-	ForeignStreams.Ask(shellLate, Late, 3).Output.Trim is "early"
+	constant asked = ForeignStreams.Ask(shellLate, Late, 3)
+	asked.exitCode is Process.TimedOutExitCode and asked.Output.Trim is "early"
 	tool = Intermediates.IsWindows then "powershell" else "sh"
 	Process.RunTool(tool, Intermediates.IsWindows then windows else others, seconds)
 Give(input Text, windows Text, others Text) ProcessResult slow

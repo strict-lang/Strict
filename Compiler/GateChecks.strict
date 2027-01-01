@@ -104,12 +104,18 @@ Guard(problem Text) Text slow
 	problem
 Beside(commands Texts, labels Texts, seconds Number = commandSeconds) List(ProcessResult) slow
 	Missing.Beside(Passing, List(Text) + "a").First.exitCode is 0
+	Missing.Beside(Failing + Passing, ("Red", "Green")).First.exitCode is 1
 	Missing.Beside(hang, List(Text) + "Hang", 0.4).First.exitCode is Process.TimedOutExitCode
+	order = GateTimes(labels).Order(GateTimes.Read)
 	before = logger.Capture(true)
-	ran = Alone.Waves(commands, ToolRunner.CommandBytes, labels, Width(commands.Length), 0, seconds)
-	for (before + "\n" + Slowest(logger.Capture(false).Lines, slowSeconds)).Trim.Lines
+	ran = Alone.Waves(
+		commands.Picked(order), ToolRunner.CommandBytes, labels.Picked(order), Width(commands.Length), 0, seconds
+	)
+	lines = logger.Capture(false).Lines
+	GateTimes(labels).Keep(lines)
+	for (before + "\n" + Slowest(lines, slowSeconds)).Trim.Lines
 		logger.Log(value)
-	ran
+	ran.Picked(order.Order)
 Slowest(lines Texts, limit Number) Text
 	Missing.Slowest(("700.5s: A/B", "20.0s: C"), 600) is "Far too slow: A/B with 701 s"
 	Missing.Slowest(List(Text) + "20.0s: C", 600) is ""

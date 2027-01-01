@@ -1,0 +1,37 @@
+has labels Texts
+constant Place = "obj/Gate.times"
+constant unknown = 1000000
+constant Sample = GateTimes(("A", "B", "C"))
+constant known = ("12.0s: A", "300.5s: C")
+constant keptPlace = "obj/output/Gate.times"
+Order(lines Texts) Numbers
+	Sample.Order(known) is (1, 2, 0) and Sample.Order(List(Text)) is (0, 1, 2)
+	("a", "b", "c").Picked(Sample.Order(known)).Picked(Sample.Order(known).Order) is ("a", "b", "c")
+	mutable early = List(Mutable(Number))
+	for labels
+		early.Add(-Seconds(value, lines))
+	early.Order
+Seconds(label Text, lines Texts) Number
+	Sample.Seconds("C", known) is 300.5 and Sample.Seconds("B", known) is unknown
+	for lines
+		if value.EndsWith(Phases.Timed + label)
+			return value.Split(Phases.Timed).First to Number
+	unknown
+Merge(before Texts, lines Texts) Texts
+	Sample.Merge(known, ("9.5s: A", "Error: x", "0.1s: D")) is ("9.5s: A", "300.5s: C")
+	GateTimes(List(Text) + "C").Merge(known, List(Text) + "7.5s: C") is ("12.0s: A", "7.5s: C")
+	mutable merged = List(Text)
+	for before
+		merged = merged + (value.Split(Phases.Timed).Last is in labels then List(Text) else List(Text) + value)
+	for labels
+		now = Seconds(value, lines)
+		took = now is unknown then Seconds(value, before) else now
+		merged = merged + (took is unknown then List(Text) else List(Text) + (took + Phases.Timed + value))
+	merged
+Keep(lines Texts, place = Place) slow
+	File(keptPlace).Delete is not Error and Sample.Keep(known, keptPlace) is not Error
+	GateTimes.Read(keptPlace) is ("12s: A", "300.5s: C")
+	File(place).Write(Text.Combine(Merge(GateTimes.Read(place), lines), "\n"))
+Read(place = Place) Texts slow
+	GateTimes.Read("obj/output/Missing.times").Length is 0
+	File(place).Exists then File(place).ReadLines else List(Text)

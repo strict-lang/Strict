@@ -8,7 +8,8 @@ Run(arguments Texts)
 Report(path Text, lines Texts) slow
 	whole = Mutate(path, "whole", lines)
 	slow = LineWorth.Slow(whole, slowest)
-	logger.Log(path + ": " + slow.Length + " test lines from " + slowest + " ms")
+	missing = LineWorth.Missing(whole)
+	logger.Log(path + ": " + (missing is "" then slow.Length + " test lines from " + slowest + " ms" else missing))
 	for slow
 		logger.Log(path + ":line " + value + ": " + LineWorth(lines, value).Code)
 		logger.Log("\t" + Judge(path, LineWorth(lines, value), whole))

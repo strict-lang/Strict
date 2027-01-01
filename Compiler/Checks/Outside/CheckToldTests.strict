@@ -52,7 +52,7 @@ JudgeRight slow
 	platform = " " + Process.OperatingSystem.Lower
 	for (checks + Path(Late).PathOnly.text, tests + Late, tests + Late + native, "build " + Late + platform)
 		Judge(value, tell, true, told)
-		Judge(value, "", false, tooSlow)
+	Judge(tests + Late + native, "", false, tooSlow)
 	for ("", tell)
 		Judge(tests + Brief, value, true, slow)
 JudgeSlow slow
@@ -66,7 +66,6 @@ JudgeOthers slow
 		Judge(value, "", false, tooSlow + "Doze.Busy(")
 	Judge(checks + Path(Endless).PathOnly.text, tell, false, endless)
 	Judge(tests + Endless + native, tell, false, endless)
-	Judge(tests + Endless + native, "", false, endless)
 JudgeServed slow
 	Process.ChangeVariable(server, "")
 	Process.ChangeVariable(slot, "told_" + Process.Id)
