@@ -36,6 +36,10 @@ constant noTexts = List(Text)
 constant caseLoop = "obj/CaseLoop/Probe.strict"
 constant namedOther = "./obj/CaseLoop/Other.strict"
 constant caseLoopReady = Directory.Create("obj/CaseLoop") is not Error and File(caseLoop).Write("has point VECTOR2\nRun Number\n\t1") is not Error
+constant farNames = "./obj/CaseLoop/Far/Names.strict"
+constant ownNames = "./obj/CaseLoop/Calling.strict"
+constant calling = "Names Texts\n\t(\"a\", \"b\")\nAt Number\n\tNames.Index(\"b\")"
+constant isNamed = Directory.Create("obj/CaseLoop/Far") is not Error and File(farNames).Write("has lines Texts\nhas typeName = \"\"") is not Error and File(ownNames).Write(calling) is not Error
 constant noTypes = Dictionary(Text, TypeEntry)
 constant parent = "../"
 constant ordering = "./Examples/ErrorOrder.strict"
@@ -209,8 +213,13 @@ IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boole
 	FileCompiler.IsResolved("./Logger.strict", InferenceDisk.Logged, Logging + "./Learning/Text.strict") is false
 	File(namedOther).Write("Run Number\n\t1") is not Error
 	FileCompiler.IsResolved(namedOther, InferenceDisk.Logged, Logging) is false
+	constant joined = SourceFiles(".").Of(ownNames) + farNames
+	isNamed and FileCompiler.IsResolved(ownNames, InferenceDisk(".").Load(joined), joined)
 	hiding = FindHiding(files - source + source, source)
-	mutable unresolved = ResolveCheck.Resolve(source, inference, judged, files)
+	refused = ResolveCheck.Resolve(source, inference, judged, files)
+	own = refused.Length > 0 then InferenceDisk(".").ChosenFiles(source, SourceFiles(".").Of(source)) else files
+	isWider = own.Length > 0 and own.Length < files.Length
+	mutable unresolved = isWider then ResolveCheck.Resolve(source, InferenceDisk(".").Load(own), judged, own) else refused
 	if hiding is not ""
 		unresolved = List(Text) + hiding
 	else if unresolved.Length > 0
