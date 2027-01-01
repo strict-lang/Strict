@@ -11,6 +11,10 @@ constant shared = "./obj/output/Releasing/ReleaseShared.strict"
 constant tested = "obj/output/Releasing/ReleaseTested.strict"
 constant slowPassed = Answer(Answer.Empty, code = TestCodegen.SlowStep)
 constant user = "obj/output/Releasing/ReleaseUser.strict"
+constant red = "obj/output/Releasing/ReleaseRed.strict"
+constant reader = "obj/output/Releasing/ReleaseReader.strict"
+constant redText = "Go Number\n\tReleaseRed.Go is 2\n\t1"
+constant readText = "Run Number\n\tReleaseRed.Go"
 constant checkCommand = "check \""
 constant quotedJoin = "\" \""
 constant checkedPrefix = "Checked "
@@ -61,8 +65,10 @@ Verify(root Text, isAllowing Boolean, later = List(Text)) Answer slow
 		ReleaseFolder(Logger, tested).Unproven("."), ReleaseFolder(Logger, tested).Unproven("."), ".", true
 	).code is 0
 	ReleaseFolder(Logger, tested).Verify(".", false).code is 0
-	isProven = Directory.Exists(target) is false and Execute.Stale(List(Text) + target).Length is 0
-	left = Spread(isProven then Unproven(root, later) else List(Text), root, later)
+	File(red).Write(redText) is not Error and File(reader).Write(readText) is not Error and logger.Capture(true) is ""
+	ReleaseFolder(Logger, reader).Verify(".", false).code is 1 and logger.Capture(false).IndexOf("ReleaseRed.Go is 2") > 0
+	found = Directory.Exists(target) then List(Text) else Unproven(root, later) - FileCompiler.Normalize(target)
+	left = Spread(found, root, later)
 	left.Length is 0 then Answer.Empty else Execute(isAllowing = isAllowing, way = way).Failures(left, left, root, true)
 Spread(files Texts, root Text, later = List(Text)) Texts slow
 	ReleaseFolder(Logger, user).Spread(List(Text) + shared, ".") is (shared)

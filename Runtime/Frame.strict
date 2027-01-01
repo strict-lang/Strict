@@ -23,6 +23,7 @@ constant restoring = VmValue("Changing", 0, "", (Zero, Looping.Counting))
 constant Stopping = (Listed(3), Listed(0), Listed(0), Listed(2), Listed(4), Listed(5))
 constant Broken = (Listed(3), Listed(0), Listed(0), Listed(2), VmValue.OfError("ModuloByZero"))
 constant strictErrorWithValue = "Strict/ErrorWithValue"
+constant Unset = "Strict/Error"
 constant changing = "Changing"
 constant Looped = Frame(Doubling, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoopBegin(0, -1), InstructionEntry(InstructionType.LoopEnd, List(Text), (1, 1), 0, LoopSlot))))
 Finish(arguments List(VmValue)) List(VmValue)
@@ -202,7 +203,7 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 		Bind(entry, slots),
 		depth
 	) else Accessor(machine).Reach(Call(entry, slots)))
-	isFailed = result.kind is "Strict/Error" or result.kind is strictErrorWithValue
+	isFailed = result.kind is Unset or result.kind is strictErrorWithValue
 	isFailed or result.kind is changing and Looping.IsFailed(result.items.First) then Trace(
 		result,
 		position,
@@ -255,6 +256,9 @@ Call(entry InstructionEntry, slots List(VmValue)) Invocation
 Trace(error VmValue, position Number, slots List(VmValue)) VmValue
 	Twice.Trace(VmValue.OfError("a"), 0, Listed).Traces.IndexOf("at Doubler.Twice in Doubler.strict:line") > 0
 	Twice.Trace(VmValue(changing, 0, "", (VmValue.OfError("a"), Zero, Zero)), 0, Listed).items.First.Traces is not ""
+	Twice.Trace(VmValue(Unset, 0, "", List(VmValue)), 0, Listed).kind is Unset
+	if error.items.Length <= 1
+		return error
 	if error.kind is strictErrorWithValue or error.kind is changing
 		traced = List(VmValue) + Trace(error.items(0), position, slots)
 		return VmValue(error, items = traced + error.items.Slice(1, error.items.Length - 1))
