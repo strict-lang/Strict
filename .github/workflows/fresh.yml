@@ -96,9 +96,17 @@ jobs:
           FRESH_BARE: 1
         run: sh Compiler/Checks/Outside/fresh.sh /root/fresh "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
   macos:
-    name: macOS on an Apple processor, a folder with a space in its name
-    runs-on: macos-latest
-    timeout-minutes: 45
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS on an Apple processor, a folder with a space in its name
+            system: macos-latest
+          - name: macOS on an Intel processor, a folder with a space in its name
+            system: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: What a new user does
