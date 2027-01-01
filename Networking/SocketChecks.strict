@@ -89,12 +89,18 @@ Connect(server Number) slow
 	Socket.Close(client)
 	if exchanged is Error
 		return exchanged
+StayWith(accepted Number) slow
+	SocketChecks.StayWith(0) is not Error
+	Socket.EndWithout(accepted, 0.3)
+	Process.Wait(0.8)
+	Socket.EndWithout(0, 0)
 Exchange(client Number, accepted Number) slow
 	if Socket.Send(client, (1, 2, 3)) is Error
 		return Error("BytesNotSent")
 	received = Socket.Receive(accepted, 3)
 	if received is Error or received is not (1, 2, 3)
 		return Error("BytesNotReceived")
+	StayWith(accepted)
 	Socket.Output(accepted)
 	logger.Log("a")
 	Socket.Output(0)

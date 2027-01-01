@@ -127,7 +127,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	folder = resident.Folder(request)
 	if folder is not home
 		Directory.Change(folder)
-	Socket.Output(socket)
+	ServedClient(socket).Attend
 	Phases.Choose(arguments.Length > 0 then arguments(0) else "")
 	isCode = Scripted.IsRun(arguments)
 	CallerSettings(request).Apply
@@ -139,7 +139,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	answer = Log(CommandLimit(arguments).Armed, Answer(kept, pending = PendingStore.Served))
 	ignore(CommandLimit(arguments).Finish(answer.code))
 	File(Scripted.Path).InMemory("")
-	Socket.Output(0)
+	ServedClient.Nobody.Attend
 	carried = isCode or isSame is false then answer else Answer(answer, folder = folder).Carried(kept)
 	stamped = started > 0 and answer.files.Length > 0 then RequestRoot(arguments).Stamp(
 		carried, started, kept.stamps

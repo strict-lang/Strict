@@ -14,3 +14,4 @@ Receive(socket Number, count Number) Numbers slow
 Pending(socket Number) Number slow
 Close(socket Number) slow
 Output(socket Number) slow
+EndWithout(client Number, seconds Number) slow

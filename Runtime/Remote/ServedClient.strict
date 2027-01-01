@@ -1,0 +1,6 @@
+has socket Number
+constant Nobody = ServedClient(0)
+Attend slow
+	ServedClient.Nobody.Attend is not Error
+	Socket.Output(socket)
+	Socket.EndWithout(socket, Resident.WakeSeconds)

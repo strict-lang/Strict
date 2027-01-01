@@ -23,6 +23,18 @@ constant plain = "Plain"
 constant leftText = "Left"
 constant sizedCode = (hasLogger, run, "\tlogger.Log(Shown(Size(2, 3)))", "Shown(any) Text", "\tany to Text")
 constant strictUnit = ".strict unit"
+constant leaving = "Leaving"
+constant leavingTest = CheckTests.Tool + " " + RunnerText.Test + Folder + "/Leaving.strict"
+constant wentOn = Folder + "/wentOn.txt"
+constant leftSeconds = 3
+constant workSeconds = 14
+constant leavingCode = (
+	"Wait Number slow",
+	"\tLeaving.Wait is 1",
+	"\tProcess.Wait(" + workSeconds + ")",
+	"\tFile(\"" + wentOn + "\").Write(\"went on\")",
+	"\t1"
+)
 Run Number
 	Directory.Delete(Folder)
 	CheckDependency
@@ -83,6 +95,7 @@ CheckRenamed slow
 CheckInput slow
 	Write("Reader", (hasLogger, run, "\tlogger.Log(\"read \" + Process.Input)"))
 	CheckTests.CheckPass(CheckTests.RunTests(runText + Folder + "/Reader.strict", Limited), "read", "ServedInput")
+	CheckLeft
 CheckMentioned slow
 	Write(duration, Name(TypeName.Number, "number + first"))
 	CheckTests.CheckPass(Test(duration), RunnerText.AllPassed, "WarmMentioned")
@@ -114,6 +127,16 @@ CheckNamesakes slow
 			Write(value + "/Size", ("has width Number", "has height Number", "to Text", "\t\"" + value + " \" + width"))
 		ran = CheckTests.RunTests(runText + Folder + "/" + value + "/Sized.strict", Limited)
 		CheckTests.CheckPass(ran, value is plain then "(2, 3)" else value + " 2", "Namesake" + index)
+CheckLeft slow
+	Write(leaving, leavingCode)
+	isWindows = Process.OperatingSystem is "Windows"
+	given = isWindows then "/c " + Served.First + leavingTest else "-c '" + Served.Last + leavingTest + "'"
+	left = Process.RunTool(isWindows then "cmd" else "sh", given, leftSeconds)
+	if left.exitCode is not Process.TimedOutExitCode
+		return Error("ClientNotEnded: " + left.exitCode + " " + left.Output + left.error)
+	Process.Wait(workSeconds - 1)
+	if File(wentOn).Exists
+		return Error("ServerWentOnWithoutClient: " + leavingTest)
 CheckFailed(name Text, tag Text) slow
 	CheckTests.CheckFail(Test(name), RunnerText.OneFailed, tag)
 	alone = CheckTests.RunTests(RunnerText.Test + Folder + "/" + name + strictUnit, CheckTests.Alone)

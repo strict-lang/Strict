@@ -8,6 +8,7 @@
 #ifndef _WIN32
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
 #endif
 #include "strict.h"
 #ifdef _WIN32
@@ -379,6 +380,85 @@ STRICT_EXPORT double Socket_Close(double self, double socket)
 	if (handle_of(socket) != no_socket)
 		close_socket(handle_of(socket));
 	return 0;
+}
+
+static volatile double watched_client, watched_seconds;
+
+/* A closed connection can be read at once and gives nothing. */
+static int is_gone(socket_handle handle)
+{
+	char byte;
+	if (handle == no_socket || !ready(handle, 0, 0))
+		return 0;
+	int got = (int)recv(handle, &byte, 1, MSG_PEEK);
+	return got == 0 || (got < 0 && !would_block() && !interrupted());
+}
+
+/* Ends the process, with its tools and tests like at the limit of a command, when the watched client stays away. */
+static void watch_client(void)
+{
+	double last = 0, away = 0;
+	for (;;)
+	{
+#ifdef _WIN32
+		Sleep(200);
+#else
+		usleep(200000);
+#endif
+		double client = watched_client;
+		away = client > 0 && client == last && is_gone(handle_of(client)) ? away + 0.2 : 0;
+		last = client;
+		if (away < watched_seconds || away == 0 || client != watched_client)
+			continue;
+		fprintf(stderr, "The client of this request is gone for %g s, the server ends\n", watched_seconds);
+#ifdef _WIN32
+		TerminateProcess(GetCurrentProcess(), 1);
+#else
+		_exit(1);
+#endif
+	}
+}
+
+#ifdef _WIN32
+static INIT_ONCE watching = INIT_ONCE_STATIC_INIT;
+static DWORD WINAPI watcher(void* argument)
+{
+	watch_client();
+	return 0;
+}
+static BOOL CALLBACK start_watcher(PINIT_ONCE once, PVOID argument, PVOID* context)
+{
+	HANDLE thread = CreateThread(0, 65536, watcher, 0, STACK_SIZE_PARAM_IS_A_RESERVATION, 0);
+	return thread && CloseHandle(thread);
+}
+#else
+static pthread_once_t watching = PTHREAD_ONCE_INIT;
+static int is_watching;
+static void* watcher(void* argument)
+{
+	watch_client();
+	return 0;
+}
+static void start_watcher(void)
+{
+	pthread_t thread;
+	is_watching = pthread_create(&thread, 0, watcher, 0) == 0 && pthread_detach(thread) == 0;
+}
+#endif
+
+/* The process works for this client alone: it ends when the client is gone for so many seconds. 0 is no client. */
+STRICT_EXPORT double Socket_EndWithout(double self, double client, double seconds)
+{
+	watched_seconds = seconds;
+	watched_client = client;
+	if (handle_of(client) == no_socket)
+		return 0;
+#ifdef _WIN32
+	return InitOnceExecuteOnce(&watching, start_watcher, 0, 0) ? 0 : strict_fail("WatcherNotStarted");
+#else
+	pthread_once(&watching, start_watcher);
+	return is_watching ? 0 : strict_fail("WatcherNotStarted");
+#endif
 }
 
 static int set_nonblocking(socket_handle handle, int enabled)
