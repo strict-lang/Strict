@@ -95,7 +95,7 @@ Others(found Texts, parts Texts) Text slow
 	constant spelled = InputMark("").Spell("a/B.txt")
 	InputMark("").Others(("a/B.txt", "a/C.txt"), ("l", "a", "*", "", spelled)) is InputMark.Sum("a/C.txt\n")
 	InputMark("").Others(List(Text), ("l", "a", "*", "")) is InputMark.Sum("")
-	constant line = listed + InputMark.Sum(input + "\n") + separator + folder.Lower + "/own.txt"
+	constant line = listed + InputMark.Sum(input + "\n") + separator + InputMark("").Spell(folder) + "/own.txt"
 	isWritten and InputMark("").IsSame(line.Split(separator))
 	own = parts.Slice(bytesPlace, parts.Length - bytesPlace)
 	mutable lines = List(Mutable(Text))
