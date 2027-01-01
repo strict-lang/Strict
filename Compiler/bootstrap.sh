@@ -66,6 +66,8 @@ else
 	fi
 fi
 command -v mlir-opt >/dev/null || sh Tools.sh "$(cd .. && pwd)"
+# sh remembers where it found clang above, from now on the one in Tools comes first
+hash -r
 # the seed is LLVM code already, only the runtime of the current sources is lowered. Bootstrap.mlir declares for it what the seed
 # has. The seed uses values of the runtime, they must be visible to its parts
 { cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } | sed "s/^  llvm.mlir.global internal /  llvm.mlir.global /" > NativeCompiler.$platform.mlir
