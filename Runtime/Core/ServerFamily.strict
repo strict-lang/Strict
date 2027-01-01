@@ -7,11 +7,20 @@ constant maxServeThreads = 16
 constant crowdedSeconds = 900
 constant neededShare = 10
 constant Lowered = " below normal"
+constant unnamed = " ./\\:*?<>|\""
 constant processorsText = "NUMBER_OF_PROCESSORS"
 Name Text
-	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
+	ServerFamily("		").Name is "" and ServerFamily("	8").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
-	variables.Replace("	", "") is "" then "" else "e" + HashCode(variables).number.Absolute
+	ServerFamily("8	").Name.StartsWith("8_e") and ServerFamily("8	").Tester.Name.StartsWith("8_")
+	slot = ServerFamily.Mark(variables.Split("	").First)
+	variables.Replace("	", "") is "" then "" else slot + "e" + HashCode(variables).number.Absolute
+Mark(slot Text) Text
+	ServerFamily.Mark("mine2") is "mine2_" and ServerFamily.Mark("") is "" and ServerFamily.Mark("a/b") is ""
+	for slot
+		if value is in unnamed
+			return ""
+	slot is "" then "" else slot + "_"
 Tester ServerFamily
 	ServerFamily("\t8\t\t1\tx").Tester.variables is "0_test\t8\t\t\tx"
 	ServerFamily("4\t\t\t\t").Tester.variables is "4_test\t\t\t\t"

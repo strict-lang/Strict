@@ -100,11 +100,12 @@ Interrupt(server Resident, port Number) Number
 	mark.Delete
 	logger.Log(Stopped)
 	Ended
-Stop slow
-	Missing.Stop is not Error
-	File(other.Stamped).Write("59994") is not Error and Forwarding(other.root, Nowhere).Stop is not Error
+Stop(slot = Process.Variable(Resident.Settings.First)) slow
+	Missing.Stop("") is not Error
+	File(other.Stamped).Write("59994") is not Error and Forwarding(other.root, Nowhere).Stop("mine") is not Error
+	File(other.Stamped).Exists and Forwarding(other.root, Nowhere).Stop("") is not Error
 	File(other.Stamped).Exists is false
-	ServerStop(root, coordinator).Stop
+	ServerStop(root, coordinator, slot).Stop
 Unserve(server Resident) slow
 	File(other.Stamped).Write("59990") is not Error and Sample.Unserve(other) is not Error
 	File(other.Stamped).Exists is false
