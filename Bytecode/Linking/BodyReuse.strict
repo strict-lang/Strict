@@ -13,6 +13,13 @@ constant typesText = " types)"
 constant ofText = " of "
 constant helloSignature = "Strict/Bytecode/HelloLogger:"
 constant maxAffected = 128
+constant helloRun = TypeEntry("Hello", List(MemberEntry), List(MethodEntry) + MethodEntry.HelloRun)
+constant helloWithRange = TypeEntry(
+	helloRun,
+	methods = List(MethodEntry) + MethodEntry(
+		MethodEntry.HelloRun, instructions = MethodEntry.HelloRun.instructions + Linker.Counted.methods.First.instructions
+	)
+)
 ForMain(source Text) LinkRound slow
 	Sample.ForMain("A.strict").entries.Length is 0
 	if edited.Length is 0 or source is in edited or entries.Length < 2 or entries.Length is not signatures.Length + 1
@@ -26,6 +33,13 @@ ForMain(source Text) LinkRound slow
 OfMain LinkRound slow
 	Sample.OfMain.entries.Length is 0
 	BodyReuse(Sample, edited = List(Text) + "A.strict").OfMain.entries.Length is 0
+	BodyReuse(
+		Linker.Hello,
+		(helloRun, TypeEntry.HelloLogger),
+		List(Text) + "Strict/Bytecode/HelloLogger:",
+		helloWithRange,
+		List(Text) + "./HelloLogger.strict"
+	).OfMain.entries.Length is 0
 	if edited.Length is 0
 		return Linked
 	if linker.SourcePath(linker.main.fullName) is not in edited
@@ -34,10 +48,11 @@ OfMain LinkRound slow
 	completed = MethodAlignment(
 		priorMain, linker.Complete(entries, LinkRound(linker, entries, signatures).Targets.Unique).First
 	).Align
-	linked = Fits(priorMain, completed) then BodyReuse(
+	dropped = (priorMain.UsedTypes - completed.UsedTypes).Length > 0
+	linked = dropped is false and Fits(priorMain, completed) then BodyReuse(
 		value, entries = (List(TypeEntry) + completed) + entries.Slice(1, entries.Length - 1), priorMain = completed
 	).Linked else Empty
-	round = linked.entries.Length > 0 or priorMain.members is not completed.members then linked else OfAffected
+	round = dropped or linked.entries.Length > 0 or priorMain.members is not completed.members then linked else OfAffected
 	Phases.Report("Frontend / kept link with main file (" + round.entries.Length + typesText, started)
 	LinkRound(round, checked = round.entries.Length > 0 then (round.checked + edited).Unique else List(Text))
 OfAffected LinkRound slow
@@ -153,11 +168,14 @@ Pick(prepared Linker, signature Text, name Text, compiled TypeEntry) TypeEntry s
 FitsMain(entry TypeEntry, last TypeEntry) Boolean
 	Sample.FitsMain(Linker.Go, Linker.Go)
 	Sample.FitsMain(Linker.Counted, Linker.Go) is false
+	Sample.FitsMain(helloRun, helloWithRange) is false
 	if entry.Name is not last.Name or entry.members is not last.members
 		return false
 	if (FrontProfile.Names(entry.methods) - FrontProfile.Names(last.methods)).Length > 0
 		return false
-	(entry.Invoked - last.Invoked).Length is 0 and (entry.UsedTypes - last.UsedTypes).Length is 0
+	if (entry.Invoked - last.Invoked).Length > 0 or (entry.UsedTypes - last.UsedTypes).Length > 0
+		return false
+	(last.UsedTypes - entry.UsedTypes).Length is 0
 Fits(prior TypeEntry, next TypeEntry) Boolean
 	Sample.Fits(Linker.Go, Linker.Go)
 	Sample.Fits(Linker.Go, Linker.Counted) is false
