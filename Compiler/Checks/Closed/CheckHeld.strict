@@ -37,6 +37,8 @@ constant reached = "Error: LimitReached, more than 3 GB or "
 constant outside = "Error: LimitReached, a memory limit set outside of strict is reached before its own of 3 GB"
 constant hint = ", set STRICT_MEMORY to more GB (0 turns it off)"
 constant refused = "Error: NestedTests, "
+constant moreBytes = "\nRefused were "
+constant oneProgram = "\nRefused was the program "
 Run Number
 	folder = "obj/output/HeldCheck" + 1000000.Random.Floor
 	Directory.Create(folder)
@@ -71,7 +73,7 @@ Command(file Text, name Text) Text slow
 	line = "\"" + CheckTests.Tool + "\" " + kind + file + added
 	isWindows then "/c set " + setting.Replace(" ", "&& set ") + "&& " + line else "-c '" + setting + " " + line + "'"
 Differ(results List(ProcessResult)) Texts
-	CheckHeld.Differ(List(ProcessResult) + ProcessResult(1, reached + "strict run a" + hint)).Length is 0
+	CheckHeld.Differ(List(ProcessResult) + ProcessResult(1, reached + "strict run a" + hint + moreBytes)).Length is 0
 	CheckHeld.Differ(List(ProcessResult) + ProcessResult(1, "Error: OutOfMemory")).Length is 1
 	for results
 		if IsRight(Names(index), value) is false
@@ -83,7 +85,8 @@ IsRight(name Text, result ProcessResult) Boolean
 	CheckHeld.IsRight(detached, ProcessResult(0, "took 80 held by 1 GB.")) is false
 	CheckHeld.IsRight(bounded, ProcessResult(0, outside))
 	CheckHeld.IsRight(bounded, ProcessResult(0, reached)) is (isWindows is false)
-	CheckHeld.IsRight(gathered, ProcessResult(0, reached)) and CheckHeld.IsRight(crowded, ProcessResult(1, reached))
+	CheckHeld.IsRight(gathered, ProcessResult(0, reached))
+	CheckHeld.IsRight(crowded, ProcessResult(1, reached + oneProgram))
 	CheckHeld.IsRight(gathered, ProcessResult(0, reached + reached)) is (isWindows is false)
 	if name is in (finished, detached)
 		return result.exitCode is 0 and "held by ." is in result.Output
@@ -92,4 +95,5 @@ IsRight(name Text, result ProcessResult) Boolean
 	if name is in lent
 		return name is bounded then outside is in result.Output else result.Output.Split("LimitReached").Length is 2
 	told = result.exitCode is 0 then "" else result.Output
-	name is nestedName then refused is in told else reached is in told and (name is crowded or hint is in told)
+	isNamed = (name is crowded then oneProgram else moreBytes) is in told.Replace("\r", "")
+	name is nestedName then refused is in told else isNamed and reached is in told and (name is crowded or hint is in told)

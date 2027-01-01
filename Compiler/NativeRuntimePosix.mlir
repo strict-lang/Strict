@@ -57,6 +57,13 @@
     llvm.store %bytes, %limitSlot : i64, !llvm.ptr
     return
   }
+  // what was refused, as the line after the one with the limit
+  llvm.mlir.global internal constant @strict_details_format("Refused were %lld bytes more\00") : !llvm.array<29 x i8>
+  func.func private @strict_held_details(%bytes: i64, %text: !llvm.ptr, %size: i64) {
+    %format = llvm.mlir.addressof @strict_details_format : !llvm.ptr
+    %written = llvm.call @snprintf(%text, %size, %format, %bytes) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, i64) -> i32
+    return
+  }
   // whether a limit set outside of strict refused the bytes: only a Windows job tells it
   func.func private @strict_held_outside(%bytes: i64) -> i1 {
     %no = arith.constant false

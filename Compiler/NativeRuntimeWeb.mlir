@@ -625,6 +625,11 @@
   func.func private @strict_heap_held(%bytes: i64) {
     return
   }
+  func.func private @strict_held_details(%bytes: i64, %text: !llvm.ptr, %size: i64) {
+    %end = arith.constant 0 : i8
+    llvm.store %end, %text : i8, !llvm.ptr
+    return
+  }
   // whether a limit set outside of strict refused the bytes: only a Windows job tells it
   func.func private @strict_held_outside(%bytes: i64) -> i1 {
     %no = arith.constant false

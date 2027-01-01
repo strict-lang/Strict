@@ -2333,6 +2333,45 @@
     %changed = llvm.call @_putenv_s(%name, %text) : (!llvm.ptr, !llvm.ptr) -> i32
     return
   }
+  llvm.func @GetCommandLineA() -> !llvm.ptr
+  llvm.mlir.global internal @strict_start_refused(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_refused_bytes("Refused were %lld bytes more, %d programs used %lld MB at most\00") : !llvm.array<63 x i8>
+  llvm.mlir.global internal constant @strict_refused_program("Refused was the program %.400s, started by %.400s while %d programs ran\00") : !llvm.array<72 x i8>
+  // what was refused, as the line after the one with the limit: bytes or one more program, and what the job holds
+  func.func private @strict_held_details(%bytes: i64, %text: !llvm.ptr, %size: i64) {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none = arith.constant 0 : i32
+    %zero = arith.constant 0 : i64
+    %jobSize = arith.constant 144 : i64
+    %extendedSize = arith.constant 144 : i32
+    %accountingSize = arith.constant 48 : i32
+    %accounting = arith.constant 1 : i32
+    %extendedLimits = arith.constant 9 : i32
+    %job = llvm.alloca %jobSize x i8 {alignment = 16 : i64} : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%job, %none, %jobSize) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %counted = llvm.call @QueryInformationJobObject(%null, %accounting, %job, %accountingSize, %null) : (!llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    %activeSlot = llvm.getelementptr %job[40] : (!llvm.ptr) -> !llvm.ptr, i8
+    %active = llvm.load %activeSlot : !llvm.ptr -> i32
+    %read = llvm.call @QueryInformationJobObject(%null, %extendedLimits, %job, %extendedSize, %null) : (!llvm.ptr, i32, !llvm.ptr, i32, !llvm.ptr) -> i32
+    %peakSlot = llvm.getelementptr %job[136] : (!llvm.ptr) -> !llvm.ptr, i8
+    %peak = llvm.load %peakSlot : !llvm.ptr -> i64
+    %twenty = arith.constant 20 : i64
+    %megabytes = arith.shrui %peak, %twenty : i64
+    %isProgram = arith.cmpi eq, %bytes, %zero : i64
+    cf.cond_br %isProgram, ^program, ^memory
+  ^memory:
+    %byteFormat = llvm.mlir.addressof @strict_refused_bytes : !llvm.ptr
+    %told = llvm.call @snprintf(%text, %size, %byteFormat, %bytes, %active, %megabytes) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, i64, i32, i64) -> i32
+    return
+  ^program:
+    %startedSlot = llvm.mlir.addressof @strict_start_refused : !llvm.ptr
+    %startedBits = llvm.load %startedSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %started = llvm.inttoptr %startedBits : i64 to !llvm.ptr
+    %own = llvm.call @GetCommandLineA() : () -> !llvm.ptr
+    %programFormat = llvm.mlir.addressof @strict_refused_program : !llvm.ptr
+    %named = llvm.call @snprintf(%text, %size, %programFormat, %started, %own, %active) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
+    return
+  }
   // whether a limit set outside of strict refused the bytes: the most its own job ever used and they are below its limit
   func.func private @strict_held_outside(%bytes: i64) -> i1 {
     %null = llvm.mlir.zero : !llvm.ptr
@@ -2517,7 +2556,7 @@
     return %isHeld : i1
   }
   // a process the system did not start because its job is full (ERROR_NOT_ENOUGH_QUOTA)
-  func.func private @strict_start_checked(%started: i32) {
+  func.func private @strict_start_checked(%started: i32, %command: !llvm.ptr) {
     %none = arith.constant 0 : i32
     %full = arith.constant 1816 : i32
     %error = llvm.call @GetLastError() : () -> i32
@@ -2527,6 +2566,9 @@
     cf.cond_br %isRefused, ^refused, ^done
   ^refused:
     %noBytes = arith.constant 0 : i64
+    %commandBits = llvm.ptrtoint %command : !llvm.ptr to i64
+    %commandSlot = llvm.mlir.addressof @strict_start_refused : !llvm.ptr
+    llvm.store %commandBits, %commandSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     func.call @strict_held_refused(%noBytes) : (i64) -> ()
     cf.br ^done
   ^done:
@@ -2657,7 +2699,7 @@
     %inherit = arith.extui %hasHandles : i1 to i32
     %extended = arith.constant 524288 : i32
     %started = llvm.call @CreateProcessA(%null, %command, %null, %null, %inherit, %extended, %null, %folder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    func.call @strict_start_checked(%started) : (i32) -> ()
+    func.call @strict_start_checked(%started, %command) : (i32, !llvm.ptr) -> ()
     llvm.call @DeleteProcThreadAttributeList(%attributes) : (!llvm.ptr) -> ()
     return %started : i32
   }
@@ -2803,7 +2845,7 @@
     cf.cond_br %awayFailed, ^inJob, ^running
   ^inJob:
     %started = llvm.call @CreateProcessA(%null, %commandText, %null, %null, %noInherit, %hidden, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    func.call @strict_start_checked(%started) : (i32) -> ()
+    func.call @strict_start_checked(%started, %commandText) : (i32, !llvm.ptr) -> ()
     %failed = arith.cmpi eq, %started, %noInherit : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:

@@ -2259,6 +2259,7 @@
   ^done(%result: i64):
     return %result : i64
   }
+  llvm.mlir.global internal constant @strict_held_line("%s\0A\00") : !llvm.array<4 x i8>
   // whether the limit is why the system refused bytes: it still has them, and the process did not give up more itself
   // (strict_confined has its own limit). Then the line is told, to the caller of a served request too
   func.func private @strict_held_told(%bytes: i64) -> i1 {
@@ -2288,15 +2289,21 @@
     %isOutside = func.call @strict_held_outside(%bytes) : (i64) -> i1
     %formatLengths = arith.select %isOutside, %outsideLengths, %ownLengths : !llvm.ptr
     %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %line = llvm.mlir.addressof @strict_held_line : !llvm.ptr
+    %detailSize = arith.constant 1024 : i64
+    %details = llvm.alloca %detailSize x i8 : (i64) -> !llvm.ptr
+    func.call @strict_held_details(%bytes, %details, %detailSize) : (i64, !llvm.ptr, i64) -> ()
     %outputSlot = llvm.mlir.addressof @strict_command_output : !llvm.ptr
     %output = llvm.load %outputSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %isSocket = arith.cmpi sgt, %output, %none : i64
     cf.cond_br %isSocket, ^socket, ^console
   ^socket:
     func.call @strict_log_handle(%output, %format, %held) : (i64, !llvm.ptr, !llvm.ptr) -> ()
+    func.call @strict_log_handle(%output, %line, %details) : (i64, !llvm.ptr, !llvm.ptr) -> ()
     cf.br ^told
   ^console:
     %printed = llvm.call @printf(%format, %held) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    %added = llvm.call @printf(%line, %details) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
     cf.br ^told
   ^told:
     return %true : i1
