@@ -15,14 +15,6 @@ constant writer = "TextWriter.strict"
 constant logged = OwnChanges(FileCompiler.Logging, changed = List(Text) + writer, tracked = ("Logger.strict", writer, "Text.strict"))
 constant native = "/native/"
 constant source = ".strict"
-constant reachName = "/pending.reach"
-constant unprovenName = "/pending.unproven"
-constant sweepLock = "/pending.lock"
-constant sweepSeparator = "|"
-constant sweepMissing = "?"
-constant sweepWait = 30
-constant sweepPoll = 0.02
-constant sweepFolder = "obj/output/PendingSweep"
 Of(stale Texts) Texts slow
 	OwnChanges(List(Text)).Of(List(Text)).Length is 0
 	current = stale.Length is 0 or tracked.Length > 0 then value else Current
@@ -106,85 +98,3 @@ Told Text
 	more = data.Length is 1 then "" else " and " + (data.Length - 1) + " more"
 	names = Text.Combine(Projects, ", ").Replace("./", "")
 	", the files of " + names + " were tested because " + data.First + more + " changed"
-HasPending(notes = OpenTest.Folder) Boolean
-	OwnChanges.HasPending("obj/output/NoSweep") is false
-	File(notes + reachName).Exists or File(notes + unprovenName).Exists
-SaveReach(baseRoot Text, edited Texts, allFiles Texts, known Texts) slow
-	Directory.Create(sweepFolder) is not Error and OwnChanges(target = sweepFolder).SaveReach(
-		".", List(Text), List(Text), List(Text)
-	) is not Error
-	OwnChanges(target = sweepFolder).SaveReach(
-		".", List(Text) + "A.strict", List(Text) + "A.strict", List(Text)
-	) is not Error and File(sweepFolder + reachName).Delete is not Error
-	if edited.Length is 0 or allFiles.Length is 0
-		return
-	ignore(Directory.Create(target))
-	prior = File(target + reachName).Exists then File(target + reachName).ReadLines else List(Text)
-	kept = prior.Length > 2 and prior(2) is not "" then prior(2).Split(sweepSeparator) else List(Text)
-	lines = (
-		baseRoot,
-		Text.Combine(known, sweepSeparator),
-		Text.Combine((kept + edited).Unique, sweepSeparator),
-		Text.Combine(allFiles, sweepSeparator)
-	)
-	ignore(File(target + reachName).Write(lines))
-SaveUnproven(path Text, baseRoot Text, allFiles Texts, known Texts) slow
-	Directory.Create(sweepFolder) is not Error and OwnChanges(target = sweepFolder).SaveUnproven(
-		"A.strict", ".", List(Text) + "A.strict", List(Text)
-	) is not Error and File(sweepFolder + unprovenName).Delete is not Error
-	ignore(Directory.Create(target))
-	list = allFiles.Length > 0 then Text.Combine(allFiles, sweepSeparator) else sweepMissing
-	lines = (path, baseRoot, Text.Combine(known, sweepSeparator), list)
-	ignore(File(target + unprovenName).Write(lines))
-ExpandPending(notes = OpenTest.Folder) slow
-	OwnChanges.ExpandPending("obj/output/NoSweep") is not Error
-	if HasPending(notes) is false
-		return
-	lock = File(notes + sweepLock)
-	if lock.IsLocked is false
-		WaitForLock(notes, lock)
-		return
-	ExpandReach(notes)
-	ExpandUnproven(notes)
-	ignore(lock.Delete)
-WaitForLock(notes Text, lock File) slow
-	OwnChanges.WaitForLock(sweepFolder, File(sweepFolder + "/MissingLock")) is not Error
-	deadline = Process.Elapsed + sweepWait
-	for as long as HasPending(notes) and lock.Exists and lock.IsLocked is false and Process.Elapsed < deadline
-		Process.Wait(sweepPoll)
-	ignore(lock.Delete)
-ExpandReach(notes Text) slow
-	OwnChanges.ExpandReach(sweepFolder) is not Error
-	lines = File(notes + reachName).Exists then File(notes + reachName).ReadLines else List(Text)
-	if lines.Length >= 4 and lines(2) is not "" and lines(3) is not ""
-		paths = lines(3).Split(sweepSeparator)
-		users = EditedUsers(paths, lines(2).Split(sweepSeparator), lines(0))
-		known = lines(1) is "" then List(Text) else lines(1).Split(sweepSeparator)
-		MarkPending(notes, (users.All + UserTests.Reach(users)).Unique - known, paths)
-	ignore(File(notes + reachName).Delete)
-ExpandUnproven(notes Text) slow
-	OwnChanges.ExpandUnproven(sweepFolder) is not Error
-	lines = File(notes + unprovenName).Exists then File(notes + unprovenName).ReadLines else List(Text)
-	if lines.Length < 4 or lines(3) is ""
-		return
-	paths = lines(3) is sweepMissing then SourceFiles(lines(1)).Of(
-		FileCompiler.Normalize(lines(0))
-	) else lines(3).Split(sweepSeparator)
-	helper = EditedUsers(List(Text), List(Text), lines(1))
-	checked = Directory.Exists(lines(0)) then lines(0) else Path(lines(0)).PathOnly.text
-	known = lines(2) is "" then List(Text) else lines(2).Split(sweepSeparator)
-	mutable own = List(Mutable(Text))
-	for paths
-		if value.EndsWith(source) and helper.IsOwn(value) and value is not in known
-			own.Add(value)
-	MarkPending(notes, OwnChanges(own, lines(1), checked is "" then "." else checked).Of(own), paths, notes + unprovenName)
-MarkPending(notes Text, candidates Texts, allFiles Texts, pendingFile = "") slow
-	OwnChanges.MarkPending("obj/output/NoSweep", List(Text), List(Text)) is not Error
-	if candidates.Length > 0
-		named = candidates.Length <= 1 then NamedFiles.None else NamedFiles.Of(allFiles).Stamped(
-			candidates, Dictionary(Text, Number)
-		)
-		for Execute.Stale(candidates, true, named)
-			OpenTest(value, folder = notes).Add(List(Text))
-	if pendingFile is not ""
-		ignore(File(pendingFile).Delete)
