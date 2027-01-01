@@ -8,7 +8,8 @@ constant isStale = Directory.Create(stale) is not Error
 constant HasStale = isStale and File(stale + "/WebContent.txt").Write("skip Content/Gone") is not Error
 constant Asking = WebBuild(Toolchain(Toolchain.OnWindows, isWeb = true, emitted = "func.call @Window_IsContentReady(%a, %b)"))
 constant Breaking = WebBuild(Toolchain(Platform.Current, ".", List(Text) + unbuilt, true))
-constant Options = " -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=16MB -sASYNCIFY -sASYNCIFY_STACK_SIZE=1048576 -sEXPORTED_RUNTIME_METHODS=callMain -g0 -Wl,--fatal-warnings -Wno-override-module"
+constant growing = " -sALLOW_MEMORY_GROWTH -sMEMORY_GROWTH_GEOMETRIC_STEP=0.1 -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB"
+constant Options = growing + " -sSTACK_SIZE=16MB -sASYNCIFY -sASYNCIFY_STACK_SIZE=1048576 -sEXPORTED_RUNTIME_METHODS=callMain -g0 -Wl,--fatal-warnings -Wno-override-module"
 constant unpaused = " -sASYNCIFY_REMOVE=fflush,fclose,fwrite,fputc,fgetc,iprintf,snprintf,printf_core,pop_arg,fmt_fp,__vfprintf_internal,__small_printf,__fwritex,__overflow,__uflow,__shgetc"
 constant Compiled = " -O1 -g0"
 constant Target = " -target wasm32-unknown-emscripten -fignore-exceptions -Wno-override-module"
