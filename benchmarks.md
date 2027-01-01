@@ -559,6 +559,23 @@ AiServer used STRICT_SERVER=0 and STRICT_BUILD_PROFILE=1 unless specified. Each 
 
 ## Native code generation, memory and collections
 
+### 2027-01-01
+
+- Web: garbage is collected at safe places (`aea3c1dfd`) and the code for the graphics card stays out of a program that does not ask for it (`446280b71`). Torins Defense, level 10 with 20 plasma towers, 600 frames in headless Chrome without the card, all four versions side by side, each pinned to 16 threads of its own, four rounds with changed places (spread of one version 1.5 %):
+
+  | Version | Processor time a frame | Stack scans in 800 frames | Memory of the page | `.wasm` with names (gz) |
+  |---|---|---|---|---|
+  | before | `8.72 ms` | 5338 | 412 MB | 9.84 MB (2.68) |
+  | safe places | `7.97 ms` (`-10 %`, 8 to 12) | 1608 | 382 MB | 9.53 MB (2.61) |
+  | and no code for the card | `6.57 ms` (`-25 %`, 24 to 26) | 1608 | 379 MB | 7.52 MB (2.06) |
+  | and no Asyncify in functions that cannot wait (not built) | `6.54 ms` (`-25 %`, 24 to 27) | 1608 | 379 MB | 7.25 MB (1.97) |
+
+- Unpinned runs of the same page jump between 3.3 and 5.5 ms a frame, one after the other they showed 25 % for the last row, which is nothing when they run side by side. Measure web versions side by side on cores of their own.
+- Longest frame in 3500 frames 62 ms (before 66), 201 frames over 12 ms (before 203). The smallest page memory in which level 10 runs 3500 frames is about 334 MB (before about 315).
+- The frames of about 50 ms (29 of 300 profiled in the new version, as many over 12 ms as before) are not garbage collection: 44 ms of each is `glGetError` in `NativeDraw_CacheQuads` (DeltaEngine `Frameworks/native/Render.c:1316`), which waits until everything is drawn, here by the processor because Chrome runs without the card.
+- Rocket Commander with both changes: release `.wasm` 4.74 instead of 6.26 MB (gz 1.31 instead of 1.74). `FlyAllWeb.mjs --short --use-easy` passes with old and new: defeat, missions 1 and 2 to victory, parts of 3 and 4, reload. Its page grows to 398 instead of 360 MB when the browser gives freely (the 32 MB asked for early meet a step of 20 % of emscripten). Both end at a limit of 320 MB and both run at 344, there the new one stays at 332.
+- Serial loops on the web instead of shared ones made a second program 25 % slower, because every large dead list then asked for a scan of the stack. Dropped.
+
 ### 2026-12-24
 
 - `+` on 32 bit members rounds like `-` (`RoundCast.IsSound`: no operand can hold an Error, so the compare and blend of `strict_single` are left out), `VecBench` (position + forward - backward, 1 million steps, release, 8 alternating pairs): `6.71 -> 2.96 ms`, same total.
