@@ -28,6 +28,8 @@ Run
 	logger.Log("Hello Strict")
 ```
 
+`strict build` is finished before its tests are: they run in the background, `strict test --last` shows their result, and a release such as `strict build Hello.strict windows` is refused while one is red.
+
 ## Standard library
 
 Base types such as Number, Text, List, Dictionary, File and Error are available everywhere.
