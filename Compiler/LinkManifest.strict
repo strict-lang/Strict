@@ -14,10 +14,14 @@ Manifest(executable Text, inputs Texts, linked = "") Text slow
 	objects = tools.builtNatives.Length > 0 then tools.builtNatives else (
 		tools.natives.Length is 0 then List(Text) else sources.Build(tools.platform, tools.root, tools.cpu)
 	)
-	head = tools.cpu + "\t" + tools.isReleased + tools.IsWhole + "\t" + tools.Importing(base)
 	exe = File(linked is "" then executable else linked)
 	delivered = executable + "=" + (exe.Exists then exe.Modified to Text + ":" + exe.Length to Text else "missing")
-	Text.Combine((List(Text) + head + delivered) + Stamps(inputs, true) + Stamps(objects, false), "\n")
+	Text.Combine((List(Text) + Head + delivered) + Stamps(inputs, true) + Stamps(objects, false), "\n")
+Head(isNamed = LldLink.Host.IsSymbols) Text slow
+	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Head(true) is not LinkManifest(
+		"obj/output/Missing", Toolchain.OnWindows
+	).Head(false)
+	tools.cpu + "\t" + tools.isReleased + tools.IsWhole + isNamed + "\t" + tools.Importing(base)
 Stamps(paths Texts, isContent Boolean) Texts
 	LinkManifest("obj/output/Missing", Toolchain.OnWindows).Stamps(
 		List(Text) + "obj/output/Missing.exe",
