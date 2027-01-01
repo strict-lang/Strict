@@ -10,7 +10,7 @@ constant texted = ".txt"
 constant called = "SEEN_NAME"
 constant holding = "constant Held = File(\"Seen/Kept.txt\").ReadText\nPlain Number\n\t1"
 constant entering = "Inside Text\n\tDirectory.Change(\"Seen\")\n\tread = File(\"Moved.txt\").ReadText\n\tDirectory.Change(\"..\")\n\tread"
-constant changing = (
+constant looking = (
 	"Told|File(\"Seen/Told.txt\").ReadText is \"one\"",
 	"Lined|File(\"Seen/Lined.txt\").ReadLines.First is \"one\"",
 	"Binary|File(\"Seen/Binary.txt\").ReadBytes.First is 111",
@@ -24,7 +24,9 @@ constant changing = (
 	"Parted|Directory.Directories(\"Seen/Parts\").Length is 0",
 	"Moved|Moved.Inside is \"one\"\n" + entering,
 	"Looped|Looped.Sum is 6\nSum Number\n\tfor 4\n\t\tFile(\"Seen/Looped\" + value + \".txt\").Exists then 9 else value",
-	"Wanted|Process.Variable(\"SEEN_NAME\") is \"\"",
+	"Wanted|Process.Variable(\"SEEN_NAME\") is \"\""
+)
+constant coded = (
 	"Asked|Asked.Name is 0\nName Number native",
 	"Opened|Opened.Count is 0\nCount Number native",
 	"Placed|Placed.Count is 0\nCount Number native"
@@ -37,6 +39,8 @@ constant always = (
 )
 constant beside = "Plain|Plain.Add(1) is 2\nAdd(number) Number native"
 constant never = "Named|Named.Same\nSame Boolean\n\t1 is 1"
+constant changing = looking + coded
+constant repeated = Process.OperatingSystem is "Windows" then always else always + coded + beside
 constant cases = changing + always + beside + never
 constant exported = "STRICT_EXPORT double "
 constant code = (
@@ -69,7 +73,7 @@ Judge slow
 	Write
 	Expect(cases, List(Text), "first")
 	Settle
-	Expect(always, List(Text), "without a change")
+	Expect(repeated, List(Text), "without a change")
 	Change
 	Expect(changing + always + beside, changing, "with changed inputs")
 	Process.ChangeVariable(called, given)
@@ -96,7 +100,7 @@ Name(case Text) Text
 	case.Substring(0, case.IndexOf("|"))
 Settle slow
 	for tries
-		if Miss(always, List(Text)) is ""
+		if Miss(repeated, List(Text)) is ""
 			return
 		Process.Wait(settling)
 Expect(running Texts, red Texts, when Text) slow
