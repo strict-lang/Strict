@@ -166,6 +166,41 @@ Native execution alone was 6 to 24 times faster. This excludes 1.3 to 3.9 s of c
 
 ## Rivals comparison
 
+### 2027-01-01
+
+AiServer (AMD Ryzen Threadripper 3990X 64C/128T), WSL2 Ubuntu 24.04, niceness 10, no graphics card. Strict `fcbd84b4` (`b5424a2c4`, release builds for Linux), Blood `0.0.23` and Rust `1.101.0` with the release builds of 2026-12-28. All three read the same input files and wrote the same result (SHA-256 of the output) in every case. The streams of `1a` differ in length (88,239 / 54,003 / 56,866 bytes) and unpack to the same input.
+
+Median ms (lowest-highest) of 10 runs by turns Strict, Blood, Rust, Rust, Blood, Strict, of 6 runs for `9b` with one thread. In process is one pass after one warm pass, whole process is one start with one pass. Blood starts inside `bwrap`, which costs it 15 to 20 ms of the whole process. The best median is bold, the last two columns compare Strict in process (`10c` and `12` whole process). Other work (up to 16 threads each) ran beside all runs: the times of all three are 1.2 to 2 times those of 2026-12-28, so compare only within this table. * = a spread of more than half the median, these are measured again on a quiet machine.
+
+| Case | Threads | Strict in process | Blood in process | Rust in process | Strict whole | Blood whole | Rust whole | Strict to Blood | Strict to Rust |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| 1a deflate-enc, 256 KB * | 1 | 68.58 (58.10-72.94) | **5.36 (4.57-7.74)** | 17.72 (15.10-21.51) | 66.09 (58.53-83.36) | **21.89 (19.33-26.56)** | 22.01 (21.23-24.49) | 12.8 x slower | 3.9 x slower |
+| 1b deflate-dec, 256 KB * | 1 | 10.47 (9.72-14.60) | **0.22 (0.19-0.35)** | 0.93 (0.76-1.21) | 16.84 (14.86-22.27) | 16.12 (13.89-20.69) | **3.97 (3.17-4.85)** | 47.8 x slower | 11.3 x slower |
+| 2a crc32, 4 MB * | 1 | 14.99 (13.29-15.63) | **0.35 (0.32-0.54)** | **0.35 (0.32-0.56)** | 62.69 (51.83-104.86) | 21.30 (19.93-29.72) | **7.37 (5.95-8.26)** | 43.0 x slower | 43.0 x slower |
+| 2b sha256, 32 MB | 1 | 31.76 (26.97-34.81) | 31.22 (27.77-34.90) | **29.72 (26.35-37.35)** | **31.56 (28.89-33.44)** | 77.31 (58.80-95.07) | 33.44 (27.08-40.64) | equal | 1.1 x slower |
+| 3 ndjson, 25,000 lines * | 1 | 132 (104-158) | **3.53 (2.83-5.67)** | 9.77 (6.18-15.62) | 154 (138-179) | 26.08 (24.00-29.65) | **16.86 (12.99-21.15)** | 37.5 x slower | 13.5 x slower |
+| 4 csv, 25,000 x 8 * | 1 | 44.56 (40.57-53.31) | **6.86 (5.82-14.20)** | 22.34 (19.31-32.08) | 46.92 (42.49-51.14) | **24.53 (20.26-28.15)** | 26.32 (23.60-42.23) | 6.5 x slower | 2.0 x slower |
+| 5 regex, 100,000 lines | 1 | 83.31 (67.47-106.27) | 27.28 (25.07-32.73) | **13.47 (10.18-14.74)** | 99.42 (85.97-132.08) | 71.80 (61.93-88.17) | **29.29 (25.95-33.92)** | 3.1 x slower | 6.2 x slower |
+| 6a sort numbers, 100,000 * | 1 | 5.27 (4.46-9.63) | 11.54 (8.97-17.23) | **5.18 (4.14-10.32)** | 26.68 (23.49-36.58) | 34.49 (30.20-54.14) | **12.50 (11.04-19.05)** | 2.2 x faster | equal |
+| 6b sort words, 50,000 * | 1 | 16.76 (15.76-22.00) | **12.08 (10.42-13.33)** | 17.27 (16.48-18.57) | 24.39 (22.64-30.80) | 30.10 (27.89-57.18) | **21.02 (19.94-24.18)** | 1.4 x slower | equal |
+| 7 stations, 250,000 rows * | 1 | 116 (88-143) | 38.59 (32.86-42.80) | **20.00 (17.95-22.00)** | 154 (128-207) | 82.29 (61.93-123.99) | **39.96 (37.27-48.37)** | 3.0 x slower | 5.8 x slower |
+| 8a loops, 10 million * | 1 | 31.92 (28.59-95.36) | 44.95 (38.15-53.80) | **31.68 (28.36-55.52)** | 185 (139-312) | 101 (93-165) | **64.97 (61.20-89.69)** | 1.4 x faster | equal |
+| 8b loops, 10 million * | 16 | **4.48 (4.05-8.67)** | 36.23 (33.30-43.25) | 9.60 (6.78-11.95) | **21.98 (18.24-30.31)** | 89.39 (79.77-138.89) | 43.57 (39.50-52.98) | 8.1 x faster | 2.1 x faster |
+| 9a matmul 512 * | 1 | 38.74 (33.76-52.73) | 629 (537-725) | **33.80 (31.53-37.41)** | 50.16 (34.03-60.70) | 612 (523-686) | **41.16 (34.88-66.64)** | 16.2 x faster | 1.1 x slower |
+| 9b matmul 1024 | 1 | 316 (308-347) | 5795 (5693-6697) | **257 (244-301)** | 353 (298-369) | 6202 (5653-7122) | **304 (269-352)** | 18.4 x faster | 1.2 x slower |
+| 9b matmul 1024 * | 16 | **18.88 (17.57-22.70)** | 20.11 (18.01-25.96) | 24.56 (19.19-30.12) | **36.06 (30.21-39.32)** | 60.45 (52.74-78.98) | 42.41 (33.88-57.79) | 1.1 x faster | 1.3 x faster |
+| 10a blur 1024x512 | 1 | **58.96 (53.57-64.28)** | 175 (147-190) | 185 (173-206) | **85.16 (76.01-103.63)** | 210 (175-232) | 204 (175-229) | 3.0 x faster | 3.1 x faster |
+| 10b blur 1024x512 * | 16 | **4.23 (3.74-5.28)** | 11.49 (9.09-13.26) | 10.77 (8.43-13.09) | **15.06 (13.43-20.45)** | 38.51 (31.71-53.41) | 21.64 (17.80-23.79) | 2.7 x faster | 2.5 x faster |
+| 10c blur 4096x2048 | 16 | - | - | - | **148 (133-187)** | 289 (256-356) | 229 (196-285) | 1.9 x faster | 1.5 x faster |
+| 12 hello * | 1 | - | - | - | **2.49 (2.13-3.00)** | 16.22 (14.06-23.90) | 3.10 (2.65-7.77) | not comparable (bwrap) | 1.2 x faster |
+
+- `11` wasm (Node, one thread, 12 runs, same CRC, lengths and sum): Strict 8.02 (6.60-10.1), Blood 0.44 (0.39-0.63), Rust 0.49 (0.43-1.10) ms per pass, Strict is 18 and 17 times slower. Packed size 143.6 KB and 31.5 KB JavaScript / 90.2 / 52.0 KB.
+- Stripped size in KB (Strict / Blood / Rust): deflate 437 / 365 / 379, crc and sha 176 / 180 / 359, ndjson 1215 / 189 / 388, csv 1148 / 201 / 338, regex 498 / 785 / 1683, sort 1153 / 183 / 339, stations 1166 / 220 / 355, loops 273 / 426 / 360, matmul 411 / 429 / 366, blur 524 / 457 / 372, hello 1033 / 80 / 282.
+- Strict against its programs of 2026-12-26 (`/root/rivals/strict-linux`), by turns, 7 to 20 pairs, in process: stations 33 times faster, regex 35, crc32 8, deflate-dec 3.7, matmul 512 2.6, matmul 1024 with 16 threads 1.6, blur 4096x2048 1.3. Csv and ndjson 5% faster, both sorts, loops with one thread and blur with one thread the same within 1%. **Slower: deflate-enc by 14%** (20 pairs, half of them between -2% and +38%), sha256 by 6% within the noise. Loops and blur with 16 threads scatter too much to tell.
+- Highest memory in MB where it is above the 10 MB floor of this measurement (Strict / Blood / Rust): crc32 41 / 10 / 10, sha256 10 / 34 / 10, ndjson 23 / 10 / 10, regex 13 / 24 / 12, stations 17 / 17 / 11, loops 157 / 78 / 78 (16 threads 154 / 79 / 72), matmul 1024 32 / 14 / 14 (16 threads 28 / 14 / 11), blur 4096x2048 122 / 90 / 90.
+- **Strict is slower by 5% at counting text keys** in a dictionary than with `ff6d1ed36` (47.9 instead of 45.3 ms, 180,000 rows, 3000 keys of 12 characters, Windows, 2026-12-31, two series of 128 and 288 runs).
+- Not measured again: the Windows programs, the crc32 table twin, matmul on the graphics card and the build times.
+
 ### 2026-12-28
 
 AiServer (AMD Ryzen Threadripper 3990X 64C/128T Zen 2, 128 GB RAM with `> 27 GB` free throughout, NVIDIA GeForce RTX 4090 24 GB VRAM), WSL2 Ubuntu 24.04 Linux `6.6.87.2` (`x86-64-v3`, `nice -n 10`, 8 GB cgroup) and Windows x64 (`BelowNormal`, 8 GB Job Object). Every runtime cell is the median of `4` interleaved runs (`lib` = in-process ms/pass after 1 warmup; `proc` = single-shot whole-process wall ms); every standalone Linux Peak RSS (`vfork` + `wait4` `ru_maxrss`), Windows Peak Working Set (`GetProcessMemoryInfo` `PeakWorkingSetSize`), and cold or 1-line edit build cell is the median of `2` runs (no number has fewer than `2` runs). Output `RESULT` lines and 16-hex SHA-256 digests match across Strict, Blood, and Rust on every task (`1a. deflate-enc` and `11. wasm` RFC 1950 zlib streams decompress to identical input SHA-256 digests; compressed byte counts are listed explicitly).
