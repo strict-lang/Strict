@@ -39,8 +39,9 @@ constant Programs = (
 constant Missing = GateChecks("no.exe")
 constant Unproven = GateChecks(Fixpoint.Other.target, Fixpoint.Other.executable)
 constant Alone = ToolRunner(Intermediates.Shell)
-constant windowsRun = Intermediates.WindowsPath + "set STRICT_CHECKED=no.exe&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\""
-constant otherRun = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"no.exe\" STRICT_SERVER= \"no.exe\" \"A/B.strict\"'"
+constant windowsCleared = "&& set STRICT_SERVER=&& set STRICT_FRESH=&& "
+constant windowsRun = Intermediates.WindowsPath + "set STRICT_CHECKED=no.exe&& set STRICT_SERVER=&& set STRICT_FRESH=&& \"no.exe\" \"A/B.strict\""
+constant otherRun = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"no.exe\" STRICT_SERVER= STRICT_FRESH= \"no.exe\" \"A/B.strict\"'"
 constant Passing = List(Text) + (Intermediates.IsWindows then "/c exit 0" else "-c 'exit 0'")
 constant Failing = List(Text) + (Intermediates.IsWindows then "/c exit 1" else "-c 'exit 1'")
 constant hang = List(Text) + (Intermediates.IsWindows then "/c ping -n 9 127.0.0.79" else "-c 'sleep 9'")
@@ -180,8 +181,8 @@ Command(program Text) Text
 	Missing.Command("A/B") is (Intermediates.IsWindows then windowsRun else otherRun)
 	Missing.Command("A/B").StartsWith(Intermediates.IsWindows then "/c set " else "-c 'PATH=")
 	started = "\"" + target + "\" \"" + program + ".strict\""
-	windows = Intermediates.WindowsPath + "set STRICT_CHECKED=" + target + "&& set STRICT_SERVER=&& " + started
-	other = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"" + target + "\" STRICT_SERVER= "
+	windows = Intermediates.WindowsPath + "set STRICT_CHECKED=" + target + windowsCleared + started
+	other = "-c '" + Intermediates.OtherPath + "STRICT_CHECKED=\"" + target + "\" STRICT_SERVER= STRICT_FRESH= "
 	Intermediates.IsWindows then windows else other + started + "'"
 Report(position Number, output Text) Text
 	Missing.Report(0, "a\nb\n") is "CheckBootstrap (1 of " + Programs.Length + " run): a b"
