@@ -4,6 +4,8 @@ constant clang = "clang"
 constant OnWindows = ToolScript("C:/s", Platform.Windows)
 constant OnLinux = ToolScript("/s", Platform.Linux)
 constant sumLength = 64
+constant toolsFolder = "/Tools/"
+constant windowsLine = "\r\n"
 constant fetching = ("fetch ", "\tfetch ", "call :fetch ")
 constant summed = "fetch https://a/b.tar.xz ca9fe385a5d9e2d88132dc0e23a00e9f87f38fa75f67207b5e457d208e71d013 b"
 constant piped = "\tcurl -fsSL https://a/b.tar.xz | tar -xJ -C Tools"
@@ -12,7 +14,7 @@ Name Text
 	platform is Platform.Windows then "Tools.cmd" else "Tools.sh"
 Place Text
 	OnWindows.Place is "C:\\s\\Tools\\Tools.cmd" and OnLinux.Place is "/s/Tools/Tools.sh"
-	placed = root + "/Tools/" + Name
+	placed = root + toolsFolder + Name
 	platform is Platform.Windows then placed.Replace("/", "\\") else placed
 Line(missing Texts) Text
 	OnWindows.Line(clang) is "call \"C:\\s\\Tools\\Tools.cmd\" clang"
@@ -26,9 +28,11 @@ Line(missing Texts) Text
 Write Text slow
 	ToolScript(TypeSource.Root, Platform.Current).Write.IndexOf("Tools.") > 0
 	ToolScript("obj/output/WrittenTools", Platform.Windows).Write is "obj\\output\\WrittenTools\\Tools\\Tools.cmd"
-	File("obj/output/WrittenTools/Tools/Tools.cmd").Exists
+	13 is in File("obj/output/WrittenTools/Tools/Tools.cmd").ReadBytes
 	Directory.Create(root + "/Tools")
-	File(root + "/Tools/" + Name).Write(RuntimeFiles(root).Read(Name))
+	text = RuntimeFiles(root).Read(Name).Replace(windowsLine, "\n")
+	lines = platform is Platform.Windows then text.Replace("\n", windowsLine) else text
+	File(root + toolsFolder + Name).Write(lines.Bytes)
 	Place
 Unproven(lines Texts) Texts
 	OnLinux.Unproven((summed, "echo Downloading", piped)) is (piped)

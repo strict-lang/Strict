@@ -6,6 +6,11 @@
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
 #endif
+#if defined(_WIN32) && (!defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0602)
+/* GetCurrentThreadStackLimits came with Windows 8, the headers of an older msys2 hide it without this */
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0602
+#endif
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
