@@ -10,6 +10,9 @@ constant leftOver = 4000
 constant mine = "written by somebody"
 constant foreign = ("obj/notes.txt", "obj/Game.before.mlir", "obj/Strict.hold", "obj/trial/Size.test.mlir")
 constant sweep = "sweep . remove-all"
+constant lock = "obj/Builds.swept.lock"
+constant left = "Left"
+constant mark = "obj/Builds.swept"
 constant removed = "Removed "
 constant bonus = 30
 constant objFolder = "obj"
@@ -41,6 +44,7 @@ JudgeAll slow
 		Process.ChangeVariable(server, value)
 		Process.ChangeVariable("STRICT_SLOT", "sweep" + index + Process.Id)
 		Judge(index * rounds)
+	JudgeLeft(Directory.Current)
 Values Texts
 	CheckSweep.Values.Length is variables.Length
 	for variables
@@ -96,6 +100,19 @@ PlantOld slow
 		File(oldFront + index + frontEnd).Write("x")
 		lines.Add(BuildList(objFolder).DescribeFile(oldFront + index + frontEnd))
 	File(objFolder + "/" + StoredFile.WrittenList).Append(Text.Combine(lines, "\n") + "\n")
+JudgeLeft(project Text) slow
+	if File(lock).IsLocked is false
+		return Error("SweepLockNotTaken: " + lock)
+	asked = "(\\\"sweep\\\", \\\"" + project.Replace("\\", "/") + "\\\")"
+	Directory.Create(left)
+	Directory.Change(left)
+	Expect("-c \"SweepBuilds.Of(" + asked + ", TypeSource.Root).Start(Time.Now + 7200)\"", "")
+	Directory.Change(project)
+	started = File(mark).ReadText
+	Directory.Delete(left)
+	File(lock).Delete
+	Expect(sweep, removed)
+	Compare("start of a sweep", ProcessResult(0, started, ""), "started")
 JudgeStopped slow
 	PlantOld
 	ignore(Process.RunTool(tool, sweep, cut))
