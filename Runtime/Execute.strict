@@ -158,12 +158,13 @@ Stale(paths Texts, isDependency = false, given = NamedFiles.None) Texts native
 	File(nativeSource).Write("int two;") is not Error and Execute.Stale(List(Text) + nativeMain).Length is 1
 	if selection is not "" and selection is not "*"
 		return paths
-	resolved = given.stamps.Length > 0 or paths.Length <= 1 then given else NamedFiles.Project(paths).Stamped(paths)
+	heads = paths.Length > 1 then given.Heads(paths) else List(List(ZipEntry))
+	all = given.stamps.Length > 0 or paths.Length < 2 then given else NamedFiles.Project(paths).StampedHeads(paths, heads)
 	for paths
-		isCurrent = IsEdited(value) is false and VerdictLog.Of(value).IsPassed(resolved, isDependency)
-		isPassed = selection is not "*" or SlowTests.IsPassed(value)
-		isReplayed = isMutating is false or MutationCache(value, selection is "*").IsCurrent
-		if isCurrent is false or isPassed is false or isReplayed is false
+		head = heads.Length > 0 then heads(index) else List(ZipEntry)
+		isCurrent = IsEdited(value) is false and VerdictLog.Of(value).IsPassed(all, isDependency, head)
+		isPass = isCurrent and (selection is not "*" or SlowTests.IsPassed(value))
+		if isPass is false or isMutating and MutationCache(value, selection is "*").IsCurrent is false
 			value
 IsEdited(path Text) Boolean
 	Execute.IsEdited("Execute.strict") is false

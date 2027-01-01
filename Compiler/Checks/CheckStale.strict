@@ -17,6 +17,19 @@ constant asking = "Asking/Asking.strict"
 constant stopping = "stop"
 constant notBuilt = " does not build: "
 constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant refuseDep = "Refuse/Dep.strict"
+constant refuseNear = "Refuse/Sub/Dep.strict"
+constant refuseUser = "Refuse/Sub/User.strict"
+constant refuseA = "has step = 1\nconstant Flag = 1\nGo Number\n\tstep\nKeep Number\n\t2"
+constant refuseB = "has step = 1\nconstant Flag = 2\nGo Number\n\tstep\nKeep Number\n\t1"
+constant typeEdit = "has step = 1\nhas extra = 1\nconstant Flag = 1\nGo Number\n\tstep + extra\nKeep Number\n\t2"
+constant constEdit = "has step = 1\nconstant Flag = 9\nGo Number\n\tstep\nKeep Number\n\t2"
+constant methodEdit = "has step = 1\nconstant Flag = 1\nGo Number\n\tstep"
+constant refuseCode = "Run Number\n\tUser.Run is 4\n\tDep(1).Go + Dep.Flag + Dep(1).Keep"
+constant refuseStaleCmd = "-c \"logger.Log(Execute.Stale(List(Text) + \\\"" + refuseUser + "\\\", true).Length)\""
+constant refuseUnitCmd = "test " + refuseUser + " unit"
+constant restoredName = "restored"
+constant staleKind = "stale"
 Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
@@ -35,7 +48,7 @@ Check(first Number, count Number) Text slow
 	Directory.Change(folder)
 	problem = Find(first, count)
 	chain = StaleChain.Of(first)
-	kept = problem is "" then Refresh(chain, "") + Refresh(chain, native) + Swap + Retype else problem
+	kept = problem is "" then Refresh(chain, "") + Refresh(chain, native) + Swap + Retype + Refuse else problem
 	Process.ChangeVariable(server, served)
 	Directory.Change(home)
 	if kept is ""
@@ -135,3 +148,22 @@ Refresh(chain StaleChain, option Text) Text slow
 		if File(value).Modified < started
 			return full + " keeps " + value
 	""
+Refuse Text slow
+	kept = Process.Variable(server)
+	Process.ChangeVariable(server, "0")
+	ignore(Directory.Create("Refuse/Sub"))
+	first = RefuseCase("type", refuseDep, typeEdit) + RefuseCase("constant", refuseDep, constEdit)
+	second = RefuseCase("method", refuseDep, methodEdit) + RefuseCase("nearer", refuseNear, constEdit)
+	third = RefuseCase(restoredName, refuseDep, refuseA, staleKind)
+	Process.ChangeVariable(server, kept)
+	first + second + third
+RefuseCase(what Text, target Text, depText Text, expected = "1") Text slow
+	ignore(File(refuseNear).Delete)
+	File(refuseDep).Write(what is restoredName then refuseB else refuseA)
+	File(refuseUser).Write(refuseCode)
+	if Process.RunTool(tool, refuseUnitCmd, toolSeconds).exitCode is not 0
+		return " " + what + " setup failed"
+	File(target).Write(depText)
+	if expected is staleKind
+		return Compare(what, Process.RunTool(tool, refuseStaleCmd, toolSeconds).Output.Trim, "1")
+	Compare(what, Process.RunTool(tool, refuseUnitCmd, toolSeconds).exitCode to Text, expected)

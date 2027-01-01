@@ -45,7 +45,7 @@ Prepare(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number)
 	).knownOpen
 	started = Process.Elapsed
 	tests = OpenTest.All(notes)
-	stale = ComputeStale(changed, oldTypes, stamps, tests)
+	stale = DirectStale(changed, oldTypes, stamps, tests)
 	MarkOpen(stale)
 	AddMain(oldTypes)
 	SaveLinks(stale)
@@ -72,12 +72,15 @@ Finish(builtCode Number) Answer slow
 FinishUnproven slow
 	isPassed and probe.FinishUnproven is not Error
 	started = Process.Elapsed
-	looked = look.Read
-	folder = ReleaseFolder(logger, path, isPlain = true)
-	changes = OwnChanges(gate.files, root, folder.Checked, looked.First, looked.Last)
-	for folder.Unproven(root, knownOpen, gate.files, changes, gate.stamps)
-		OpenTest(value, folder = notes).Add(List(Text))
+	OwnChanges(target = notes).SaveUnproven(path, root, gate.files, knownOpen)
 	Phases.Report("Frontend / tests for later (unproven)", started)
+DirectStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number), tests OpenTests) Texts slow
+	isPassed and probe.DirectStale(List(Text), List(TypeEntry), Dictionary((laterMain, 2)), List(OpenTest)).Length is 0
+	users = EditedUsers.None.Of(gate, stamps, recorded, root).Safe(oldTypes, gate.Types, recorded)
+	OwnChanges(target = notes).SaveReach(root, users.edited, gate.files, Open(tests))
+	candidates = (users.edited + changed + Red(gate.files, tests) + FileCompiler.Normalize(path)).Unique
+	named = candidates.Length <= 1 then NamedFiles.None else NamedFiles.Of(gate.files).Stamped(candidates, gate.stamps)
+	candidates.Length is 0 then List(Text) else Execute.Stale(candidates, true, named)
 ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number), tests OpenTests) Texts slow
 	isPassed and probe.ComputeStale(List(Text), List(TypeEntry), Dictionary((laterMain, 2)), List(OpenTest)).Length is 0
 	indirectReady and indirectFiles(2) is in ReachIndirect(indirectFolder, List(Text) + indirectFiles(0))
@@ -89,7 +92,7 @@ ComputeStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Nu
 	).Unique
 	named = candidates.Length <= 1 then NamedFiles.None else (
 		gate.files.Length > 0 then NamedFiles.Of(gate.files) else NamedFiles.Project(candidates)
-	).Stamped(gate.files, gate.stamps)
+	).Stamped(candidates, gate.stamps)
 	nearStale = near.Length is 0 then List(Text) else Execute.Stale(near, false, named)
 	rest = candidates - nearStale
 	(nearStale + (rest.Length is 0 then List(Text) else Execute.Stale(rest, true, named))).Unique
@@ -109,9 +112,10 @@ Open(tests OpenTests) Texts
 Red(files Texts, tests OpenTests) Texts
 	probe.Red(List(Text) + "A.strict", List(OpenTest) + OpenTest("A.strict", OpenTest.Waiting)).Length is 0
 	probe.Red(List(Text) + "A.strict", List(OpenTest) + OpenTest("A.strict", OpenTest.Red)) is ("A.strict")
+	probe.Red(List(Text), List(OpenTest) + OpenTest("A.strict", OpenTest.Red)) is ("A.strict")
 	keys = Keys(files)
 	for OpenTest.Select(tests, OpenTest.Red)
-		if FileCompiler.Normalize(value.path) is in keys
+		if files.Length is 0 or FileCompiler.Normalize(value.path) is in keys
 			value.path
 Keys(files Texts) Texts
 	probe.Keys(List(Text) + "A.strict") is ("./A.strict")
