@@ -2,6 +2,7 @@ has folder Text
 has tool Text
 constant start = ("has logger", "Run")
 constant ending = ".strict"
+constant slot = "STRICT_SLOT"
 constant logged = "\tlogger.Log(\"\" + "
 constant focal = "(Camera3D.Above.Focal * 1000).Floor"
 constant handle = "GameApplication.Closed.handle"
@@ -41,11 +42,14 @@ Try(programs List(Texts)) Text slow
 Serve Text slow
 	Directory.Change(folder)
 	tested = Ask("test App/Starter.strict unit", 0, "All tests passed")
+	given = Process.Variable(slot)
 	Process.ChangeVariable("STRICT_SERVER", "")
+	Process.ChangeVariable(slot, "far" + Process.Id)
 	first = Ask(viewing, 0, Far.First(1))
 	File(Source(Far.First.First)).Write(Far.First.Slice(3, 2) + edited)
 	answered = tested + first + Ask(viewing, 0, "241")
 	ignore(Process.RunTool(tool, "stop"))
+	Process.ChangeVariable(slot, given)
 	answered
 Ask(command Text, code Number, part Text) Text slow
 	CheckPaths.Expect(tool, command, code, part)

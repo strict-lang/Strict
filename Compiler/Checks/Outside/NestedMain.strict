@@ -1,6 +1,7 @@
 has folder Text
 has tool Text
 constant server = "STRICT_SERVER"
+constant slot = "STRICT_SLOT"
 constant inner = "Tower"
 constant deep = "/Games/" + inner
 constant name = "HighKeep.strict"
@@ -31,12 +32,15 @@ Problem Text slow
 	File(folder + deep + "/Guard.strict").Write(guard)
 	File(folder + "/Parts/Stone.strict").Write(stone)
 	served = Process.Variable(server)
+	given = Process.Variable(slot)
 	Process.ChangeVariable(server, "0")
 	alone = Everywhere("check ", "Validation issues: 0") + Everywhere(testing, passed) + Everywhere(running, total)
 	Process.ChangeVariable(server, "")
+	Process.ChangeVariable(slot, "nested" + Process.Id)
 	shared = Everywhere(testing, passed) + Everywhere(running, total)
 	ignore(Process.RunTool(tool, "stop"))
 	Process.ChangeVariable(server, served)
+	Process.ChangeVariable(slot, given)
 	alone + shared + Built
 Built Text slow
 	Directory.Change(folder + deep)
