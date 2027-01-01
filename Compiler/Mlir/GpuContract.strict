@@ -39,10 +39,10 @@ ContractedList Text
 	Unbound.ContractedList is ""
 	Doubling.ContractedList is ""
 	iterated = KindFacts(function).KindOf(position, function.method.instructions(position).payload(0))
+	if HasContractOn(iterated) is false or Layout(function).Represent(iterated) is in GpuCheck.Rows
+		return ""
 	check = GpuCheck(function, position)
-	isBlocked = check.IsPure and check.IsGpu is false
-	isSmall = Layout(function).Represent(iterated) is not in GpuCheck.Rows
-	isBlocked and isSmall and HasContractOn(iterated) then iterated else ""
+	check.IsPure and check.IsGpu is false then iterated else ""
 HasContractOn(kind Text) Boolean
 	laned.HasContractOn("List(Rgb)")
 	laned.HasContractOn("List(Number)") is false
@@ -61,10 +61,11 @@ IsRequired Boolean
 	Texts.IsRequired is false
 	Few.IsRequired is false
 	Running.IsRequired is false
+	if HasContract is false or StepEntry(function, position).Collection is not in GpuCheck.Rows
+		return false
 	check = GpuCheck(function, position)
-	isListed = StepEntry(function, position).Collection is in GpuCheck.Rows
-	isPlain = isListed and KernelChoice(function, position).IsTouched is false and check.IsPure
-	HasContract and isPlain and NarrowLoop(function, position).IsFew is false and check.IsGpu is false
+	isPlain = KernelChoice(function, position).IsTouched is false and check.IsPure
+	isPlain and NarrowLoop(function, position).IsFew is false and check.IsGpu is false
 IsContracted Boolean
 	Weighing.IsContracted and laned.IsContracted and Sized.IsContracted
 	Free.IsContracted is false and Doubling.IsContracted is false

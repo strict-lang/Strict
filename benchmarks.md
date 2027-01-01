@@ -38,6 +38,17 @@ A change in a program that runs (`STRICT_RUN=steps`, from the save to the first 
 
 A constant that crosses a number width (90 to 300) also renewed the types of nearly the whole library: 0.34 s, now 0.09 s. The longest frame around a change is 16 to 47 ms (one of 88 ms).
 
+## One changed number of a game (`strict build`)
+
+Everyday build with the server running, 16 threads, AiServer, 2027-01-01, one number changed for each build (obj/wip/goal.py), median of 5, the same sources for all three versions.
+
+| Game | before | clang asked once | and the cheap question about the graphics card first |
+|---|---|---|---|
+| Arena Wars, `FogOfWar.strict` | 3.00 s | 2.74 s | 2.07 s |
+| Torins Defense, `Ambient.strict` | 3.93 s | 3.51 s | 3.16 s |
+
+`clang --version` was started 37 times for the C files, 0.70 s, now once. `GpuContract` asked for every loop whether it could run on the card before it looked whether the type has a list that must run there, 0.1 to 0.35 s. The written MLIR of Strict, Arena Wars, Torins Defense (Windows and web), Rocket Commander, FractalZoomer (Windows and web), MossImage, H3Image, H3Video and StrictGen is the same byte by byte before and after the second step.
+
 ## DueTests.Add and used files in plain builds
 
 Measured on AiServer (while other agents ran concurrent builds/tests), 2026-12-30. Baseline `obj/strict.stage76.exe` vs optimized `obj/strict.stage8.exe` (`NamedFiles` single stamp pass + head short-circuit without `Unpack`, `VerdictLog.IsProven` negative+positive `Memo`, `OwnChanges.Due` `O(1)` `Mentions.MarkNames` lookup, `GitLook` `git status` + `git ls-files` beside `clang` and `Tracked` `Memo`, `DueTests` single `Execute.Stale` pass, and post-build `FinishUnproven`).
