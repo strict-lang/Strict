@@ -1062,6 +1062,14 @@
     %seconds = arith.divf %ticksFloat, %perSecond : f64
     return %seconds : f64
   }
+  // TickCountQuad of KUSER_SHARED_DATA, which every process can read at this address: it moves on every 15.6 ms and costs
+  // one load, GetTickCount64 reads the same
+  func.func private @strict_tick() -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %shared = arith.constant 2147353376 : i64
+    %slot = llvm.inttoptr %shared : i64 to !llvm.ptr
+    %tick = llvm.load volatile %slot : !llvm.ptr -> i64
+    return %tick : i64
+  }
   func.func private @strict_clock() -> f64 {
     %one = arith.constant 1 : i64
     %counter = llvm.alloca %one x i64 : (i64) -> !llvm.ptr

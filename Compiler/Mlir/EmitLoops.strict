@@ -50,7 +50,7 @@ Begin Texts
 	isRange = entry.payload(1) is 1
 	bounds = Checks(function, position).Counted + (isRange then frame.RangeBounds(entry) else CountBounds(entry))
 	indexes = (function.Load(Temp("x"), indexVariable), function.Load(Temp("y"), valueVariable))
-	saved = bounds + GroupMemo(function, position).Unset + indexes + frame.Outered
+	saved = SerialWatch(function, position).Began + bounds + GroupMemo(function, position).Unset + indexes + frame.Outered
 	begun = saved + GpuEmit(function, position).Launched + GpuKernel(function, position).Versioned + Presized
 	forked = begun + ParallelEmit(function, position).Forked
 	finished = forked + RangeLoop(function, position).Finish(position)
@@ -156,4 +156,5 @@ End Texts
 	restore = (function.Store("%t" + begin + "x", indexVariable), function.Store("%t" + begin + "y", valueVariable))
 	frame = LoopFrame(function, position)
 	stepped = frame.Step((load, one, next, store), begin) + SerialFill(function, begin).Fill
-	stepped + ("  ^loop" + begin + "exit:") + restore + GpuKernel(function, begin).Joined + frame.Restore(begin)
+	joined = GpuKernel(function, begin).Joined + SerialWatch(function, begin).Ended
+	stepped + ("  ^loop" + begin + "exit:") + restore + joined + frame.Restore(begin)

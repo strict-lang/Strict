@@ -1,0 +1,43 @@
+has function EmitFunction
+has position Number
+constant Doubling = SerialWatch(StepFacts.Doubling, 2)
+constant Timing = SerialWatch(StepFacts.Timing, 2)
+constant Blind = SerialWatch(ForkCount.Counts.function, 2)
+constant tick = "tick"
+constant body = "tb"
+constant taken = ") : (" + ParallelEmit.Shape
+Began Texts
+	Blind.Began is List(Text) + "    %t2tick = func.call @strict_tick() : () -> i64"
+	Doubling.Began.Length is 0
+	called = IrText.Indent + Temp(tick) + " = func.call @strict_tick() : () -> i64"
+	IsWatched then List(Text) + called else List(Text)
+Ended Texts
+	Blind.Ended.Last.StartsWith("    func.call @strict_parallel_took(%t2tb, %t2tick) : (")
+	Doubling.Ended.Length is 0
+	if IsWatched is false
+		return List(Text)
+	called = "    func.call @strict_parallel_took(" + Temp(body) + ", " + Temp(tick) + taken + ", i64) -> ()"
+	(Body(Temp(body)), called)
+IsWatched Boolean
+	Blind.IsWatched
+	Doubling.IsWatched is false
+	Timing.IsWatched is false
+	KernelChoice(function, position).IsParallel and Cost(function, position).IsUncertain
+Few Texts
+	Doubling.Few is List(Text) + "    %f2few = arith.cmpf olt, %f2n, %f2pt : f64"
+	Blind.Few.First is "    %f2less = arith.cmpf olt, %f2n, %f2pt : f64"
+	Blind.Few(2).StartsWith("    %f2calm = func.call @strict_parallel_calm(%f2tb) : (")
+	Blind.Few.Last is "    %f2few = arith.andi %f2less, %f2calm : i1"
+	flag = "%f" + position
+	compared = " = arith.cmpf olt, " + flag + "n, " + flag + "pt : f64"
+	if Cost(function, position).IsUncertain is false
+		return List(Text) + (IrText.Indent + flag + "few" + compared)
+	asked = IrText.Indent + flag + "calm = func.call @strict_parallel_calm(" + flag + body + taken + ") -> i1"
+	both = IrText.Indent + flag + "few = arith.andi " + flag + "less, " + flag + "calm : i1"
+	(IrText.Indent + flag + "less" + compared, Body(flag + body), asked, both)
+Body(name Text) Text
+	Doubling.Body("%t2tb") is "    %t2tb = func.constant @Rows_Doubled_1_loop2 : " + ParallelEmit.Shape
+	IrText.Indent + name + " = func.constant @" + ParallelEmit(function, position).Symbol + " : " + ParallelEmit.Shape
+Temp(suffix Text) Text
+	Doubling.Temp(tick) is "%t2tick"
+	"%t" + position + suffix

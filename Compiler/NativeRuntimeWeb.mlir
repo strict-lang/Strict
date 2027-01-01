@@ -611,6 +611,11 @@
   }
   llvm.func @getentropy(!llvm.ptr, i32) -> i32
   llvm.func @clock_gettime(i32, !llvm.ptr) -> i32
+  // a page runs every loop on its one thread, strict_parallel_took has nothing to notice
+  func.func private @strict_tick() -> i64 {
+    %tick = arith.constant 0 : i64
+    return %tick : i64
+  }
   func.func private @strict_clock() -> f64 {
     %monotonic = arith.constant 1 : i32
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64

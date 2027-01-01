@@ -52,7 +52,7 @@ Solo(flag Text, fastTarget Text) Texts
 	tag = "%f" + position
 	at = indent + tag
 	label = floop + position
-	head = Limit(flag).Slice(0, 2) + (at + "short = arith.andi " + flag + ", " + tag + fewI1)
+	head = (Limit(flag) - Limit(flag).Last) + (at + "short = arith.andi " + flag + ", " + tag + fewI1)
 	check = (condBr + tag + "short, " + fastTarget + ", " + label + "check", "  " + label + "check:")
 	solo = (condBr + flag + ", " + label + "solo, ^loop" + position + genericText, "  " + label + "solo:")
 	pool = (at + "w = func.call @strict_pool_started() : () -> i64", at + "z" + Numbered + "0" + IrText.OfI64)
@@ -68,8 +68,8 @@ Limit(flag Text) Texts
 	Doubling.Limit("%f2ok1").Last is "    %f2fast = arith.andi %f2ok1, %f2few : i1"
 	prefix = "%f" + position
 	threshold = indent + prefix + "pt" + Numbered + Cost(function, position).Threshold + ".0 : f64"
-	few = indent + prefix + "few = arith.cmpf olt, " + prefix + "n, " + prefix + "pt : f64"
-	(threshold, few, indent + prefix + fastAndi + flag + ", " + prefix + fewI1)
+	few = SerialWatch(function, position).Few
+	(List(Text) + threshold) + few + (indent + prefix + fastAndi + flag + ", " + prefix + fewI1)
 Packable Texts
 	Summing.Packable is (EmitFunction.Iterated, "numbers")
 	Doubling.Packable is (EmitFunction.Iterated, "numbers")

@@ -47,9 +47,27 @@ constant Sharing = (
 	"\toptions = ToolOptions(20, free = GpuMemory.HostTotal)",
 	"\tProcess.RunToolBatch(Process.Current.executable, (\"0.01\", \"4\"), options).Last.exitCode"
 )
+constant Growing = (
+	"has logger",
+	"Run",
+	"\tlogger.Log(Grown(1) + \", \" + Grown(400000) + \", \" + Grown(400000))",
+	"Grown(work Number) Text",
+	"\tbefore = Process.Executed(2)",
+	"\ttotal = Grow(work).Sum",
+	"\ttotal > 0 and Process.Executed(2) > before then \"shared\" else \"alone\"",
+	"Grow(work Number) Numbers",
+	"\tfor 48",
+	"\t\tMixed(value, work)",
+	"Mixed(start Number, times Number) Number",
+	"\tmutable state = start",
+	"\tfor times",
+	"\t\tstate = (state * 1103515 + 12345) % 2147483",
+	"\tstate"
+)
 constant waveThreads = 18
 constant waves = "Waves"
 constant sharing = "Sharing"
+constant growing = "Growing"
 constant processors = "NUMBER_OF_PROCESSORS"
 constant Refused = "StrictThreadsMustBeOneToProcessors"
 constant buildSeconds = CommandLimit.Scale(60)
@@ -63,6 +81,7 @@ Run Number
 	Build("Threaded", Program)
 	Build(waves, Waves)
 	Build(sharing, Sharing)
+	Build(growing, Growing)
 	CheckRefused("3x")
 	CheckTaken("2")
 	CheckTaken("3")
@@ -71,6 +90,7 @@ Run Number
 		CheckHybridCap
 	CheckWaves
 	CheckSharing
+	CheckGrowing
 	logger.Log("A wrong STRICT_THREADS ends the program, a hybrid cap keeps wave threads, low memory ends the last tool")
 	0
 Build(name Text, lines Texts) slow
@@ -112,6 +132,10 @@ CheckSharing slow
 	result = Start("4", "", sharing)
 	if result.Output.Trim is not Process.OutOfMemoryExitCode to Text
 		return Error("ToolNotEndedForMemory: " + result.exitCode + " " + result.Output + result.error)
+CheckGrowing slow
+	result = Start("4", "", growing)
+	if result.Output.Trim.EndsWith(", shared") is false
+		return Error("LongLoopStaysSmall: " + result.exitCode + " " + result.Output + result.error)
 Start(setting Text, hybrid Text, name = "Threaded") ProcessResult slow
 	if Process.OperatingSystem is not "Windows"
 		env = "STRICT_THREADS=" + setting + " STRICT_HYBRID_CPUS=" + hybrid + " "

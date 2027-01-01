@@ -128,4 +128,5 @@ Temp(suffix Text) Text
 Finish(begin Number) Texts
 	exit = List(Text) + ("  ^loop" + begin + "exit:")
 	restore = (function.Store("%t" + begin + "x", indexVariable), function.Store("%t" + begin + "y", valueVariable))
-	exit + restore + GpuKernel(function, begin).Joined + LoopFrame(function, begin).Restore(begin)
+	joined = GpuKernel(function, begin).Joined + SerialWatch(function, begin).Ended
+	exit + restore + joined + LoopFrame(function, begin).Restore(begin)

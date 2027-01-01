@@ -574,6 +574,22 @@
   }
   llvm.func @time(!llvm.ptr) -> i64
   llvm.func @clock_gettime(i32, !llvm.ptr) -> i32
+  // moves on every 16.8 ms, for strict_parallel_took: CLOCK_MONOTONIC_COARSE reads what the kernel wrote at its last tick
+  func.func private @strict_tick() -> i64 {
+    %coarse = arith.constant 6 : i32
+    %two = arith.constant 2 : i64
+    %timespec = llvm.alloca %two x i64 : (i64) -> !llvm.ptr
+    %read = llvm.call @clock_gettime(%coarse, %timespec) : (i32, !llvm.ptr) -> i32
+    %nanosecondsSlot = llvm.getelementptr %timespec[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %seconds = llvm.load %timespec : !llvm.ptr -> i64
+    %nanoseconds = llvm.load %nanosecondsSlot : !llvm.ptr -> i64
+    %billion = arith.constant 1000000000 : i64
+    %whole = arith.muli %seconds, %billion : i64
+    %sum = arith.addi %whole, %nanoseconds : i64
+    %shift = arith.constant 24 : i64
+    %tick = arith.shrui %sum, %shift : i64
+    return %tick : i64
+  }
   func.func private @strict_clock() -> f64 {
     %monotonic = arith.constant 1 : i32
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64

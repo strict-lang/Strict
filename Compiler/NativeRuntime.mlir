@@ -5162,6 +5162,7 @@
   llvm.mlir.global internal @strict_pool_long(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   // a loop that took 1 to 20 ms is cut coarsely, a longer or unknown one into up to 2048 pieces: neighbours often cost the same
   llvm.mlir.global internal @strict_pool_medium(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  // the loops that ended within the probe, strict_parallel_small_slots
   llvm.mlir.global internal @strict_pool_small(dense<0> : tensor<8192xi64>) : !llvm.array<8192 x i64>
   llvm.mlir.global internal @strict_pool_heavy(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_computed(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
@@ -5265,7 +5266,7 @@
     %forced = func.call @strict_parallel_forced() : () -> i1
     cf.cond_br %forced, ^forkAll, ^checkTables
   ^forkAll:
-    %resForced = func.call @strict_parallel_forked(%body, %context, %zero, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    %resForced = func.call @strict_parallel_counted(%body, %context, %zero, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
     return %resForced : f64
   ^checkTables:
     %bodyKey = llvm.ptrtoint %function : !llvm.ptr to i64
@@ -5283,7 +5284,12 @@
     %isSmallKey = arith.cmpi eq, %remSmall, %bodyKey : i64
     %fitsSmall = arith.cmpi sle, %count, %smallLim : i64
     %isKnownSmall = arith.andi %isSmallKey, %fitsSmall : i1
-    cf.cond_br %isKnownSmall, ^serialAll, ^checkHeavy
+    cf.cond_br %isKnownSmall, ^serialSmall, ^checkHeavy
+  ^serialSmall:
+    %startedSmall = func.call @strict_tick() : () -> i64
+    %resSmall = llvm.call %function(%context, %zero, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
+    func.call @strict_parallel_took(%body, %startedSmall) : ((!llvm.ptr, i64, i64) -> f64, i64) -> ()
+    return %resSmall : f64
   ^checkHeavy:
     %heavyTable = llvm.mlir.addressof @strict_pool_heavy : !llvm.ptr
     %heavySlot = llvm.getelementptr %heavyTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
@@ -5343,8 +5349,7 @@
     %estAllClamped = arith.minnumf %estAllF, %estAllCap : f64
     %estAllI = arith.fptosi %estAllClamped : f64 to i64
     %safeLimAll = arith.maxsi %estAllI, %count : i64
-    llvm.store %safeLimAll, %smallCountSlot : i64, !llvm.ptr
-    llvm.store %bodyKey, %smallKeySlot : i64, !llvm.ptr
+    func.call @strict_parallel_small(%bodyKey, %safeLimAll) : (i64, i64) -> ()
     cf.br ^probeDoneZero
   ^probeDoneZero:
     %zeroDone = arith.constant 0.0 : f64
@@ -5387,12 +5392,11 @@
     %estSerClamped = arith.minnumf %estSerF, %estSerCap : f64
     %estSerI = arith.fptosi %estSerClamped : f64 to i64
     %safeLimSer = arith.maxsi %estSerI, %count : i64
-    llvm.store %safeLimSer, %smallCountSlot : i64, !llvm.ptr
-    llvm.store %bodyKey, %smallKeySlot : i64, !llvm.ptr
+    func.call @strict_parallel_small(%bodyKey, %safeLimSer) : (i64, i64) -> ()
     %resRest = llvm.call %function(%context, %atSerial, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
     return %resRest : f64
   ^forkRest(%atFork: i64):
-    %resFork = func.call @strict_parallel_forked(%body, %context, %atFork, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    %resFork = func.call @strict_parallel_counted(%body, %context, %atFork, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
     %forkEarlySlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
     %forkWasEarly = llvm.load %forkEarlySlot : !llvm.ptr -> i64
     %noEarly = arith.cmpi eq, %forkWasEarly, %zero : i64
@@ -5645,14 +5649,18 @@
   }
   // a loop forked from a thread outside the pool is counted for Process.Executed, nested ones run inside a counted one
   func.func private @strict_parallel_from(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %from: i64, %count: i64) -> f64 {
+    %false = arith.constant false
+    %result = func.call @strict_parallel_counted(%body, %context, %from, %count, %false) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_parallel_counted(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %from: i64, %count: i64, %ordered: i1) -> f64 {
     %zero = arith.constant 0 : i64
     %wanted = func.call @strict_executed_wanted() : () -> i1
     %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
     %busy = llvm.load %busySlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %outside = arith.cmpi eq, %busy, %zero : i64
     %counted = arith.andi %wanted, %outside : i1
-    %false = arith.constant false
-    %result = func.call @strict_parallel_forked(%body, %context, %from, %count, %false) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    %result = func.call @strict_parallel_forked(%body, %context, %from, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
     cf.cond_br %counted, ^counted, ^done
   ^counted:
     %elements = arith.subi %count, %from : i64
@@ -5686,6 +5694,112 @@
     %unforcedWorth = arith.xori %serial, %true : i1
     %worth = arith.ori %forced, %unforcedWorth : i1
     return %worth : i1
+  }
+  // where the small mark of a body is: its key, then up to how many elements it is small, or below 0 how many more runs
+  // have to be small before it is marked again (strict_parallel_lasted)
+  func.func private @strict_parallel_small_slots(%bodyKey: i64) -> (!llvm.ptr, !llvm.ptr) {
+    %one = arith.constant 1 : i64
+    %keyShift = arith.constant 4 : i64
+    %keyHigh = arith.shrui %bodyKey, %keyShift : i64
+    %keyMask = arith.constant 4095 : i64
+    %keyIndex = arith.andi %keyHigh, %keyMask : i64
+    %keyAt = arith.shli %keyIndex, %one : i64
+    %countAt = arith.addi %keyAt, %one : i64
+    %table = llvm.mlir.addressof @strict_pool_small : !llvm.ptr
+    %keySlot = llvm.getelementptr %table[0, %keyAt] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8192 x i64>
+    %countSlot = llvm.getelementptr %table[0, %countAt] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8192 x i64>
+    return %keySlot, %countSlot : !llvm.ptr, !llvm.ptr
+  }
+  // the probe found a run of up to count elements small
+  func.func private @strict_parallel_small(%bodyKey: i64, %count: i64) attributes {llvm.passthrough = ["noinline"]} {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %slots:2 = func.call @strict_parallel_small_slots(%bodyKey) : (i64) -> (!llvm.ptr, !llvm.ptr)
+    %remembered = llvm.load %slots#0 : !llvm.ptr -> i64
+    %same = arith.cmpi eq, %remembered, %bodyKey : i64
+    %waiting = llvm.load %slots#1 : !llvm.ptr -> i64
+    %nearer = arith.addi %waiting, %one : i64
+    %more = arith.cmpi slt, %nearer, %zero : i64
+    %waits = arith.andi %same, %more : i1
+    %kept = arith.select %waits, %nearer, %count : i64
+    llvm.store %kept, %slots#1 : i64, !llvm.ptr
+    llvm.store %bodyKey, %slots#0 : i64, !llvm.ptr
+    return
+  }
+  // after a loop that may have run on one thread for its mark: the tick of the system moved on while it ran, hardly ever in
+  // a small loop, always in a long one. So a loop whose work depends on its values is probed again without a clock
+  func.func private @strict_parallel_took(%body: (!llvm.ptr, i64, i64) -> f64, %started: i64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %now = func.call @strict_tick() : () -> i64
+    %moved = arith.cmpi ne, %now, %started : i64
+    cf.cond_br %moved, ^moved, ^done
+  ^moved:
+    %function = builtin.unrealized_conversion_cast %body : (!llvm.ptr, i64, i64) -> f64 to !llvm.ptr
+    %bodyKey = llvm.ptrtoint %function : !llvm.ptr to i64
+    %ticks = arith.subi %now, %started : i64
+    func.call @strict_parallel_lasted(%bodyKey, %started, %ticks) : (i64, i64, i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  // a loop whose work is not known runs its fast version on one thread while it has few elements, unless it was long
+  func.func private @strict_parallel_calm(%body: (!llvm.ptr, i64, i64) -> f64) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %function = builtin.unrealized_conversion_cast %body : (!llvm.ptr, i64, i64) -> f64 to !llvm.ptr
+    %zero = arith.constant 0 : i64
+    %bodyKey = llvm.ptrtoint %function : !llvm.ptr to i64
+    %slots:2 = func.call @strict_parallel_small_slots(%bodyKey) : (i64) -> (!llvm.ptr, !llvm.ptr)
+    %remembered = llvm.load %slots#0 : !llvm.ptr -> i64
+    %waiting = llvm.load %slots#1 : !llvm.ptr -> i64
+    %other = arith.cmpi ne, %remembered, %bodyKey : i64
+    %marked = arith.cmpi sge, %waiting, %zero : i64
+    %calm = arith.ori %other, %marked : i1
+    return %calm : i1
+  }
+  // the last loop this thread shared with others and the tick it ended in: it was long and is no case for one thread
+  llvm.mlir.global internal thread_local @strict_spread_body(0 : i64) : i64
+  llvm.mlir.global internal thread_local @strict_spread_tick(0 : i64) : i64
+  func.func private @strict_parallel_spread(%bodyKey: i64) {
+    %bodySlot = llvm.mlir.addressof @strict_spread_body : !llvm.ptr
+    %tickSlot = llvm.mlir.addressof @strict_spread_tick : !llvm.ptr
+    %now = func.call @strict_tick() : () -> i64
+    llvm.store %bodyKey, %bodySlot : i64, !llvm.ptr
+    llvm.store %now, %tickSlot : i64, !llvm.ptr
+    return
+  }
+  // one tick can pass in a small loop too: 16 small runs mark it again, and a piece of a job takes no notice, each worker
+  // would find one in every tick. Two ticks are a long loop, or one interrupted for that long: 1024 small runs
+  func.func private @strict_parallel_lasted(%bodyKey: i64, %started: i64, %ticks: i64) attributes {llvm.passthrough = ["noinline", "cold"]} {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %spreadSlot = llvm.mlir.addressof @strict_spread_body : !llvm.ptr
+    %spread = llvm.load %spreadSlot : !llvm.ptr -> i64
+    %spreadTickSlot = llvm.mlir.addressof @strict_spread_tick : !llvm.ptr
+    %spreadTick = llvm.load %spreadTickSlot : !llvm.ptr -> i64
+    %isSpreadBody = arith.cmpi eq, %spread, %bodyKey : i64
+    %isSpreadNow = arith.cmpi sge, %spreadTick, %started : i64
+    %wasSpread = arith.andi %isSpreadBody, %isSpreadNow : i1
+    cf.cond_br %wasSpread, ^done, ^alone
+  ^alone:
+    %slots:2 = func.call @strict_parallel_small_slots(%bodyKey) : (i64) -> (!llvm.ptr, !llvm.ptr)
+    %remembered = llvm.load %slots#0 : !llvm.ptr -> i64
+    %same = arith.cmpi eq, %remembered, %bodyKey : i64
+    %insideSlot = func.call @strict_inside_slot() : () -> !llvm.ptr
+    %inside = llvm.load %insideSlot : !llvm.ptr -> i64
+    %isOutside = arith.cmpi eq, %inside, %zero : i64
+    %isLong = arith.cmpi sgt, %ticks, %one : i64
+    %counts = arith.ori %isOutside, %isLong : i1
+    cf.cond_br %counts, ^forget, ^done
+  ^forget:
+    %few = arith.constant -16 : i64
+    %many = arith.constant -1024 : i64
+    %runs = arith.select %isLong, %many, %few : i64
+    %before = llvm.load %slots#1 : !llvm.ptr -> i64
+    %known = arith.select %same, %before, %zero : i64
+    %waiting = arith.minsi %known, %runs : i64
+    llvm.store %waiting, %slots#1 : i64, !llvm.ptr
+    llvm.store %bodyKey, %slots#0 : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
   }
   // more than 2^32 elements, an endless count (1 / 0) is one of them, run in waves that double: every thread can be in a
   // piece that never ends while nobody has begun the first one with the result. A sum in order is only cut to 2^62
@@ -5838,13 +5952,7 @@
     %remember = arith.andi %probeSucceeded, %wholeSmall : i1
     cf.cond_br %remember, ^small, ^probedDone
   ^small:
-    %smallKeyAt = arith.shli %keyIndex, %one : i64
-    %smallCountAt = arith.addi %smallKeyAt, %one : i64
-    %smallTable = llvm.mlir.addressof @strict_pool_small : !llvm.ptr
-    %smallKeySlot = llvm.getelementptr %smallTable[0, %smallKeyAt] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8192 x i64>
-    %smallCountSlot = llvm.getelementptr %smallTable[0, %smallCountAt] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8192 x i64>
-    llvm.store %count, %smallCountSlot : i64, !llvm.ptr
-    llvm.store %bodyKey, %smallKeySlot : i64, !llvm.ptr
+    func.call @strict_parallel_small(%bodyKey, %count) : (i64, i64) -> ()
     cf.br ^probedDone
   ^probedDone:
     return %probeResult : f64
@@ -6029,6 +6137,7 @@
     %winner = llvm.load %failStartSlot : !llvm.ptr -> i64
     llvm.store %zero, %contextSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    func.call @strict_parallel_spread(%bodyKey) : (i64) -> ()
     %forkEnded = func.call @strict_clock() : () -> f64
     %forkSpent = arith.subf %forkEnded, %forkStarted : f64
     %mediumLimit = arith.constant 2.0e-2 : f64

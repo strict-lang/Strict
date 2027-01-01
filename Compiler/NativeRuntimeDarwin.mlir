@@ -580,6 +580,15 @@
   }
   llvm.func @time(!llvm.ptr) -> i64
   llvm.func @clock_gettime(i32, !llvm.ptr) -> i32
+  llvm.func @clock_gettime_nsec_np(i32) -> i64
+  // moves on every 16.8 ms, for strict_parallel_took: CLOCK_UPTIME_RAW_APPROX reads what the kernel wrote last
+  func.func private @strict_tick() -> i64 {
+    %approximate = arith.constant 9 : i32
+    %sum = llvm.call @clock_gettime_nsec_np(%approximate) : (i32) -> i64
+    %shift = arith.constant 24 : i64
+    %tick = arith.shrui %sum, %shift : i64
+    return %tick : i64
+  }
   func.func private @strict_clock() -> f64 {
     %monotonic = arith.constant 6 : i32
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64
