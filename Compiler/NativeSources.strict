@@ -90,12 +90,13 @@ Build(platform Number, root Text, cpu Text, target = "", sysroot = Process.Varia
 		return prebuilt
 	sysrootFlag = target.IndexOf("--sysroot=") >= 0 then "" else LinuxBuild.CompileSysroot(platform, sysroot)
 	cpuFlag = target is not "" then target else (cpu is "native" then "" else " -march=" + cpu)
+	version = folders.Length is 0 then "" else NativeLibrary(value).Compiler(platform, root)
 	mutable objects = List(Text)
 	for folders
 		folder = NativeSources(List(Text) + value)
 		tokens = Words(folder.Flags(platform, root))
 		options = Options(tokens, false) + cpuFlag + sysrootFlag
-		objects = objects + NativeLibrary(folder, cpu = cpu).Objects(
+		objects = objects + NativeLibrary(folder, cpu, version).Objects(
 			Directory.Files(value, cFiles) + Sources(tokens), platform, root, options
 		)
 	objects
@@ -211,7 +212,8 @@ WantsDynamicLinux(base Text, sysroot Text) Boolean
 Libraries Texts slow
 	Adding.Libraries.First.StartsWith("Examples/NativeAdd/native/NativeAdd.v")
 	Directory.Create(emptied) is not Error and NativeSources(List(Text) + emptied).Libraries.Length is 0
+	version = folders.Length is 0 then "" else NativeLibrary(value).Compiler(Platform.Current, ".")
 	for folders
 		sources = NativeSources(List(Text) + value)
 		if sources.Files.Length > 0 or sources.Flags(Platform.Current, ".") is not ""
-			NativeLibrary.Build(value).Replace(NativeLibrary.BuiltText, "")
+			NativeLibrary(sources, clangVersion = version).Build(value).Replace(NativeLibrary.BuiltText, "")

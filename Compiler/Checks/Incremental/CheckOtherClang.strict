@@ -1,0 +1,89 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant variables = ("PATH", "STRICT_SERVER", "STRICT_SLOT", "STRICT_LATER")
+constant seconds = CommandLimit.Scale(120)
+constant calls = "/calls"
+constant answer = "/answer.txt"
+constant real = "/real.txt"
+constant clang = "clang"
+constant early = "clang version A"
+constant late = "clang version B"
+constant build = "build "
+constant main = "App/Main.strict"
+constant starter = "Starter/Clang.strict"
+constant starting = (
+	"has logger",
+	"Run(arguments Texts) Number slow",
+	"	home = Path(Process.Current.executable).PathOnly.text",
+	"	if \"--version\" is in arguments",
+	"		File(home + \"/calls/\" + Process.Id).Write(\"\")",
+	"		logger.Log(File(home + \"/answer.txt\").ReadText)",
+	"		return 0",
+	"	mutable told = List(Mutable(Text))",
+	"	for arguments",
+	"		told.Add(\"\\\"\" + value + \"\\\"\")",
+	"	result = Process.RunTool(File(home + \"/real.txt\").ReadText, Text.Combine(told, \" \"))",
+	"	logger.Log(result.Output + result.error)",
+	"	result.exitCode"
+)
+constant running = ("has logger", "Run Number", "	logger.Log(\"twice \" + Twice.Double(GIVEN))", "	0")
+constant source = "double Twice_Double(double self, double value) { return value * 2; }"
+constant written = "App/native/Twice" + Platform.ObjectExtension(Platform.Current) + ".nativecache"
+constant second = "double Thrice_Triple(double self, double value) { return value * 3; }"
+constant isSearched = Toolchain(Platform.Current, ".").Locate(clang, false) is clang
+Run Number
+	if isSearched is false
+		logger.Log("CheckOtherClang skipped: clang of the Tools folder is used here, not one from PATH")
+		return 0
+	home = Directory.Current
+	folder = Directory.Temporary + "/OtherClang_" + Process.Id
+	problem = Compare(folder, Process.Variable(variables.First))
+	Switch((Process.Variable(variables.First), "0", "", ""))
+	Directory.Change(home)
+	if problem is not ""
+		return Error("OtherClang: " + problem + "\nkept in " + folder + ", tested with " + tool)
+	Directory.Delete(folder)
+	logger.Log("CheckOtherClang passed: a build asks the clang it starts once, also one put in front of PATH later")
+	0
+Switch(settings Texts) slow
+	for settings
+		Process.ChangeVariable(variables(index), value)
+Compare(folder Text, path Text) Text slow
+	own = folder + "/Starter"
+	prepared = Prepare(folder)
+	if prepared.HasFailed
+		return prepared.Output
+	known = Process.RunTool(clang, "--version").Output.Lines.First
+	Switch((path, "", "otherclang", "0"))
+	first = Build(1, known)
+	Switch(List(Text) + (own + (Process.OperatingSystem is "Windows" then ";" else ":") + path))
+	File(own + answer).Write(early)
+	other = Build(2, early) + Count(own, 1)
+	File(own + answer).Write(late)
+	changed = Build(3, late) + Count(own, 2)
+	Switch(List(Text) + path)
+	back = Build(4, known) + Count(own, 2)
+	ignore(Process.RunTool(tool, "stop"))
+	first + other + changed + back
+Prepare(folder Text) ProcessResult slow
+	Directory.Create(folder + "/.git")
+	Directory.Create(folder + "/App/native")
+	Directory.Create(folder + "/Starter" + calls)
+	Directory.Change(folder)
+	File(starter).Write(starting)
+	File("App/Twice.strict").Write("Double(number) Number")
+	File("App/native/Twice.c").Write(source)
+	File("App/native/Thrice.c").Write(second)
+	File("Starter" + real).Write(Process.Find(clang).executable)
+	Process.ChangeVariable(variables(1), "0")
+	Process.RunTool(tool, build + starter, seconds)
+Build(number Number, expected Text) Text slow
+	File(main).Write(Text.Combine(running, "\n").Replace("GIVEN", number to Text))
+	built = Process.RunTool(tool, build + main, seconds)
+	ran = Process.RunTool("App/Main", "").Output.Trim
+	kept = File(written).Exists then File(written).ReadText else "nothing"
+	isRight = built.exitCode is 0 and ran is "twice " + number * 2 and kept.EndsWith(expected)
+	isRight then "" else "\nbuild " + number + " with " + expected + " printed " + ran + ", kept " + kept + built.Output
+Count(own Text, most Number) Text
+	count = Directory.Files(own + calls, "*").Length
+	count is most then "" else "\nclang was asked " + count + " times instead of " + most

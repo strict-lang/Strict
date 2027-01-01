@@ -47,8 +47,9 @@ Locate(name Text, isCached = true) Text
 	Directory.Create(ownTools) is not Error and File(ownTools + "git").Write("own") is not Error
 	Toolchain(Platform.Linux, "obj/output/Own").Locate("git").EndsWith("/bin/git")
 	Toolchain(Platform.Current, ".", isWeb = true).Locate(emcc).StartsWith("./") is false
-	if isCached and platform is Platform.Windows and isWeb is false and name is in ToolPaths.Found
-		return ToolPaths.Found(name)
+	kept = isCached and platform is Platform.Windows and isWeb is false then ToolPaths(List(Text)).Recall(name) else ""
+	if kept is not ""
+		return kept
 	if platform is Platform.Windows and isWeb is false and name is clang and WindowsLink.IsGnu
 		return File(WindowsLink.MsysClang).Exists then WindowsLink.MsysClang else ""
 	if platform is Platform.Windows and Process.Find(name).IsAvailable

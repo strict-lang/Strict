@@ -1,6 +1,7 @@
 has sources NativeSources
 has LibraryBuilder
 has cpu = "native"
+has clangVersion = ""
 constant Adding = NativeLibrary(NativeSources.Adding)
 constant Failing = "clang failed for obj/output/Cut.o: no"
 constant noObject = "clang failed for obj/output/No" + Platform.ObjectExtension(Platform.Current)
@@ -11,6 +12,7 @@ constant webbed = Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", 
 constant webObject = "Examples/NativeAdd/native/Adder.web.o"
 constant AdderObject = "Examples/NativeAdd/native/Adder" + Platform.ObjectExtension(Platform.Current)
 constant clangText = "clang"
+constant given = "clang version 1"
 constant oText = " -o \""
 constant BuiltText = "Built "
 constant builtNativecache = ".built.nativecache"
@@ -47,7 +49,7 @@ Build(platform Number, root Text) Text
 	library = base + Platform.LibraryExtension(platform)
 	parsed = NativeInputs.Parse(LibraryParts.DepPath(library))
 	inputs = parsed.Length > 0 then parsed else sources.Files + sources.Inputs(platform, root)
-	parts = LibraryParts(sources, platform, root)
+	parts = LibraryParts(sources, platform, root, Compiler(platform, root))
 	previous = Wait(library, inputs, parts.BuildKey(inputs))
 	if previous is not ""
 		return previous is outdated then Build(platform, root) else previous
@@ -76,7 +78,7 @@ Build(folder Text) Text
 	full = TypeSource.Absolute(folder)
 	Directory.Change(project is "" then home else project)
 	inside = project is "" then folder else TypeSource.Inside(project, full).Substring(2)
-	built = NativeLibrary(NativeSources(List(Text) + inside)).Build(Platform.Current, root)
+	built = NativeLibrary(NativeSources(List(Text) + inside), clangVersion = clangVersion).Build(Platform.Current, root)
 	library = built.StartsWith(BuiltText) then Version(built.Substring(BuiltText.Length)) else ""
 	Directory.Change(home)
 	library is "" then built else BuiltText + (project is "" then "" else project + "/") + library
@@ -155,9 +157,17 @@ CacheKey(file Text, platform Number, root Text, options Text) Text slow
 	isWeb = platform is Platform.Web
 	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
 	compiledFlags = isWeb then WebBuild.Compiled else Tune(options) + host
+	options + host + "\n" + sources.Fingerprint(inputs) + "\t" + compiledFlags + "\t" + Compiler(platform, root)
+Compiler(platform Number, root Text) Text slow
+	Adding.Compiler(Platform.Current, ".").Length > 0
+	NativeLibrary(NativeSources.Adding, clangVersion = given).Compiler(Platform.Current, ".") is given
+	NativeLibrary(NativeSources.Adding, clangVersion = given).CacheKey(
+		NativeSources.Adding.Files.First, Platform.Current, ".", ""
+	).EndsWith("\t" + given)
+	if clangVersion is not ""
+		return clangVersion
 	tools = LinuxBuild.FindTools(platform, root)
-	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(isWeb then emccText else clangText))
-	options + host + "\n" + sources.Fingerprint(inputs) + "\t" + compiledFlags + "\t" + clangVersion
+	ToolPaths(List(Text)).Version(tools.Locate(platform is Platform.Web then emccText else clangText))
 Tune(options Text) Text
 	Adding.Tune(" -DX") is Toolchain.Optimized
 	Adding.Tune(MacOSBuild.Arm64Target) is " -Wno-override-module -O3"

@@ -35,6 +35,7 @@ constant Programs = (
 	"Compiler/Checks/Incremental/CheckRelease", "Compiler/Checks/Incremental/CheckPacked",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
 	"Compiler/Checks/Incremental/CheckLiveSpeed", "Compiler/Checks/Incremental/CheckOptimizations",
+	"Compiler/Checks/Incremental/CheckOtherClang",
 	"Compiler/Checks/Incremental/CheckIncremental"
 )
 constant Missing = GateChecks("no.exe")

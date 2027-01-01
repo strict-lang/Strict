@@ -1,6 +1,7 @@
 has sources NativeSources
 has platform Number
 has root Text
+has clangVersion = ""
 constant Adding = LibraryParts(NativeSources.Adding, Platform.Current, ".")
 constant Flags = " -O2 -DSTRICT_LIBRARY"
 constant output = "obj/output/Sharing" + Platform.LibraryExtension(Platform.Current)
@@ -84,8 +85,10 @@ BuildObjects(clang ToolRunner, files Texts, baseOptions Text) Texts slow
 			libraryFiles.Add(value)
 		else
 			plainFiles.Add(value)
-	plainObjects = NativeLibrary(sources, cpu = plainCpu).Objects(plainFiles, platform, root, baseOptions + picFlag)
-	libraryObjects = NativeLibrary(sources, cpu = libraryCpu).Objects(
+	plainObjects = NativeLibrary(sources, plainCpu, clangVersion).Objects(
+		plainFiles, platform, root, baseOptions + picFlag
+	)
+	libraryObjects = NativeLibrary(sources, libraryCpu, clangVersion).Objects(
 		libraryFiles, platform, root, baseOptions + picFlag + libraryFlag
 	)
 	plainObjects + libraryObjects
@@ -191,8 +194,7 @@ BuildKey(inputs Texts) Text slow
 	Adding.BuildKey(NativeSources.Adding.Files).Length > 0
 	tokens = sources.Words(sources.Flags(platform, root))
 	shared = platform is Platform.Windows then WindowsLink.Sharing + libraryFlag else "-shared -fPIC -DSTRICT_LIBRARY"
-	tools = Toolchain(platform, root)
 	tune = Toolchain.Optimized.Replace(" -march=native", "")
-	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(clangTool))
-	options = shared + sources.Options(tokens, true) + sources.Options(tokens, false) + tune + clangVersion
+	asked = NativeLibrary(sources, clangVersion = clangVersion).Compiler(platform, root)
+	options = shared + sources.Options(tokens, true) + sources.Options(tokens, false) + tune + asked
 	options + "\n" + sources.Fingerprint(inputs)
