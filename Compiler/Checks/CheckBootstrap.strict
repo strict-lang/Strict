@@ -33,13 +33,28 @@ constant validCmd = "set \"STRICT_STAGE=seed\"\n" + clearedCmd + "\n.\\" + built
 constant deleting = "del /q Compiler\\Shipped\\native\\*.o"
 constant checking = "if defined CHECK goto :check\n"
 constant tryingProbe = " \"%PROBE_C%\" -o "
+constant nativeFolders = (
+	"Compiler/Steps",
+	"Compiler/Shipped",
+	"Compiler/Support",
+	"ImageProcessing",
+	"Networking",
+	"NeuralNetworks"
+)
+constant ownedByC = Text.Combine(
+	(
+		"access alarm chdir chmod chsize close creat cwait dup dup2 eof filelength getch getche getcwd getpid isatty",
+		"kbhit locking lseek mkdir mktemp open putch read remove rename rmdir setmode sopen tell umask unlink write"
+	),
+	" "
+)
 constant writingProbe = "call :write_probe"
 constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n" + clearedSh + builtSh
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
 	natives = Declare(runtime)
 	scripts = Scripts(File("Compiler/Bootstrap.cmd").ReadText, File("Compiler/bootstrap.sh").ReadText)
-	problem = Mismatch(Declarations, natives) + scripts
+	problem = Mismatch(Declarations, natives) + scripts + Collide(Sources)
 	if problem is not ""
 		return Error(problem)
 	seeded = Seeded
@@ -114,6 +129,22 @@ Stale(windows Text, unix Text) Text
 	CheckBootstrap.Stale(validCmd, builtSh + "\n" + clearedSh).StartsWith("BootstrapStale:")
 	isCleared = IsBefore(windows, clearedCmd, builtCmd) and IsBefore(unix, clearedSh, builtSh)
 	isCleared then "" else "BootstrapStale: an old strict.new must be gone before the build that may write one"
+Sources Texts slow
+	CheckBootstrap.Sources.Length > 1000
+	mutable lines = List(Text)
+	for folder, file in nativeFolders, Directory.Files(folder + "/native", "*.c")
+		lines = lines + File(file).ReadLines
+	lines
+Collide(lines Texts) Text
+	CheckBootstrap.Collide(("static void write_told(char* told)", "tell(1);", "static int at;")) is ""
+	CheckBootstrap.Collide(List(Text) + "static void tell(char* told, size_t size)").StartsWith("BootstrapName: tell")
+	CheckBootstrap.Collide(List(Text) + "static char *open(int a)").StartsWith("BootstrapName: open")
+	names = ownedByC.Split(" ")
+	for lines
+		name = value.Split("(").First.Replace("*", " ").Split(" ").Last
+		if value.StartsWith("static ") and "(" is in value and name is in names
+			return "BootstrapName: " + name + " is a function of the C library of msys2, its clang refuses this one: " + value
+	""
 Unwritten(windows Text) Text
 	CheckBootstrap.Unwritten(writingProbe + "\nclang" + tryingProbe + "a") is ""
 	CheckBootstrap.Unwritten("clang" + tryingProbe + "a").StartsWith("BootstrapProbe:")
