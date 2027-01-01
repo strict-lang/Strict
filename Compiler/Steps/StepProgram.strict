@@ -93,9 +93,12 @@ Kept Texts native
 	for methods
 		if StepCode.IsCompiled(value.Key) is false
 			value.Key
-Translate(name Text) Text
-	Sample.Translate("A_Count_1").IndexOf("@strict_text_constant") > 0
-	StepMethod(name is entry then Begin else methods(name).Split("\n") + closed).Written
+Translate(keys Texts) Texts
+	Sample.Translate("A_Count_1 12").First.IndexOf("@strict_text_constant") > 0
+	Sample.Translate(List(Text)).Length is 0
+	for keys
+		name = value.Split(" ").First
+		Stored + value + "\n" + StepMethod(name is entry then Begin else methods(name).Split("\n") + closed).Written
 Packed Text native
 	Sample.Packed.StartsWith(Version + "\n\nvalue strict_gpu_ptx \"\\00\"\n\nvalue cA_1 \"")
 	Renew("")
@@ -134,5 +137,13 @@ Past(previous Text) Dictionary(Text, Text)
 Write(keys Texts, past Dictionary(Text, Text)) Texts
 	Sample.Write("A_Count_1 12", Dictionary(("A_Count_1 12", "method A_Count_1 12\nreturn 1"))).First.EndsWith("return 1")
 	Sample.Write("A_Count_1 12", Dictionary(("A_Count_1 13", ""))).First.StartsWith("method A_Count_1 12\ncall_d_i 1 ")
+	Sample.Write(("main 1", "A_Count_1 12"), Dictionary(("main 1", "kept"))).First is "kept"
+	mutable missing = List(Mutable(Text))
 	for keys
-		value is in past then past(value) else Stored + value + "\n" + Translate(value.Split(" ").First)
+		if value is not in past
+			missing.Add(value)
+	mutable known = past
+	for Translate(missing)
+		known(missing(index)) = value
+	for keys
+		known(value)
