@@ -58,7 +58,7 @@ constant exitPrefix = " (exit "
 constant exitSuffix = "), "
 constant staysText = " stays"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
-constant shardCount = 13
+constant shardCount = 14
 constant widest = coreCount >= 32 then 16 else (coreCount >= 16 then 8 else 4)
 Refuse Text slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
