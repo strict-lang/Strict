@@ -98,7 +98,7 @@ FirstFailed(objects Texts) Text
 	""
 LinkCommand(clang ToolRunner, objects Texts, ending Text) ProcessResult slow
 	LibraryParts.LinkCommand(ToolRunner(""), List(Text) + "a.o", "").HasFailed
-	mutable linking = sharedFlag
+	mutable linking = platform is Platform.Windows then WindowsLink.Sharing else sharedFlag
 	for objects
 		linking = linking + " \"" + value + "\""
 	clang.Execute(linking + ending)
@@ -190,7 +190,7 @@ EscapeDeps(paths Texts) Texts
 BuildKey(inputs Texts) Text slow
 	Adding.BuildKey(NativeSources.Adding.Files).Length > 0
 	tokens = sources.Words(sources.Flags(platform, root))
-	shared = platform is Platform.Windows then "-shared -DSTRICT_LIBRARY" else "-shared -fPIC -DSTRICT_LIBRARY"
+	shared = platform is Platform.Windows then WindowsLink.Sharing + libraryFlag else "-shared -fPIC -DSTRICT_LIBRARY"
 	tools = Toolchain(platform, root)
 	tune = Toolchain.Optimized.Replace(" -march=native", "")
 	clangVersion = ToolPaths(List(Text)).Version(tools.Locate(clangTool))

@@ -34,7 +34,7 @@ Flags(platform Number, root Text) Text
 		file = value + "/" + Platform.NameOf(platform) + flagsExtension
 		if File(file).Exists
 			flags = flags + Root(Text.Combine(File(file).ReadLines, " "), value, root)
-	flags
+	platform is Platform.Windows then WindowsLink.Spell(flags) else flags
 Root(flags Text, folder Text, root Text) Text
 	Adding.Root("-DX a/b.c a/d.m -Ia/c", "../E/F/native", ".") is " -DX ../E/a/b.c ../E/a/d.m -I../E/a/c"
 	Adding.Root("-DX a/b.c", "Frameworks/native", ".") is " -DX a/b.c"

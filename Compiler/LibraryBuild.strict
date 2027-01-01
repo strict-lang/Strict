@@ -42,7 +42,7 @@ Share(library HostLibrary) Text
 	LibraryBuild.Share(HostLibrary.Policy).EndsWith("Policy_Start") is (Platform.Current is Platform.Windows)
 	if Platform.Current is not Platform.Windows
 		return " -shared -fPIC -lm -lpthread"
-	mutable exports = " -shared -Wl,/EXPORT:strict_last_error -Wl,/EXPORT:strict_release"
+	mutable exports = " -Wl,/EXPORT:strict_last_error -Wl,/EXPORT:strict_release"
 	for library.Exported
 		exports = exports + " -Wl,/EXPORT:" + TypeEntry.ShortName(library.types.First.Name) + "_" + value.Name
-	exports
+	" " + WindowsLink.Sharing + WindowsLink.Spell(exports)
