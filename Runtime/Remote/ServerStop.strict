@@ -1,11 +1,13 @@
 has root Text
 has coordinator = ""
+has slot = ""
 constant unserving = "obj/output/Stopping"
 constant Sample = ServerStop(unserving, Forwarding.Nowhere)
 constant Missing = ServerStop("obj/output/Missing", Forwarding.Nowhere)
 constant busy = Resident(unserving, "7")
 constant idle = Resident(unserving, "8")
 constant other = Resident(unserving, "e1")
+constant chosen = Resident(unserving, "mine_e2")
 constant Marked = ".stopped"
 constant lastLook = 0.05
 constant shownName = 15
@@ -28,8 +30,10 @@ End Number slow
 	stamped.Length
 FindServers List(Resident) slow
 	isCreated and File(other.Stamped).Write("59992\n0") is not Error and Sample.FindServers is (other)
+	File(chosen.Stamped).Write("59992\n0") is not Error and ServerStop(Sample, slot = "mine").FindServers is (chosen)
+	ServerStop(Sample, slot = "min").FindServers.Length is 0 and File(chosen.Stamped).Delete is not Error
 	Missing.FindServers.Length is 0
-	for Directory.Files(root + "/obj", "strict.server*")
+	for Directory.Files(root + "/obj", "strict.server" + ServerFamily.Mark(slot) + "*")
 		if value.EndsWith(Marked) is false
 			Resident(root, value.Substring(value.LastIndexOf(Resident.Stamp) + Resident.Stamp.Length))
 TakeAll(servers List(Resident)) Texts slow
