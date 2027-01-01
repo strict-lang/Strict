@@ -10,7 +10,7 @@ constant colon = ":"
 constant semicolon = ";"
 constant LinksEntry = "links"
 constant earlyRoot = "obj/output/EarlyLinks"
-constant logging = List(TypeEntry) + TypeEntry(TypeEntry.HelloLogger, Name = TypeEntry.OwnFolder + "Logger")
+constant logging = List(TypeEntry) + TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
 constant early = BinarySources(LinkCache.Many, 1 + BinarySources(LinkCache.Many).Stamped.stamps.Slice(1, LinkCache.Many.Length - 1))
 constant CountedMap = Dictionary((NativeFolder.Counting.Name, NativeFolder.Counting))
 constant packed = ZipEntry(NativeFolder.Counting.Name + ".bytecode", NativeFolder.Counting.Bytes)
