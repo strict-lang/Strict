@@ -22,6 +22,12 @@ constant beside = "/Own"
 constant background = "has logger\nRun\n\tlogger.Log(Told)\nTold Text\n\tBackground.Told is \"copy\"\n\tMarked(1).Only"
 constant away = "/Away/Far"
 constant sending = "has logger\nRun\n\tlogger.Log(Sender.Told + Marked(1).Only)"
+constant slow = "has logger\nRun\n\tProcess.Wait(2)\n\tlogger.Log(Marked(1).Only)"
+constant slowFile = "App/Slow.strict"
+constant sweepRounds = 2
+constant foreign = "/notes.txt"
+constant frontEnds = "*.inference"
+constant seconds = CommandLimit.Scale(120)
 constant counting = "Count(most Number) Number\n\tMarked(1).Count(1) is 1\n\tif most > 1\n\t\treturn Error(\"Stopped\")\n\tmost"
 Run Number
 	home = Directory.Current
@@ -87,7 +93,7 @@ Compare(strict CleanFolder) Text slow
 	Switch("0", "")
 	nested = NestedMain(strict.folder + "/Nested", strict.Executable).Problem
 	Directory.Change(strict.folder + beside)
-	apart = used + named + switched + nested + Apart(strict)
+	apart = used + named + switched + nested + Apart(strict) + Swept(strict)
 	apart + Folders(strict) + Wait(strict) + Protect(strict) + Sign(strict) + Inside(strict) + Stale(strict)
 Apart(strict CleanFolder) Text slow
 	Directory.Change(strict.folder + away)
@@ -135,6 +141,23 @@ Inside(strict CleanFolder) Text slow
 	File(strict.Root + "/Examples/Which.strict").Write(asking)
 	Directory.Change(strict.Root + "/Examples")
 	CheckPaths.Expect(strict.Executable, alone, 0, openText)
+Swept(strict CleanFolder) Text slow
+	stores = strict.Root + InstalledLibrary.Folder + "/" + kept + strictFolder + "/obj"
+	sweep = "sweep \"" + strict.Root + "\" remove-all"
+	Directory.Change(strict.folder + beside)
+	File(slowFile).Write(slow)
+	File(stores + foreign).Write(copyText)
+	stored = Directory.Files(stores, frontEnds).Length > 0 then "" else " nothing is stored in " + stores
+	used = Used(strict.Executable, sweep) + CheckPaths.Expect(strict.Executable, sweep, 0, "Removed ")
+	left = Directory.Files(stores, frontEnds).Length > 0 then " old files stay in " + stores else ""
+	lost = File(stores + foreign).Exists then "" else " the sweep removed a file of somebody else"
+	stored + used + left + lost + CheckPaths.Expect(strict.Executable, which, 0, copyText)
+Used(executable Text, sweep Text) Text slow
+	mutable told = ""
+	commands = ("run " + slowFile, which, testing.Replace("Told", "App/Told"), sweep, sweep)
+	for round, ran in sweepRounds, Process.RunTools(executable, commands, seconds)
+		told = told + CleanFolder("").Told(ran)
+	told
 Stale(strict CleanFolder) Text slow
 	Directory.Change(strict.folder + beside)
 	File(InstalledLibrary(strict.Executable).Mark).Write("1")
