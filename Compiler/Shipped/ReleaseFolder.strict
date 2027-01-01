@@ -55,8 +55,8 @@ Judge(gate Answer, root Text, isAllowing Boolean, later Texts) Number slow
 	isJudged = gate.code % TestCodegen.SlowStep is not 0 or Path(target).FileName.text is "Strict.strict"
 	(isJudged then gate else Verify(root, isAllowing, later)).code % TestCodegen.SlowStep
 Verify(root Text, isAllowing Boolean, later = List(Text)) Answer slow
-	ReleaseFolder(Logger, shared).Verify(".", false).code is 0
-	ReleaseFolder(Logger, "Examples").Verify(".", false).code is 0
+	ReleaseFolder(Logger, shared).Verify(".", false).code is 0 and ReleaseFolder(
+		Logger, "Examples").Verify(".", false).code is 0
 	File(tested).Write("Run Number\n\t1") is not Error and Execute.Test(tested, ".") is 0
 	File(NamedFiles.Rerun(tested)).Write("") is not Error
 	FileCompiler.Normalize(tested) is not in ReleaseFolder(Logger, tested).Unproven(".")
@@ -66,8 +66,10 @@ Verify(root Text, isAllowing Boolean, later = List(Text)) Answer slow
 	).code is 0
 	ReleaseFolder(Logger, tested).Verify(".", false).code is 0
 	File(red).Write(redText) is not Error and File(reader).Write(readText) is not Error and logger.Capture(true) is ""
+	ReleaseFolder(Logger, reader, isPlain = true).Verify(".", false).code is 0
 	ReleaseFolder(Logger, reader).Verify(".", false).code is 1 and logger.Capture(false).IndexOf("ReleaseRed.Go is 2") > 0
-	found = Directory.Exists(target) then List(Text) else Unproven(root, later) - FileCompiler.Normalize(target)
+	isLeft = Directory.Exists(target) or isPlain and Execute.Stale(List(Text) + target).Length > 0
+	found = isLeft then List(Text) else Unproven(root, later) - FileCompiler.Normalize(target)
 	left = Spread(found, root, later)
 	left.Length is 0 then Answer.Empty else Execute(isAllowing = isAllowing, way = way).Failures(left, left, root, true)
 Spread(files Texts, root Text, later = List(Text)) Texts slow
