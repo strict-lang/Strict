@@ -40,7 +40,7 @@ Prepare(gate Answer, rest Texts, oldTypes List(TypeEntry), oldStamps Dictionary(
 	) else List(Text)
 	if isLater
 		return ParallelTests(value, due = DueTests(
-			logger, path, root, gate, recorded, GitLook.Start, isServed = isServed
+			logger, path, root, gate, recorded, GitLook, isServed = isServed
 		).Prepare(ChangedFiles(gate, oldStamps, root, recorded), oldTypes, oldStamps))
 	child = gate.pending.NeedsTests and NativeCompiler.Configure(
 		NativeCompiler.Options(rest)

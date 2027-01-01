@@ -32,7 +32,7 @@ Uses(entries List(ZipEntry)) Text
 	for Link(entries)
 		uses = uses + tab + value.Key + separator + Text.Combine(value.Value.Unique, separator)
 	uses
-Digest(uses Text) Text
+Digest(uses Text, known = Dictionary(Text, Number)) Text
 	Single.Digest("") is "0"
 	IsWritten(supplied) and FileUse(BinaryFile("./Missing.strict")).Digest(used) is "0"
 	IsWritten(supplied) and File(supplyPath).Delete is not Error and Single.Digest(used) is "0"
@@ -42,7 +42,7 @@ Digest(uses Text) Text
 	IsWritten(supplied.Replace("	1", "	3")) and Single.Digest(used) is not usedHash
 	names = uses.Split(tab).First.Split(separator)
 	for names + cache.source
-		if File(value).Exists is false
+		if (known.Length > 0 and value is in known then known(value) > 0 else File(value).Exists) is false
 			return "0"
 	digest = UsedHash(File(cache.source).ReadLines, Parts(names, Restore(uses.Split(tab)))).Digest
 	digest is "" then "0" else digest

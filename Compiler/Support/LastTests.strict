@@ -13,6 +13,7 @@ constant shown = OpenTest(failing, output = "Shown once")
 constant untested = OpenTest("Examples/Open.strict", OpenTest.Waiting)
 IsGreen Boolean slow
 	probe.IsGreen
+	OwnChanges.ExpandPending(notes)
 	mutable told = Tell(List(Text), OpenTest.All(notes))
 	for as long as OpenTest.Select(OpenTest.All(notes), OpenTest.Waiting).Length > 0 and IsGoing
 		told = told + Tell(told, OpenTest.All(notes))

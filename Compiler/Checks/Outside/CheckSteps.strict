@@ -1,6 +1,7 @@
 has logger
 constant seconds = CommandLimit.Scale(90)
 constant mode = "STRICT_RUN"
+constant hosted = "CI"
 constant rolled = "has red Number\nhas green Number\nfrom(random PseudoRandom)\n\tred = random.Get(0, 1)\n\tgreen = random.Get(0, 1)"
 constant starting = "has logger\nhas count = 20000\nRun\n\tlogger.Log(Sum)\n"
 constant keyed = "\tmutable places = Dictionary(Byte, Number)\n\tplaces.Add(Byte(5), 1)\n\tlogger.Log(places(Byte(5)))\n"
@@ -17,6 +18,7 @@ constant judged = "The new VM gives the same results as the old one"
 Run Number slow
 	home = Directory.Current
 	kept = Process.Variable(mode)
+	Process.ChangeVariable(hosted, "")
 	CheckRunForms.Settle
 	folder = Directory.Temporary + "/Steps_" + Process.Id
 	Directory.Create(folder + "/.git")

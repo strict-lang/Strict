@@ -24,6 +24,5 @@ Ran Text slow
 	if Name is ""
 		return ""
 	Write
-	ignore(Directory.Delete(trialsFolder + Name + "/obj"))
 	tool = Process.Find("strict").executable
-	Process.RunTool(tool is "" then "./strict" else tool, "test " + Located + " unit").Output
+	Process.RunTool(tool is "" then "./strict" else tool, "test " + Located + " shown").Output

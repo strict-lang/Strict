@@ -58,7 +58,7 @@ jobs:
           failed=0
           for folder in $FOLDERS; do
             echo "$folder"; started=$SECONDS
-            ./strict test "$folder" nightly $OPTIONS > "$folder/nightly.log" 2>&1 || { grep -v "^Test passed" "$folder/nightly.log"; echo "::error::nightly tests of $folder failed"; failed=1; }
+            ./strict test "$folder" nightly $OPTIONS > "$folder/nightly.log" 2>&1 || { sh .github/tell.sh "nightly tests of $folder, exit code $?" "$folder/nightly.log"; failed=1; }
             echo "  done in $((SECONDS - started)) s"
           done
           exit $failed

@@ -56,12 +56,35 @@ call :fetch llvm-tools-23.1.3-1 3ce1f9de391777ffe275312f396353a91b545021884feedf
 call :fetch lld-23.1.3-1 88dd5b3cd86dbda5ea956a51f49066447123ac3b07526bc6becfe91b79189b8c || exit /b 1
 :clang
 if /i not "%~1"=="clang" if /i not "%~2"=="clang" goto :install
+call :fetch headers-14.0.0.r861.g1ab7bf398-1 aff54af5d1a3a82e3e66cdd088f6696e6d5fa024f3ec3cab208d14aa2325ecad || exit /b 1
+call :fetch crt-14.0.0.r861.g1ab7bf398-1 026474a40eeefa82fa05277bf737a476f4f1629260f8437974bedfb619b38008 || exit /b 1
+call :fetch libwinpthread-14.0.0.r861.g1ab7bf398-1 4524960985a67245d4c7d2c6f4014e1bf329261edd8a254b7718360c5c779ded || exit /b 1
+call :fetch winpthreads-14.0.0.r861.g1ab7bf398-1 4f4848b870a50bef0e27f1d9782784f4e4b1adf4ba64bbabf29fafc92c1f9ffc || exit /b 1
 call :fetch compiler-rt-23.1.3-1 06a650ca488154835f058cd2b3d3e29ae5639b5528ee695250baaff30fb1a1e7 || exit /b 1
 call :fetch clang-libs-23.1.3-1 567633117eddbdd302c65ebbc0d5f5604e6c769a4bda4ae44ea8024212a86de5 || exit /b 1
 call :fetch clang-23.1.3-1 1b310ed85a13d9d210b95e0afbe664bec059a2c0cfc012c8ca990107f81dbea9 || exit /b 1
 :install
 if not defined FILES rd /s /q "%PACKAGES%" & echo Nothing to install: Tools.cmd llvm clang, or Tools.cmd sdk& exit /b 1
+rem --noconfirm also says yes when a package replaces one of an older MSYS2 with another name (headers was headers-git), --ask 4 turns it into no
+"%PACMAN%" -U --noconfirm --needed %FILES% && goto :installed
+rem the lists of an older MSYS2 name packages that are no longer on the servers: new lists, once more
+"%PACMAN%" -Sy --noconfirm && "%PACMAN%" -U --noconfirm --needed %FILES%
+if errorlevel 1 goto :finished
+:installed
+rem pacman leaves the libraries of an older MSYS2 in place, then the new programs do not start: libxml2 had another file name.
+rem Only in that case these are installed too, the computer may have newer ones that other programs need
+set "STARTS=C:\msys64\ucrt64\bin\llvm-split.exe"
+if not exist "%STARTS%" set "STARTS=C:\msys64\ucrt64\bin\clang.exe"
+"%STARTS%" --version >nul 2>&1 && goto :finished
+echo The libraries of this MSYS2 are too old for LLVM 23, installing newer ones...
+set "FILES="
+call :fetch libxml2-2.15.4-3 e774c85139c004ce9b4085474d6b3450526c718d2e8c555a87e47adc11f376b1 || exit /b 1
+call :fetch zlib-1.4-4 4c26806eacae4ee27e93030f928bb941a98028a7d3c39d8cb7c898c654ddb4a5 || exit /b 1
+call :fetch zstd-1.6.0-1 d3595d9ea9f2f8dc40c497c7386a4a666479833d9b46cc3a4ea8b70cf524e0e5 || exit /b 1
+call :fetch libffi-3.8.3-1 b34142533d04a900377450afd19f634a520cb2bd22d44ab42bdd6de4c35191f5 || exit /b 1
+call :fetch libiconv-1.19.1-1 8a45dc317a285a036bddd79e01505d67b79e44ff49fc3f6e7177a5ea98d098cf || exit /b 1
 "%PACMAN%" -U --noconfirm --needed %FILES%
+:finished
 set "RESULT=%ERRORLEVEL%"
 rd /s /q "%PACKAGES%"
 if not "%RESULT%"=="0" echo pacman could not install the packages

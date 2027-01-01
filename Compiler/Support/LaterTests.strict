@@ -116,11 +116,15 @@ Finish(code Number) Number slow
 	home = Directory.Current
 	Directory.Change(folder)
 	count = OpenTest.Select(OpenTest.All(notes), OpenTest.Waiting).Length
-	if count > 0 and Start is not Error
-		files = count is 1 then "1 file" else count + " files"
-		logger.Log("Tests go on in the background: " + files + ", strict test " + Last + " shows them")
+	if (count > 0 or OwnChanges.HasPending(notes)) and Start is not Error
+		Notify(count)
 	Directory.Change(home)
 	code
+Notify(count Number)
+	probe.Notify(0) is not Error
+	if count > 0
+		files = count is 1 then "1 file" else count + " files"
+		logger.Log("Tests go on in the background: " + files + ", strict test " + Last + " shows them")
 Start Number slow
 	probe.Start is not Error
 	if root is probe.root

@@ -68,7 +68,7 @@ IsProven(expected Text, uses Text, known = Dictionary(Text, Number)) Boolean
 	kept = Memo.Texts(Path, provenKind)
 	if kept.Length is 2 and kept.First is stamp
 		return kept.Last is "1"
-	Memo.Keep(Path, provenKind, (stamp, FileUse(cache).Digest(uses) is expected then "1" else "0")).Last is "1"
+	Memo.Keep(Path, provenKind, (stamp, FileUse(cache).Digest(uses, known) is expected then "1" else "0")).Last is "1"
 Stamps(uses Text, known = Dictionary(Text, Number)) Texts
 	constant one = Dictionary(("./Any.strict", 5))
 	Logging.Stamps("./Any.strict|./Any.strict\tAny|Go", one) is Logging.Stamps("./Any.strict|./Any.strict", one)
@@ -76,14 +76,16 @@ Stamps(uses Text, known = Dictionary(Text, Number)) Texts
 	Logging.Stamps("./Any.strict") is Logging.Stamps("./Any.strict")
 	stamped = BinarySources(uses.Split("\t").First.Split("|")).Stamped(known, false)
 	List(Text) + Digest128(Text.Combine(stamped.stamps, " ")).Hex
-IsPassed(named NamedFiles, isRerun = false) Boolean
+IsPassed(named NamedFiles, isRerun = false, preloaded = List(ZipEntry)) Boolean
 	constant marker = File(NamedFiles.Rerun(Logging.cache.source))
 	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew is not Error
 	marker.Write("") is not Error and marker.Delete is not Error
 	FileUse.Single.IsWritten(spare + "8") and Deciding.IsPassed(NamedFiles.None)
 	Logging.IsPassed(NamedFiles.None) is false and Logging.IsPassed(NamedFiles.None, true) is false
 	marker.Write("") is not Error and Deciding.IsPassed(NamedFiles.None, true) and marker.Delete is not Error
-	named.IsPassed(cache.source, isRerun) or IsKept(named.stamps) and named.IsPassed(cache.source, isRerun, true)
+	named.IsPassed(cache.source, isRerun, false, preloaded) or IsKept(named.stamps) and named.IsPassed(
+		cache.source, isRerun, true, preloaded
+	)
 IsRemembered(known = Dictionary(Text, Number)) Boolean slow
 	constant marker = File(NamedFiles.Rerun(Logging.cache.source))
 	isLogged and Logging.cache.Save(tested) is not Error and Logging.Renew is not Error
