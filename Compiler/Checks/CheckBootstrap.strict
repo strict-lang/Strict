@@ -32,6 +32,8 @@ constant builtSh = "./$seeded build Compiler/Strict.strict"
 constant validCmd = "set \"STRICT_STAGE=seed\"\n" + clearedCmd + "\n.\\" + builtCmd
 constant deleting = "del /q Compiler\\Shipped\\native\\*.o"
 constant checking = "if defined CHECK goto :check\n"
+constant tryingProbe = " \"%PROBE_C%\" -o "
+constant writingProbe = "call :write_probe"
 constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n" + clearedSh + builtSh
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
@@ -94,7 +96,7 @@ Scripts(windows Text, unix Text) Text
 	CheckBootstrap.Scripts(File("Compiler/Bootstrap.cmd").ReadText, File("Compiler/bootstrap.sh").ReadText) is ""
 	isCmdStaged = IsBefore("\n" + windows, "\nset \"STRICT_STAGE=seed\"\n", builtCmd)
 	isStaged = isCmdStaged and IsBefore("\n" + unix, "\nSTRICT_STAGE=seed ", builtSh)
-	problem = Short(windows, unix) + Stale(windows, unix)
+	problem = Short(windows, unix) + Stale(windows, unix) + Unwritten(windows)
 	isStaged then problem else "BootstrapScript: seed stage must stay isolated from strict"
 Short(windows Text, unix Text) Text
 	CheckBootstrap.Short(checking + deleting, "") is "" and CheckBootstrap.Short(validCmd, validSh) is ""
@@ -112,6 +114,15 @@ Stale(windows Text, unix Text) Text
 	CheckBootstrap.Stale(validCmd, builtSh + "\n" + clearedSh).StartsWith("BootstrapStale:")
 	isCleared = IsBefore(windows, clearedCmd, builtCmd) and IsBefore(unix, clearedSh, builtSh)
 	isCleared then "" else "BootstrapStale: an old strict.new must be gone before the build that may write one"
+Unwritten(windows Text) Text
+	CheckBootstrap.Unwritten(writingProbe + "\nclang" + tryingProbe + "a") is ""
+	CheckBootstrap.Unwritten("clang" + tryingProbe + "a").StartsWith("BootstrapProbe:")
+	CheckBootstrap.Unwritten(writingProbe + "\nb" + tryingProbe + "a\nb" + tryingProbe + "a").StartsWith("BootstrapProbe:")
+	lines = windows.Split("\n")
+	for lines
+		if tryingProbe is in value and (index is 0 or lines(index - 1).StartsWith(writingProbe) is false)
+			return "BootstrapProbe: the C file must be written right before clang is tried with it: " + value
+	""
 IsBefore(text Text, first Text, second Text) Boolean
 	CheckBootstrap.IsBefore("ab", "a", "b")
 	CheckBootstrap.IsBefore("ba", "a", "b") is false
