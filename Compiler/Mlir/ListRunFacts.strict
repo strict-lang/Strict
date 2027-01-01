@@ -1,0 +1,319 @@
+has function EmitFunction
+has position Number
+constant forbiddenKinds = (
+	InstructionType.LoopBegin,
+	InstructionType.LoopEnd,
+	InstructionType.Return,
+	InstructionType.Print,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.InvokeRemove,
+	InstructionType.CopyList,
+	InstructionType.Set,
+	InstructionType.ConstructValueType
+)
+constant resultName = "result"
+constant listTypeName = "Strict/List(Number)"
+constant LengthName = "Length"
+constant resultMember = MemberEntry(resultName, listTypeName, List(InstructionEntry), false)
+constant distMember = MemberEntry("distance", "Strict/Number", List(InstructionEntry), false)
+constant lenLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, resultName)
+constant lenCall = InstructionEntry.Invoke(2, (listTypeName, LengthName, "Strict/Number"), List(Number), 1)
+constant distLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "distance")
+constant subIdx = InstructionEntry.Binary(InstructionType.Subtract, (2, 3, 4))
+constant copyRead = InstructionEntry(InstructionType.IndexCall, resultName, (5, 4))
+constant copyWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, resultName)
+constant endLoop = InstructionEntry.Jump(InstructionType.LoopEnd, 0)
+constant copyBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, resultName),
+	InstructionEntry(InstructionType.CheckError, List(Text), (0, 0)),
+	lenLoad,
+	lenCall,
+	distLoad,
+	subIdx,
+	copyRead,
+	copyWrite,
+	endLoop
+)
+constant CopyFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Copy", (resultMember, distMember), listTypeName, copyBody)
+)
+constant ForwardBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "start"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, Implicit.Index),
+	InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)),
+	InstructionEntry(InstructionType.IndexCall, resultName, (4, 3)),
+	InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, resultName),
+	endLoop
+)
+constant ForwardFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Fwd",
+		(resultMember, MemberEntry("start", "Strict/Number", List(InstructionEntry), false)),
+		listTypeName,
+		ForwardBody
+	)
+)
+constant NestedBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.LoopBegin(0, -1),
+	endLoop,
+	subIdx,
+	copyRead,
+	copyWrite,
+	endLoop
+)
+constant NestedFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Nest", List(MemberEntry) + resultMember, listTypeName, NestedBody)
+)
+constant MutatingBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "other"),
+	lenLoad,
+	lenCall,
+	distLoad,
+	subIdx,
+	copyRead,
+	copyWrite,
+	endLoop
+)
+constant MutatingFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Mut", (resultMember, distMember), listTypeName, MutatingBody)
+)
+constant MergingBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "distance"),
+	InstructionEntry.LoadNumber(1, 32768),
+	InstructionEntry.Binary(InstructionType.LessThan, (0, 1)),
+	InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1),
+	InstructionEntry.LoadNumber(3, 1),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "temp"),
+	InstructionEntry.Jump(InstructionType.JumpEnd, 1),
+	lenLoad,
+	lenCall,
+	distLoad,
+	subIdx,
+	copyRead,
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "temp"),
+	InstructionEntry.Jump(InstructionType.JumpEnd, 2),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "temp"),
+	InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, resultName),
+	endLoop
+)
+constant MergingFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Merge", (resultMember, distMember), listTypeName, MergingBody)
+)
+constant VaryingCondBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	lenLoad,
+	lenCall,
+	InstructionEntry.LoadNumber(0, 10),
+	InstructionEntry.Binary(InstructionType.LessThan, (2, 0)),
+	InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1),
+	lenLoad,
+	lenCall,
+	distLoad,
+	subIdx,
+	copyRead,
+	copyWrite,
+	InstructionEntry.Jump(InstructionType.JumpEnd, 1),
+	endLoop
+)
+constant VaryingCondFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Vary", (resultMember, distMember), listTypeName, VaryingCondBody)
+)
+constant TransformedBody = (
+	InstructionEntry.LoopBegin(0, -1),
+	lenLoad,
+	lenCall,
+	distLoad,
+	subIdx,
+	copyRead,
+	InstructionEntry.LoadNumber(6, 1),
+	InstructionEntry.Binary(InstructionType.Add, (5, 6, 7)),
+	InstructionEntry.Named(InstructionType.InvokeWriteToList, 7, resultName),
+	endLoop
+)
+constant TransformedFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Xform", (resultMember, distMember), listTypeName, TransformedBody)
+)
+constant RangeFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Rng",
+		(resultMember, distMember),
+		listTypeName,
+		(List(InstructionEntry) + InstructionEntry.LoopBegin(0, 1)) + copyBody.Slice(1, 9)
+	)
+)
+constant PairFunction = EmitFunction(
+	List(TypeEntry) + PairSlots.Pairing,
+	PairSlots.Pairing,
+	MethodEntry(
+		"Paired",
+		(MemberEntry(resultName, "Strict/Math/Pairing", List(InstructionEntry), false), distMember),
+		listTypeName,
+		copyBody
+	)
+)
+IsStructureValid Boolean
+	ListRunFacts(CopyFunction, 7).IsStructureValid
+	ListRunFacts(ForwardFunction, 4).IsStructureValid
+	ListRunFacts(MergingFunction, 12).IsStructureValid
+	ListRunFacts(NestedFunction, 4).IsStructureValid is false
+	ListRunFacts(MutatingFunction, 6).IsStructureValid is false
+	ListRunFacts(TransformedFunction, 5).IsStructureValid is false
+	ListRunFacts(RangeFunction, 7).IsStructureValid is false
+	ListRunFacts(PairFunction, 7).IsStructureValid is false
+	begin = BeginPosition
+	if begin < 0 or IsKindValid(Target) is false
+		return false
+	end = function.method.LoopEndOf(begin)
+	writePos = WritePosition(begin, end)
+	mergeVar = MergeVariable(writePos, end)
+	if writePos <= position or IsTransferValid(writePos, mergeVar) is false or HasBadInstruction(begin, end)
+		return false
+	HasBadStore(begin, end, mergeVar) is false and HasBadTail(writePos, end) is false
+BeginPosition Number
+	ListRunFacts(CopyFunction, 7).BeginPosition is 0
+	ListRunFacts(ForwardFunction, 4).BeginPosition is 0
+	ListRunFacts(NestedFunction, 4).BeginPosition is 0
+	if function.FastLoop >= 0 or function.IsDeferred
+		return Number.NotFound
+	instructions = function.method.instructions
+	if position <= 0 or position >= instructions.Length or instructions(position).kind is not InstructionType.IndexCall
+		return Number.NotFound
+	begin = function.method.LoopBeginOf(position)
+	end = function.method.LoopEndOf(begin)
+	isClosed = begin < position and end > position and end < instructions.Length
+	if isClosed is false or instructions(begin).kind is not InstructionType.LoopBegin
+		return Number.NotFound
+	entry = instructions(begin)
+	isValid = entry.payload(1) is 0 and (entry.texts.Length is 0 or entry.texts(0) is not Target)
+	isValid and WholeEmit(function, begin).IsWhole is false then begin else Number.NotFound
+Target Text
+	ListRunFacts(CopyFunction, 7).Target is resultName
+	instructions = function.method.instructions
+	position < instructions.Length then instructions(position).texts(0) else ""
+IsKindValid(target Text) Boolean
+	ListRunFacts(PairFunction, 7).IsKindValid(resultName) is false
+	ListRunFacts(CopyFunction, 7).IsKindValid(resultName)
+	if target is "" or target is "forResult"
+		return false
+	entry = function.method.instructions(position)
+	kind = KindFacts(function).VariableKind(position, target)
+	PackedKinds(function, position).IsPair(kind) is false and StepEntry(function, position).IsFlatRead(entry) is false
+WritePosition(begin Number, end Number) Number
+	ListRunFacts(CopyFunction, 7).WritePosition(0, 9) is 8
+	ListRunFacts(MergingFunction, 12).WritePosition(0, 17) is 16
+	mutable found = -1
+	instructions = function.method.instructions
+	for Range(begin + 1, end)
+		entry = instructions(value)
+		if entry.kind is InstructionType.InvokeWriteToList
+			if found >= 0 or entry.texts.Length is 0 or entry.texts.Last is not Target
+				return Number.NotFound
+			found = value
+	found
+HasBadInstruction(begin Number, end Number) Boolean
+	ListRunFacts(NestedFunction, 4).HasBadInstruction(0, 6)
+	ListRunFacts(CopyFunction, 7).HasBadInstruction(0, 9) is false
+	instructions = function.method.instructions
+	for Range(begin + 1, end)
+		entry = instructions(value)
+		if entry.kind is in forbiddenKinds or entry.kind is InstructionType.IndexCall and value is not position
+			return true
+	false
+MergeVariable(writePos Number, end Number) Text
+	ListRunFacts(MergingFunction, 12).MergeVariable(16, 17) is "temp"
+	ListRunFacts(CopyFunction, 7).MergeVariable(8, 9) is ""
+	instructions = function.method.instructions
+	if writePos <= position + 1 or writePos >= end
+		return ""
+	next = instructions(position + 1)
+	if next.kind is not InstructionType.StoreRegisterToVariable or next.payload(0) is not instructions(position).payload(0)
+		return ""
+	next.texts.Length > 0 and next.texts(0) is not Target then next.texts(0) else ""
+IsTransferValid(writePos Number, mergeVar Text) Boolean
+	ListRunFacts(CopyFunction, 7).IsTransferValid(8, "")
+	ListRunFacts(MergingFunction, 12).IsTransferValid(16, "temp")
+	ListRunFacts(TransformedFunction, 5).IsTransferValid(8, "") is false
+	instructions = function.method.instructions
+	readDst = instructions(position).payload(0)
+	writeSrc = instructions(writePos).payload(0)
+	if mergeVar is ""
+		return readDst is writeSrc and HasDirectGap(writePos, readDst)
+	HasMergeGap(writePos, writeSrc, mergeVar)
+HasDirectGap(writePos Number, readDst Number) Boolean
+	ListRunFacts(CopyFunction, 7).HasDirectGap(8, 5)
+	ListRunFacts(TransformedFunction, 5).HasDirectGap(8, 5) is false
+	instructions = function.method.instructions
+	reuse = LoadReuse(instructions)
+	for Range(position + 1, writePos)
+		entry = instructions(value)
+		isLoad = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is Target
+		if entry.kind is not InstructionType.CheckError and isLoad is false
+			return false
+		if reuse.Write(entry) is readDst
+			return false
+	true
+HasMergeGap(writePos Number, writeSrc Number, mergeVar Text) Boolean
+	ListRunFacts(MergingFunction, 12).HasMergeGap(16, 6, "temp")
+	instructions = function.method.instructions
+	mutable loaded = false
+	for Range(position + 2, writePos)
+		entry = instructions(value)
+		isMergeLoad = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is mergeVar
+		if isMergeLoad and entry.payload(0) is writeSrc
+			loaded = true
+		else if entry.kind is not InstructionType.CheckError and entry.kind is not InstructionType.JumpEnd
+			return false
+	loaded
+HasBadStore(begin Number, end Number, mergeVar Text) Boolean
+	ListRunFacts(MutatingFunction, 6).HasBadStore(0, 8, "")
+	ListRunFacts(MergingFunction, 12).HasBadStore(0, 17, "temp") is false
+	instructions = function.method.instructions
+	for Range(begin + 1, end)
+		entry = instructions(value)
+		if entry.kind is InstructionType.StoreConstantToVariable
+			return true
+		if entry.kind is InstructionType.StoreRegisterToVariable and (mergeVar is "" or entry.texts(0) is not mergeVar)
+			return true
+	mergeVar is not "" and IsMergeUsedOutside(begin, WritePosition(begin, end), end, mergeVar)
+IsMergeUsedOutside(begin Number, writePos Number, end Number, mergeVar Text) Boolean
+	ListRunFacts(MergingFunction, 12).IsMergeUsedOutside(0, 16, 17, "temp") is false
+	for function.method.instructions
+		isInside = index > begin and index < end
+		isMergeLoad = index > position + 1 and index < writePos
+		if isInside is false and mergeVar is in value.texts
+			return true
+		isLoad = value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is mergeVar
+		if isInside and isLoad and isMergeLoad is false
+			return true
+	false
+HasBadTail(writePos Number, end Number) Boolean
+	ListRunFacts(CopyFunction, 7).HasBadTail(8, 9) is false
+	instructions = function.method.instructions
+	for Range(writePos + 1, end)
+		entry = instructions(value)
+		isAllowed = entry.kind is InstructionType.CheckError or entry.kind is InstructionType.JumpEnd
+		isSelfLoad = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is Target
+		if isAllowed is false and isSelfLoad is false
+			return true
+	false

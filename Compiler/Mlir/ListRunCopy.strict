@@ -1,0 +1,209 @@
+has function EmitFunction
+has position Number
+constant runCall = "@strict_list_copy_run"
+constant plainLine = "    %t7x = func.call @strict_list_read(%t7l, %t7i, %t7nb) : (f64, f64, f64) -> f64"
+constant plainLines = List(Text) + plainLine
+constant boolSignature = " : i1"
+constant trueText = "true"
+constant falseText = "false"
+constant bbPrefix = "  ^bb"
+constant ownedInit = (
+	Ownership.Empty,
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "listResult0"),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "result")
+)
+constant ownedEnd = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "result"), InstructionEntry.Return(0))
+constant OwnedCopyFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"OwnedCopy",
+		List(MemberEntry) + MemberEntry("distance", "Strict/Number", List(InstructionEntry), false),
+		"Strict/List(Number)",
+		ownedInit + ListRunFacts.CopyFunction.method.instructions + ownedEnd
+	)
+)
+constant callSignature = " : (f64, f64, f64, i1, i1) -> f64"
+Emit(plain Texts) Texts
+	Text.Combine(ListRunCopy(ListRunFacts.CopyFunction, 7).Emit(plainLines)).IndexOf(runCall) > 0
+	Text.Combine(ListRunCopy(OwnedCopyFunction, 10).Emit(plainLines)).IndexOf(trueText + boolSignature) > 0
+	Text.Combine(ListRunCopy(ListRunFacts.ForwardFunction, 4).Emit(plainLines)).IndexOf(runCall) > 0
+	Text.Combine(ListRunCopy(ListRunFacts.MergingFunction, 12).Emit(plainLines)).IndexOf(runCall) > 0
+	Text.Combine(ListRunCopy(ListRunFacts.NestedFunction, 4).Emit(plainLines)) is Text.Combine(plainLines)
+	Text.Combine(ListRunCopy(ListRunFacts.VaryingCondFunction, 10).Emit(plainLines)) is Text.Combine(plainLines)
+	facts = ListRunFacts(function, position)
+	if facts.IsStructureValid is false
+		return plain
+	begin = facts.BeginPosition
+	end = function.method.LoopEndOf(begin)
+	writePos = facts.WritePosition(begin, end)
+	if IsIndexAndReadsValid(begin, facts.MergeVariable(writePos, end), facts.Target) is false
+		return plain
+	Prefix(begin, writePos, facts.Target) + plain
+Prefix(begin Number, writePos Number, target Text) Texts
+	ListRunCopy(ListRunFacts.CopyFunction, 7).Prefix(0, 8, "result").Length is 13
+	entry = function.method.instructions(position)
+	temp = "%t" + position
+	loads = (
+		function.Load(temp + "rl", IrText.ValuePrefix + target),
+		function.Load(temp + "ri", "%r" + entry.payload(1)),
+		function.Load(temp + "rk", "%loop" + begin)
+	)
+	rem = IrText.Indent + temp + "rr = arith.subf %t" + begin + "n, " + temp + "rk" + IrText.OfF64
+	leafLine = IrText.Indent + temp + "rleaf = arith.constant " + (
+		IsLeaf(target, writePos) then trueText else falseText
+	) + boolSignature
+	ownedLine = IrText.Indent + temp + "rown = arith.constant " + (
+		IsOwned(target, writePos) then trueText else falseText
+	) + boolSignature
+	loads + (rem, leafLine, ownedLine) + FastBranch(begin, temp, target)
+FastBranch(begin Number, temp Text, target Text) Texts
+	ListRunCopy(ListRunFacts.CopyFunction, 7).FastBranch(0, "%t7", "result").Length is 7
+	args = temp + "rl, " + temp + "ri, " + temp + "rr, " + temp + "rleaf, " + temp + "rown"
+	call = IrText.Indent + temp + "res = func.call " + runCall + "(" + args + ")" + callSignature
+	ok = IrText.Indent + temp + "rok = arith.cmpf une, " + temp + "res, %zero" + IrText.OfF64
+	branch = IrText.Indent + "cf.cond_br " + temp + "rok, ^bb" + position + "fast, ^bb" + position + "plain"
+	fast = (bbPrefix + position + "fast:", function.Store(temp + "res", IrText.ValuePrefix + target))
+	(call, ok, branch) + fast + (IrText.Indent + "cf.br ^loop" + begin + "exit", bbPrefix + position + "plain:")
+IsLeaf(target Text, writePos Number) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsLeaf("result", 8)
+	kinds = KindFacts(function)
+	elements = Layout(function).Represent(kinds.ElementKind(kinds.VariableKind(position, target)))
+	elements is TypeName.Number and ListOperators(function, writePos).HasSlots is false
+IsOwned(target Text, writePos Number) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsOwned("result", 8) is false
+	ListRunCopy(OwnedCopyFunction, 10).IsOwned("result", 11)
+	Dying(function, writePos).Adder(target) is "strict_list_add_owned"
+IsIndexAndReadsValid(begin Number, mergeVar Text, target Text) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsIndexAndReadsValid(0, "", "result")
+	ListRunCopy(ListRunFacts.ForwardFunction, 4).IsIndexAndReadsValid(0, "", "result")
+	ListRunCopy(ListRunFacts.VaryingCondFunction, 10).IsIndexAndReadsValid(0, "", "result") is false
+	instructions = function.method.instructions
+	idxWriter = LoadReuse(instructions).Writer(instructions(position).payload(1), position, begin)
+	if idxWriter <= begin
+		return false
+	isLookback = IsLookbackIndex(idxWriter, begin, mergeVar, target)
+	isForward = isLookback is false and IsForwardIndex(idxWriter, begin, mergeVar, target)
+	(isLookback or isForward) and HasOnlySafeReads(begin, idxWriter, isLookback, mergeVar)
+IsLookbackIndex(idxWriter Number, begin Number, mergeVar Text, target Text) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsLookbackIndex(6, 0, "", "result")
+	entry = function.method.instructions(idxWriter)
+	if entry.kind is not InstructionType.Subtract or entry.payload(0) is not 3
+		return false
+	blocked = BlockedNames(target, mergeVar)
+	IsLengthOf(entry.payload(1), idxWriter, begin, target) and IsInvariantReg(entry.payload(2), idxWriter, begin, blocked)
+IsForwardIndex(idxWriter Number, begin Number, mergeVar Text, target Text) Boolean
+	ListRunFacts.LengthName is "Length"
+	ListRunCopy(ListRunFacts.ForwardFunction, 4).IsForwardIndex(3, 0, "", "result")
+	entry = function.method.instructions(idxWriter)
+	isCount = function.method.instructions(begin).texts.Length is 0
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return entry.texts(0) is Implicit.Index or isCount and entry.texts(0) is Implicit.Value
+	if entry.kind is not InstructionType.Add or entry.payload(0) is not 3
+		return false
+	blocked = BlockedNames(target, mergeVar)
+	isLeft = IsLoopIndexReg(entry.payload(1), idxWriter, begin, isCount) and IsInvariantReg(
+		entry.payload(2), idxWriter, begin, blocked
+	)
+	isLeft or IsLoopIndexReg(entry.payload(2), idxWriter, begin, isCount) and IsInvariantReg(
+		entry.payload(1), idxWriter, begin, blocked
+	)
+BlockedNames(target Text, mergeVar Text) Texts
+	ListRunCopy(ListRunFacts.CopyFunction, 7).BlockedNames("result", "temp").Length is 4
+	base = (target, Implicit.Index, Implicit.Value)
+	mergeVar is "" then base else base + mergeVar
+IsLengthOf(reg Number, before Number, begin Number, target Text) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsLengthOf(2, 6, 0, "result")
+	instructions = function.method.instructions
+	reuse = LoadReuse(instructions)
+	writer = reuse.Writer(reg, before, begin)
+	if writer <= begin + 1
+		return false
+	call = instructions(writer)
+	if call.kind is not InstructionType.Invoke or call.texts.Length < 2 or call.texts(1) is not ListRunFacts.LengthName
+		return false
+	reads = reuse.Reads(call)
+	instWriter = reads.Length is 1 then reuse.Writer(reads.First, writer, begin) else Number.NotFound
+	instWriter > begin and instructions(instWriter).kind is InstructionType.LoadVariableToRegister and instructions(
+		instWriter
+	).texts(0) is target
+IsLoopIndexReg(reg Number, before Number, begin Number, isCount Boolean) Boolean
+	ListRunCopy(ListRunFacts.ForwardFunction, 4).IsLoopIndexReg(2, 3, 0, true)
+	instructions = function.method.instructions
+	writer = LoadReuse(instructions).Writer(reg, before, begin)
+	if writer <= begin or instructions(writer).kind is not InstructionType.LoadVariableToRegister
+		return false
+	name = instructions(writer).texts(0)
+	name is Implicit.Index or isCount and name is Implicit.Value
+IsInvariantReg(reg Number, before Number, begin Number, blocked Texts) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsInvariantReg(3, 6, 0, ("result", Implicit.Index, Implicit.Value))
+	instructions = function.method.instructions
+	reuse = LoadReuse(instructions)
+	writer = reuse.Writer(reg, before, begin)
+	entry = writer > begin then instructions(writer) else InstructionEntry.Return(0)
+	if writer <= begin or entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is in blocked
+		return false
+	if entry.kind is in (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
+		return true
+	isPure = entry.kind is in (InstructionType.Invoke, InstructionType.FieldLoad) or (
+		entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.BinaryOperatorsSeparator
+	)
+	isPure and AreInvariant(reuse.Reads(entry), writer, begin, blocked)
+AreInvariant(registers Numbers, before Number, begin Number, blocked Texts) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).AreInvariant(List(Number) + 3, 6, 0, List(Text) + "result")
+	for registers
+		if IsInvariantReg(value, before, begin, blocked) is false
+			return false
+	true
+HasOnlySafeReads(begin Number, idxWriter Number, isLookback Boolean, mergeVar Text) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).HasOnlySafeReads(0, 6, true, "")
+	ListRunCopy(ListRunFacts.VaryingCondFunction, 10).HasOnlySafeReads(0, 9, true, "") is false
+	target = function.method.instructions(position).texts(0)
+	instructions = function.method.instructions
+	for Range(begin + 1, position)
+		if instructions(value).kind is InstructionType.LoadVariableToRegister
+			if IsSafeRead(value, begin, idxWriter, isLookback then "" else target) is false or instructions(
+				value
+			).texts(0) is mergeVar
+				return false
+	true
+IsSafeRead(loadPos Number, begin Number, idxWriter Number, forwardTarget Text) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsSafeRead(1, 0, 6, "")
+	instructions = function.method.instructions
+	name = instructions(loadPos).texts(0)
+	isCount = instructions(begin).texts.Length is 0
+	isLookback = forwardTarget is ""
+	if name is (isLookback then instructions(position).texts(0) else forwardTarget)
+		return IsSafeTargetLoad(loadPos, idxWriter, isLookback)
+	(name is Implicit.Index or isCount and name is Implicit.Value) is false or isLookback is false and (
+		loadPos is idxWriter or NonCheckReaders(instructions(loadPos).payload(0), loadPos, position) is (
+			List(Number) + idxWriter
+		)
+	)
+IsSafeTargetLoad(loadPos Number, idxWriter Number, isLookback Boolean) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsSafeTargetLoad(1, 6, true)
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsSafeTargetLoad(3, 6, true)
+	ListRunCopy(ListRunFacts.VaryingCondFunction, 10).IsSafeTargetLoad(1, 9, true) is false
+	instructions = function.method.instructions
+	readers = NonCheckReaders(instructions(loadPos).payload(0), loadPos, position)
+	if readers.Length is 0
+		return true
+	if isLookback is false or readers.Length is not 1 or readers.First is not loadPos + 1
+		return false
+	lenCallEntry = instructions(readers.First)
+	isLen = lenCallEntry.kind is InstructionType.Invoke and lenCallEntry.texts.Length > 1
+	isLen and lenCallEntry.texts(1) is ListRunFacts.LengthName and NonCheckReaders(
+		lenCallEntry.payload(0), readers.First, position
+	) is List(Number) + idxWriter
+NonCheckReaders(reg Number, after Number, limit Number) Numbers
+	ListRunCopy(ListRunFacts.CopyFunction, 7).NonCheckReaders(1, 3, 7) is List(Number) + 4
+	instructions = function.method.instructions
+	reuse = LoadReuse(instructions)
+	mutable result = List(Mutable(Number))
+	for Range(after + 1, limit)
+		entry = instructions(value)
+		if entry.kind is not InstructionType.CheckError and reg is in reuse.Reads(entry)
+			result.Add(value)
+		if reuse.Write(entry) is reg
+			return result
+	result

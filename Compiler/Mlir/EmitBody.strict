@@ -183,4 +183,5 @@ EmitList(lists ItemLists) Texts
 		return List(Text)
 	isResult = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
 	filling = SerialFill(function, isResult then function.method.LoopBeginOf(lists.position) else -1)
-	filling.IsFilling then filling.Store(lists.position) else lists.Emitted
+	lines = filling.IsFilling then filling.Store(lists.position) else lists.Emitted
+	entry.kind is InstructionType.IndexCall then ListRunCopy(function, lists.position).Emit(lines) else lines
