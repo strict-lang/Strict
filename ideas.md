@@ -35,6 +35,7 @@ Large, difficult or far fetched things, kept until someone wants them, no to do 
 - CPU load, affinity and priority of a process, benchmark waits need PowerShell today (DeltaEngine).
 - A memory limit for each process of `RunToolBatch` (Ben). First step: `ToolOptions.most` with `JOB_OBJECT_LIMIT_PROCESS_MEMORY` on Windows and `RLIMIT_AS` on Linux.
 - FormulaBatch: loops that grow a list (settle with Ben what a failed body adds) and a GPU kernel, which needs an evaluator without recursion.
+- Packed `List(Byte)` (`strict_format 9`) and `List(Float32)` (`strict_format 32`) instead of erasing `Bytes` to `List(Number)` (`f64[]`): hand-kernel 10-pair benchmarks cut `Crc.Value` (`4 MiB`) by `3.95x` (`0.560 s` to `0.142 s` via `@strict_crc32` slice-by-8) and `Inflate` (`256 KiB`) by `28.8x` (`0.232 s` to `0.0081 s`, `1.36x` from 8-to-1 compaction plus `21.2x` from unboxing bit/match loops), while L1 byte-to-`Number` math slows `3.7 %` (`1.38x` if vectorized); full list of affected methods and safe steps is in `obj/patches/packed_lists_table.md`. First step: add growable `format 9` buffers, format-aware `write`/`clone`/`find`/`count`, and explicit `Byte` bounds checks before packing, keeping `List(Byte)` out of `Layout.Plural` until native/VM/network callers (`Socket.c`, `StepCode.c`) handle `strict_data`.
 
 ## Edited builds without the module as one text
 Five steps of an edit still read the whole module as one text, about 0.45 of 1.65 s in Arena Wars.
