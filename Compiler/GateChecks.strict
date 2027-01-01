@@ -80,6 +80,7 @@ Rest(end Texts, sharded GateShards) Text slow
 	)
 	count = rest.Length + end.Length
 	logger.Log(Told(count, Width(commands.Length)))
+	CommandLimit.Full.Arm(CommandLimit.Full.Stretch(Width(commands.Length)))
 	ran = Beside(commands, labels)
 	Phases.Step("Checked " + count + " programs, tests and folders side by side", 0)
 	refused = JudgeAll(rest, sharded.Merge(ran))

@@ -12,6 +12,8 @@ constant processesPerCore = 8
 constant leastProcesses = 64
 constant HeldText = "STRICT_HELD"
 constant namedArguments = 2
+constant usualPrograms = 5
+constant Full = CommandLimit(("build", "full"))
 constant processesWord = 3
 constant missing = "Missing/none.exe"
 constant Reached = "The memory came up to the limit of "
@@ -103,6 +105,12 @@ Finish(code Number) Number slow
 	code
 Armed Texts slow
 	setting = Process.Variable("STRICT_DEADLINE")
-	limit = setting is "" then Scale(Seconds) else setting to Number
-	TestBudget.Limit(limit, "strict " + Text.Combine(arguments, " ") + " ran past its limit of " + limit + Hint)
+	Arm(setting is "" then Scale(Seconds) else setting to Number)
 	arguments
+Arm(limit Number) slow
+	TestBudget.Limit(limit, "strict " + Text.Combine(arguments, " ") + " ran past its limit of " + limit + Hint)
+Stretch(atOnce Number, setting = Process.Variable("STRICT_DEADLINE")) Number
+	Full.Stretch(5, "") is Full.Stretch(16, "") and Full.Stretch(5, "") is CommandLimit.Scale(longSeconds)
+	Full.Stretch(2, "") is Full.Stretch(5, "") * 2.5 and Full.Stretch(1, "") is Full.Stretch(5, "") * 5
+	Full.Stretch(1, "60") is 60 and Full.Stretch(1, "0") is daySeconds
+	setting is "" then Scale(Seconds) * (usualPrograms / atOnce).Maximum(1) else Tool(setting)
