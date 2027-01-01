@@ -54,8 +54,11 @@ call :fetch llvm-23.1.3-1 d23bf19409cbafe837b9ef04b29943e81955eda2842e866ac0c77e
 call :fetch llvm-libs-23.1.3-1 38336a3f9f5e02634624e84ab34adf4108eedf922aaec9a9315f388aed19e77b || exit /b 1
 call :fetch llvm-tools-23.1.3-1 3ce1f9de391777ffe275312f396353a91b545021884feedf155b75a0478a15ae || exit /b 1
 call :fetch lld-23.1.3-1 88dd5b3cd86dbda5ea956a51f49066447123ac3b07526bc6becfe91b79189b8c || exit /b 1
+rem clang and LLVM are of one version, pacman refuses a newer LLVM beside an older clang: then clang comes along
+if exist "C:\msys64\var\lib\pacman\local\mingw-w64-ucrt-x86_64-clang-libs-*" if not exist "C:\msys64\var\lib\pacman\local\mingw-w64-ucrt-x86_64-clang-libs-23.1.3-1" goto :clang_too
 :clang
 if /i not "%~1"=="clang" if /i not "%~2"=="clang" goto :install
+:clang_too
 call :fetch headers-14.0.0.r861.g1ab7bf398-1 aff54af5d1a3a82e3e66cdd088f6696e6d5fa024f3ec3cab208d14aa2325ecad || exit /b 1
 call :fetch crt-14.0.0.r861.g1ab7bf398-1 026474a40eeefa82fa05277bf737a476f4f1629260f8437974bedfb619b38008 || exit /b 1
 call :fetch libwinpthread-14.0.0.r861.g1ab7bf398-1 4524960985a67245d4c7d2c6f4014e1bf329261edd8a254b7718360c5c779ded || exit /b 1
