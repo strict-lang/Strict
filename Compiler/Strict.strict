@@ -45,16 +45,19 @@ Run(arguments Texts) Number
 		return rebuilt
 	target.IsCurrent(arguments, logger) then 0 else FinishRun(arguments, resident, stepping, later)
 FinishRun(arguments Texts, resident Resident, stepping StepRequest, later LaterTests) Number slow
+	since = Process.Variable(WholeFile.Since)
 	passed = later.Begin(CommandLimit(Scripted.Pack(stepping.Ask)).Armed)
 	target = SelfTarget(SelfBuild(resident.root, Process.Current.executable))
 	unserved = stepping.IsKept then 0 else target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(
 		resident.root
 	).Forward(passed)
-	stepping.Finish(target.Seed(arguments, later.Finish(
+	code = target.Seed(arguments, later.Finish(
 		unserved is Forwarding.Ended then 1 else unserved is Error then CommandLimit(passed).Finish(
 			Log(passed).code
 		) else unserved
-	)))
+	))
+	Process.ChangeVariable(WholeFile.Since, since)
+	stepping.Finish(code)
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is coordinatorText
 		mutable coordinator = Coordinator

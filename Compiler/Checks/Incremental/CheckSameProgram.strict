@@ -3,7 +3,7 @@ constant serverVar = "STRICT_SERVER"
 constant freshVar = "STRICT_FRESH"
 constant threadsVar = "STRICT_THREADS"
 constant every = "" + ServerFamily.Threads
-constant passed = "CheckSameProgram passed: one native test program from three stored states, one program with 2, 4 and all threads, tested with "
+constant passed = "CheckSameProgram passed: one native test program from three stored states, one program with 2, 4 and all threads, STRICT_FRESH reaches a program, tested with "
 constant toolSeconds = CommandLimit.Scale(120)
 constant extension = Process.OperatingSystem is "Windows" then ".exe" else ""
 constant tests = "./obj/Tests.test" + extension
@@ -35,6 +35,8 @@ constant plum = (
 constant filler = "has count Number\nBasketed Number\n\tFiller(1).Basketed is 2\n\tcount + Basket.Full.First.weight"
 constant fillerName = "Filler"
 constant greeter = ("has logger", "Run", "\tlogger.Log(\"Hello\" + Basket.Full.First.weight)")
+constant asking = ("has logger", "Run", "\tlogger.Log(\"given \" + (Process.Variable(\"STRICT_FRESH\").Length > 1))")
+constant askingFile = "Asking.strict"
 constant fillerCount = 12
 constant tool = TypeSource.Absolute(CheckTests.Tool)
 Run Number
@@ -62,6 +64,7 @@ Write(folder Text) slow
 	ignore(Process.RunTool("git", "init -q \"" + folder + "\""))
 	File(folder + "/Basket.strict").Write(basket)
 	File(folder + "/" + greeting + strictExtension).Write(greeter)
+	File(folder + "/" + askingFile).Write(asking)
 	File(folder + "/Pear.strict").Write(pear)
 	File(folder + "/Plum.strict").Write(plum)
 	for Range(0, fillerCount)
@@ -70,6 +73,9 @@ Compare Text slow
 	checked = Process.RunTool(tool, "check .", toolSeconds)
 	if checked.exitCode is not 0
 		return "CheckFailed: " + checked.Output + checked.error
+	given = Given("run ") + Given("")
+	if given is not ""
+		return given
 	problem = Build(filled, "" + Renew.Sorted.First) + Build(stored, "") + Build(fresh, "1") + Text.Combine(Threaded, "")
 	problem is "" then Text.Combine(Differences, "") else problem
 Threaded Texts slow
@@ -77,6 +83,13 @@ Threaded Texts slow
 		Build(value, "1", value)
 Differences Texts slow
 	(Differ(filled), Differ(stored), Differ("2", every), Differ("4", every))
+Given(command Text) Text slow
+	Process.ChangeVariable(freshVar, "1")
+	started = Process.RunTool(tool, command + askingFile, toolSeconds)
+	Process.ChangeVariable(freshVar, "")
+	plain = Process.RunTool(tool, command + askingFile, toolSeconds)
+	isPassed = "given true" is in started.Output and "given false" is in plain.Output
+	isPassed then "" else "FreshNotPassed: strict " + command + askingFile + ": " + started.Output + plain.Output
 Renew Numbers slow
 	for Directory.Files("./obj", "*.strictbinary")
 		ignore(File(value).Write(File(value).ReadBytes))
