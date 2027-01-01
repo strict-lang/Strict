@@ -188,19 +188,53 @@ constant RefusedTextIdentity = EmitFunction(
 		)
 	)
 )
+constant ConsumedCondLocal = EmitFunction(
+	ConsumedFresh.types,
+	helperHost,
+	MethodEntry(
+		runName,
+		List(MemberEntry),
+		"None",
+		(
+			InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Dictionary(Text, Numbers)", (0, 6, -1, 0)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, seenName),
+			loadSeen1,
+			loadKey2,
+			InstructionEntry.Invoke(
+				3, ("Strict/Dictionary(Text, Numbers)", "get", "Strict/Numbers", "key"), List(Number) + 2, 1
+			),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "conditional0"),
+			InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Numbers", (3, 6, -1, 0)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "conditional0"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "conditional0"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, keptName),
+			reloadSeen4,
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, keptName),
+			InstructionEntry.LoadNumber(8, 5),
+			InstructionEntry.Binary(InstructionType.Add, (6, 8, 9)),
+			InstructionEntry.Invoke(
+				7,
+				("Strict/Dictionary(Text, Numbers)", "set", "Strict/Dictionary(Text, Numbers)", "key", "value"),
+				(2, 9),
+				4
+			),
+			storeSeen7
+		)
+	)
+)
 constant scalarFields = ("Number", "Boolean")
 constant scalarOutcomes = ("Number", "Boolean", "None")
 constant comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
 IsConsumed(at Number, reloadAt Number) Boolean
 	OwnedDictionary(ConsumedFresh).IsConsumed(2, 6)
 	OwnedDictionary(ConsumedLocal).IsConsumed(2, 8)
+	OwnedDictionary(ConsumedCondLocal).IsConsumed(2, 10)
 	OwnedDictionary(AllowedScalarField).IsConsumed(2, 6)
 	OwnedDictionary(RefusedIdentity).IsConsumed(2, 6) is false
 	OwnedDictionary(RefusedTextIdentity).IsConsumed(2, 6) is false
 	OwnedDictionary(RefusedStored).IsConsumed(2, 5) is false
 	OwnedDictionary(RefusedStoredLive).IsConsumed(2, 8) is false
 	OwnedDictionary(RefusedLiveAfter).IsConsumed(2, 6) is false
-	OwnedDictionary(RefusedHeapField).IsConsumed(2, 6) is false
 	OwnedDictionary(Ownership.Growing).IsConsumed(2, 6) is false
 	register = function.method.instructions(at).payload(0)
 	span = BorrowSpan(function.method.instructions)
@@ -294,21 +328,31 @@ IsSafeBorrowUse(useAt Number, valReg Number, reloadAt Number, allowStore Boolean
 	OwnedDictionary(RefusedIdentity).IsSafeBorrowUse(5, 3, 6, true) is false
 	OwnedDictionary(RefusedHeapField).IsSafeBorrowUse(5, 3, 6, true) is false
 	OwnedDictionary(AllowedScalarField).IsSafeBorrowUse(5, 3, 6, true)
+	OwnedDictionary(ConsumedCondLocal).IsSafeBorrowUse(5, 3, 15, true)
+	OwnedDictionary(ConsumedCondLocal).IsSafeBorrowUse(5, 3, 10, true) is false
 	entry = function.method.instructions(useAt)
 	if entry.kind is in comparisons
 		return true
 	if entry.kind is InstructionType.FieldLoad
 		return entry.payload(1) is valReg and IsScalarAt(useAt + 1, entry.payload(0))
 	if allowStore and entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is valReg
-		return IsLocalConsumed(useAt, entry.texts(0), reloadAt) or DictionarySteps(function).IsConditionalConsumed(
-			useAt,
-			entry.texts(0),
-			reloadAt
-		)
+		return IsLocalConsumed(useAt, entry.texts(0), reloadAt) or IsCondLocalConsumed(useAt, entry.texts(0), reloadAt)
 	if entry.kind is not InstructionType.Invoke
 		return entry.kind is InstructionType.Add and DictionarySteps(function).IsBorrowedAdd(useAt, valReg, reloadAt)
 	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
 	returned is in scalarOutcomes or returned is not TypeName.Text and FreshSlots(function).IsCall(useAt, 0)
+IsCondLocalConsumed(storeAt Number, local Text, reloadAt Number) Boolean
+	OwnedDictionary(ConsumedCondLocal).IsCondLocalConsumed(5, "conditional0", 15)
+	OwnedDictionary(ConsumedFresh).IsCondLocalConsumed(5, "conditional0", 6) is false
+	target = ConditionalSteps(function).ConditionalTarget(storeAt, local, reloadAt)
+	if target is -2
+		return true
+	if target < 0
+		return false
+	isUnreadBefore = WholeFunction(function).IsInsideLoop(storeAt) is false or IsLocalUnread(
+		function.method.LoopBeginOf(storeAt), storeAt, local
+	)
+	isUnreadBefore and IsLocalConsumed(target, function.method.instructions(target).texts(0), reloadAt)
 IsScalarAt(at Number, register Number) Boolean
 	OwnedDictionary(AllowedScalarField).IsScalarAt(6, 6)
 	OwnedDictionary(RefusedHeapField).IsScalarAt(6, 6) is false
@@ -335,6 +379,19 @@ IsSafeLocalStep(stepAt Number, step InstructionEntry, reloadAt Number) Boolean
 IsLocalDeadAround(storeAt Number, reloadAt Number, local Text) Boolean
 	OwnedDictionary(ConsumedLocal).IsLocalDeadAround(5, 8, keptName)
 	OwnedDictionary(RefusedStoredLive).IsLocalDeadAround(5, 8, keptName) is false
+	OwnedDictionary(
+		EmitFunction(
+			ConsumedCondLocal,
+			method = MethodEntry(
+				runName,
+				List(MemberEntry),
+				"None",
+				ConsumedCondLocal.method.instructions + InstructionEntry.Named(
+					InstructionType.LoadVariableToRegister, 6, keptName
+				)
+			)
+		)
+	).IsConsumed(2, 10) is false
 	if local is in function.Parameters or local is in Traits(function.types, function.typeIndex).StoredNames(function.type)
 		return false
 	if IsLocalUnread(reloadAt, function.method.instructions.Length, local) is false
@@ -353,18 +410,21 @@ IsLocalUnread(startAt Number, endAt Number, local Text) Boolean
 IsDeadAround(bornAt Number, reloadAt Number, register Number) Boolean
 	OwnedDictionary(ConsumedFresh).IsDeadAround(4, 6, 3)
 	OwnedDictionary(RefusedLiveAfter).IsDeadAround(4, 6, 3) is false
-	IsUnreadInRange(reloadAt, function.method.instructions.Length, register) and IsUnreadBeforeInLoop(bornAt, register)
-IsUnreadBeforeInLoop(bornAt Number, register Number) Boolean
-	OwnedDictionary(ConsumedFresh).IsUnreadBeforeInLoop(4, 3)
-	if WholeFunction(function).IsInsideLoop(bornAt) is false
-		return true
-	IsUnreadInRange(function.method.LoopBeginOf(bornAt), bornAt, register)
-IsUnreadInRange(startAt Number, endAt Number, register Number) Boolean
+	OwnedDictionary(ConsumedCondLocal).IsUnreadInRange(14, 16, 9, true)
+	OwnedDictionary(ConsumedCondLocal).IsUnreadInRange(14, 16, 9) is false
+	steps = function.method.instructions
+	isBefore = WholeFunction(function).IsInsideLoop(bornAt) is false or IsUnreadInRange(
+		function.method.LoopBeginOf(bornAt), bornAt, register
+	)
+	isBefore and IsUnreadInRange(
+		reloadAt, steps.Length, register, BorrowSpan(steps).IsKilledBefore(bornAt + 1, reloadAt, register)
+	)
+IsUnreadInRange(startAt Number, endAt Number, register Number, startKilled = false) Boolean
 	OwnedDictionary(ConsumedFresh).IsUnreadInRange(6, ConsumedFresh.method.instructions.Length, 3)
 	OwnedDictionary(RefusedLiveAfter).IsUnreadInRange(6, RefusedLiveAfter.method.instructions.Length, 3) is false
 	steps = function.method.instructions
 	reuse = LoadReuse(steps)
-	mutable isKilled = false
+	mutable isKilled = startKilled
 	for Range(startAt, endAt)
 		step = steps(value)
 		isJoin = step.kind is in (InstructionType.JumpEnd, InstructionType.LoopBegin, InstructionType.LoopEnd)

@@ -1,0 +1,139 @@
+has function EmitFunction
+constant conditionalPrefix = "conditional"
+constant loadDict = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "dict")
+constant loadKeyA = InstructionEntry.LoadText(1, "a")
+constant CondNamedAppend = EmitFunction(
+	DictionarySteps.UnownedAppend.types,
+	DictionarySteps.UnownedAppend.type,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(
+			loadDict,
+			loadKeyA,
+			InstructionEntry.Invoke(
+				2, ("Strict/Dictionary(Text, Numbers)", "get", "Strict/Numbers", "key"), 1, 0
+			),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "conditional0"),
+			InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Numbers", (2, 6, -1, 0)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "conditional0"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "conditional0"),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "known"),
+			loadDict,
+			loadKeyA,
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "known"),
+			InstructionEntry.LoadNumber(3, 5),
+			InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)),
+			InstructionEntry.Invoke(
+				5, ("Strict/Dictionary(Text, Numbers)", "set", "Strict/Dictionary(Text, Numbers)", "key", "value"),
+				(1, 4), 0
+			),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "dict")
+		)
+	)
+)
+IsNamedGet(loadAt Number, local Text, setAt Number, dictName Text) Boolean
+	ConditionalSteps(DictionarySteps.CondAppend).IsNamedGet(6, "conditional0", 9, "dict")
+	ConditionalSteps(CondNamedAppend).IsNamedGet(10, "known", 13, "dict")
+	ConditionalSteps(DictionarySteps.BadCondAppend).IsNamedGet(6, "conditional0", 9, "dict") is false
+	if local.StartsWith(conditionalPrefix)
+		return IsConditionalGet(loadAt, local, setAt, dictName)
+	steps = function.method.instructions
+	found = UniqueStore(CondStart(loadAt, dictName), loadAt, local)
+	if found < 0
+		return false
+	src = KindFacts(function).Writer(found, steps(found).payload(0))
+	src >= 0 and IsStoredGet(src, setAt, dictName)
+IsStoredGet(src Number, setAt Number, dictName Text) Boolean
+	ConditionalSteps(CondNamedAppend).IsStoredGet(6, 13, "dict")
+	inner = function.method.instructions(src)
+	steps = DictionarySteps(function)
+	if inner.kind is InstructionType.Invoke
+		return steps.IsSameGet(src, setAt, dictName)
+	inner.kind is InstructionType.LoadVariableToRegister and inner.texts(0).StartsWith(
+		conditionalPrefix
+	) and IsConditionalGet(src, inner.texts(0), setAt, dictName)
+UniqueStore(startAt Number, endAt Number, local Text) Number
+	ConditionalSteps(CondNamedAppend).UniqueStore(0, 10, "known") is 7
+	steps = function.method.instructions
+	mutable found = Number.NotFound
+	for Range(startAt, endAt)
+		if steps(value).kind is InstructionType.StoreRegisterToVariable and steps(value).texts(0) is local
+			if found >= 0
+				return Number.NotFound
+			found = value
+	found
+CondStart(beforeAt Number, dictName Text) Number
+	ConditionalSteps(DictionarySteps.CondAppend).CondStart(6, "dict") is 0
+	ConditionalSteps(CondNamedAppend).CondStart(10, "dict") is 0 and ConditionalSteps(
+		CondNamedAppend
+	).CondStart(10, "known") is 8
+	steps = function.method.instructions
+	mutable start = Number.NotFound + 1
+	for beforeAt
+		at = beforeAt - 1 - index
+		step = steps(at)
+		isDictStore = step.kind is InstructionType.StoreRegisterToVariable and step.texts(0) is dictName
+		if start is 0 and (isDictStore or step.kind is InstructionType.LoopBegin)
+			start = at + 1
+	start
+IsConditionalGet(loadAt Number, local Text, setAt Number, dictName Text) Boolean
+	ConditionalSteps(DictionarySteps.CondAppend).IsConditionalGet(6, "conditional0", 9, "dict")
+	ConditionalSteps(CondNamedAppend).IsConditionalGet(6, "conditional0", 13, "dict")
+	ConditionalSteps(DictionarySteps.BadCondAppend).IsConditionalGet(6, "conditional0", 9, "dict") is false
+	steps = function.method.instructions
+	mutable hasGet = false
+	for Range(CondStart(loadAt, dictName), loadAt)
+		if steps(value).kind is InstructionType.StoreRegisterToVariable and steps(value).texts(0) is local
+			src = KindFacts(function).Writer(value, steps(value).payload(0))
+			if DictionarySteps(function).IsSameGet(src, setAt, dictName) is false and DictionarySteps(
+				function
+			).IsEmptyListAt(src) is false
+				return false
+			hasGet = hasGet or DictionarySteps(function).IsSameGet(src, setAt, dictName)
+	hasGet
+ConditionalTarget(storeAt Number, local Text, reloadAt Number) Number
+	ConditionalSteps(DictionarySteps.CondAppend).ConditionalTarget(3, "conditional0", 10) is -2
+	ConditionalSteps(CondNamedAppend).ConditionalTarget(3, "conditional0", 14) is 7
+	ConditionalSteps(DictionarySteps.BadCondAppend).ConditionalTarget(3, "conditional0", 10) is Number.NotFound
+	ConditionalSteps(DictionarySteps.UnownedAppend).ConditionalTarget(3, "seen", 6) is Number.NotFound
+	steps = function.method.instructions
+	limit = reloadAt.Minimum(steps.Length)
+	loadAt = ConditionalLoad(storeAt, local, limit)
+	if loadAt < 0 or DictionarySteps(function).IsReadInRange(limit, steps.Length, local)
+		return Number.NotFound
+	targetReg = steps(loadAt).payload(0)
+	readers = BorrowSpan(steps).Readers(loadAt, limit, targetReg)
+	if readers.Length is not 1
+		return Number.NotFound
+	reader = steps(readers.First)
+	if reader.kind is InstructionType.StoreRegisterToVariable and reader.payload(0) is targetReg
+		return readers.First
+	reader.kind is InstructionType.Add and DictionarySteps(function).IsBorrowedAdd(
+		readers.First, targetReg, reloadAt
+	) then -2 else Number.NotFound
+ConditionalLoad(storeAt Number, local Text, limit Number) Number
+	ConditionalSteps(DictionarySteps.CondAppend).ConditionalLoad(3, "conditional0", 10) is 6
+	ConditionalSteps(CondNamedAppend).ConditionalLoad(3, "conditional0", 14) is 6
+	ConditionalSteps(DictionarySteps.BadCondAppend).ConditionalLoad(3, "conditional0", 10) is Number.NotFound
+	if local.StartsWith(conditionalPrefix) is false
+		return Number.NotFound
+	steps = function.method.instructions
+	mutable loadAt = Number.NotFound
+	for Range(storeAt + 1, limit)
+		if IsSafeCondStep(steps(value), value, local) is false
+			return Number.NotFound
+		if steps(value).kind is InstructionType.LoadVariableToRegister and steps(value).texts(0) is local
+			loadAt = loadAt >= 0 then -2 else value
+	loadAt
+IsSafeCondStep(step InstructionEntry, at Number, local Text) Boolean
+	ConditionalSteps(DictionarySteps.CondAppend).IsSafeCondStep(
+		DictionarySteps.CondAppend.method.instructions(5), 5, "conditional0"
+	)
+	ConditionalSteps(DictionarySteps.BadCondAppend).IsSafeCondStep(
+		DictionarySteps.BadCondAppend.method.instructions(5), 5, "conditional0"
+	) is false
+	if step.kind is InstructionType.StoreRegisterToVariable and step.texts(0) is local
+		return DictionarySteps(function).IsEmptyListAt(KindFacts(function).Writer(at, step.payload(0)))
+	true

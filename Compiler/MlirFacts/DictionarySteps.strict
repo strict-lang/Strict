@@ -112,7 +112,7 @@ constant LeakedAppend = EmitFunction(
 		)
 	)
 )
-constant condAppend = EmitFunction(
+constant CondAppend = EmitFunction(
 	testShape,
 	method = MethodEntry(
 		"Run",
@@ -133,7 +133,7 @@ constant condAppend = EmitFunction(
 		)
 	)
 )
-constant badCondAppend = EmitFunction(
+constant BadCondAppend = EmitFunction(
 	testShape,
 	method = MethodEntry(
 		"Run",
@@ -209,11 +209,28 @@ SetTargetAt(useAt Number, sumReg Number, reloadAt Number) Number
 IsSumUnreadAfter(fromAt Number, sumReg Number) Boolean
 	DictionarySteps(UnownedAppend).IsSumUnreadAfter(6, 4)
 	DictionarySteps(LeakedAppend).IsSumUnreadAfter(6, 4) is false
+	DictionarySteps(
+		EmitFunction(
+			UnownedAppend,
+			method = MethodEntry(
+				"Run",
+				emptyMembers,
+				"None",
+				UnownedAppend.method.instructions + (
+					InstructionEntry.LoadNumber(4, 9), InstructionEntry.Binary(InstructionType.Add, (0, 4, 5))
+				)
+			)
+		)
+	).IsSumUnreadAfter(6, 4)
 	steps = function.method.instructions
 	reuse = LoadReuse(steps)
+	mutable isKilled = false
 	for Range(fromAt, steps.Length)
-		if steps(value).kind is not InstructionType.CheckError and sumReg is in reuse.Reads(steps(value))
+		step = steps(value)
+		isKilled = step.kind is in BorrowSpan.Joins then false else isKilled
+		if step.kind is not InstructionType.CheckError and isKilled is false and sumReg is in reuse.Reads(step)
 			return false
+		isKilled = isKilled or reuse.Write(step) is sumReg
 	true
 IsValidSet(at Number, sumReg Number) Boolean
 	DictionarySteps(UnownedAppend).IsValidSet(5, 4)
@@ -227,8 +244,8 @@ IsValidSet(at Number, sumReg Number) Boolean
 IsMatchedGet(addAt Number, targetReg Number, setAt Number, dictName Text) Boolean
 	DictionarySteps(UnownedAppend).IsMatchedGet(4, 2, 5, "dict")
 	DictionarySteps(DiffKeyAppend).IsMatchedGet(5, 2, 6, "dict") is false
-	DictionarySteps(condAppend).IsMatchedGet(8, 2, 9, "dict")
-	DictionarySteps(badCondAppend).IsMatchedGet(8, 2, 9, "dict") is false
+	DictionarySteps(CondAppend).IsMatchedGet(8, 2, 9, "dict")
+	DictionarySteps(BadCondAppend).IsMatchedGet(8, 2, 9, "dict") is false
 	DictionarySteps(UnownedAppend).IsMatchedGet(4, 3, 5, "dict") is false
 	writer = KindFacts(function).Writer(addAt, targetReg)
 	if writer < 0
@@ -236,9 +253,9 @@ IsMatchedGet(addAt Number, targetReg Number, setAt Number, dictName Text) Boolea
 	entry = function.method.instructions(writer)
 	if entry.kind is InstructionType.Invoke
 		return IsSameGet(writer, setAt, dictName)
-	if entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0).StartsWith(conditionalPrefix)
-		return IsConditionalGet(writer, entry.texts(0), setAt, dictName)
-	false
+	entry.kind is InstructionType.LoadVariableToRegister and ConditionalSteps(function).IsNamedGet(
+		writer, entry.texts(0), setAt, dictName
+	)
 IsSameGet(getAt Number, setAt Number, dictName Text) Boolean
 	DictionarySteps(UnownedAppend).IsSameGet(2, 5, "dict")
 	DictionarySteps(UnownedAppend).IsSameGet(2, 5, "other") is false
@@ -283,69 +300,17 @@ ConstantArgs(entry InstructionEntry) Numbers
 	DictionarySteps(DirectAppend).ConstantArgs(loadElem) is (1, 5)
 	entry.payload.Slice(1, entry.payload.Length - 1)
 IsEmptyListAt(at Number) Boolean
-	DictionarySteps(condAppend).IsEmptyListAt(4)
-	DictionarySteps(condAppend).IsEmptyListAt(1) is false
-	DictionarySteps(condAppend).IsEmptyListAt(-1) is false
+	DictionarySteps(CondAppend).IsEmptyListAt(4)
+	DictionarySteps(CondAppend).IsEmptyListAt(1) is false
+	DictionarySteps(CondAppend).IsEmptyListAt(-1) is false
 	steps = function.method.instructions
 	if at < 0 or at >= steps.Length
 		return false
 	args = steps(at).payload
 	steps(at).kind is InstructionType.LoadConstantToRegister and args.Length > 3 and args(1) is 6 and args(3) is 0
-IsConditionalGet(loadAt Number, local Text, setAt Number, dictName Text) Boolean
-	DictionarySteps(condAppend).IsConditionalGet(6, "conditional0", 9, "dict")
-	DictionarySteps(badCondAppend).IsConditionalGet(6, "conditional0", 9, "dict") is false
-	steps = function.method.instructions
-	start = KindFacts(function).Writer(setAt, PayloadDecoder(steps(setAt)).Instance)
-	if start < 0
-		return false
-	mutable hasGet = false
-	for Range(start + 1, loadAt)
-		if steps(value).kind is InstructionType.StoreRegisterToVariable and steps(value).texts(0) is local
-			src = KindFacts(function).Writer(value, steps(value).payload(0))
-			if IsSameGet(src, setAt, dictName) is false and IsEmptyListAt(src) is false
-				return false
-			hasGet = hasGet or IsSameGet(src, setAt, dictName)
-	hasGet
-IsConditionalConsumed(storeAt Number, local Text, reloadAt Number) Boolean
-	DictionarySteps(condAppend).IsConditionalConsumed(3, "conditional0", 10)
-	DictionarySteps(badCondAppend).IsConditionalConsumed(3, "conditional0", 10) is false
-	DictionarySteps(UnownedAppend).IsConditionalConsumed(3, "seen", 6) is false
-	if local.StartsWith(conditionalPrefix) is false
-		return false
-	steps = function.method.instructions
-	limit = reloadAt.Minimum(steps.Length)
-	mutable reads = 0
-	for Range(storeAt + 1, limit)
-		if IsValidCondStep(steps(value), value, local, reloadAt) is false
-			return false
-		if steps(value).kind is InstructionType.LoadVariableToRegister and steps(value).texts(0) is local
-			reads = reads + 1
-	reads is 1 and IsReadInRange(limit, steps.Length, local) is false
-IsValidCondStep(step InstructionEntry, at Number, local Text, reloadAt Number) Boolean
-	DictionarySteps(condAppend).IsValidCondStep(condAppend.method.instructions(5), 5, "conditional0", 10)
-	DictionarySteps(badCondAppend).IsValidCondStep(badCondAppend.method.instructions(5), 5, "conditional0", 10) is false
-	DictionarySteps(condAppend).IsValidCondStep(condAppend.method.instructions(6), 6, "conditional0", 10)
-	if step.kind is InstructionType.StoreRegisterToVariable and step.texts(0) is local
-		return IsEmptyListAt(KindFacts(function).Writer(at, step.payload(0)))
-	if step.kind is InstructionType.LoadVariableToRegister and step.texts(0) is local
-		return IsConditionalLoadAdd(at, step.payload(0), reloadAt)
-	true
-IsConditionalLoadAdd(loadAt Number, targetReg Number, reloadAt Number) Boolean
-	DictionarySteps(condAppend).IsConditionalLoadAdd(6, 2, 10)
-	DictionarySteps(badCondAppend).IsConditionalLoadAdd(6, 3, 10) is false
-	steps = function.method.instructions
-	limit = reloadAt.Minimum(steps.Length)
-	reuse = LoadReuse(steps)
-	mutable count = 0
-	for Range(loadAt + 1, limit)
-		if steps(value).kind is not InstructionType.CheckError and targetReg is in reuse.Reads(steps(value))
-			if steps(value).kind is not InstructionType.Add or IsBorrowedAdd(value, targetReg, reloadAt) is false
-				return false
-			count = count + 1
-	count is 1
 IsReadInRange(fromAt Number, endAt Number, local Text) Boolean
-	DictionarySteps(condAppend).IsReadInRange(0, 8, "conditional0")
-	DictionarySteps(condAppend).IsReadInRange(7, 11, "conditional0") is false
+	DictionarySteps(CondAppend).IsReadInRange(0, 8, "conditional0")
+	DictionarySteps(CondAppend).IsReadInRange(7, 11, "conditional0") is false
 	steps = function.method.instructions
 	for Range(fromAt, endAt)
 		if steps(value).kind is not InstructionType.StoreRegisterToVariable and local is in steps(value).texts

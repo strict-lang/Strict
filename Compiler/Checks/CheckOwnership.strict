@@ -1,6 +1,28 @@
 has logger
 constant ToolSeconds = 200
-constant cellTests = 163
+constant cellTests = 184
+constant DictSafe = (
+	"\tmutable map = Dictionary(Text, Texts)\n"
+	+ "\tfor (\"a\", \"b\", \"a\")\n"
+	+ "\t\tknown = value is in map then map(value) else List(Text)\n"
+	+ "\t\tmap(value) = known + value\n"
+	+ "\tmap(\"a\").Length + \" \" + map(\"b\").Length\n"
+)
+constant DictUsedElse = (
+	"\tmutable map = Dictionary(Text, Texts)\n"
+	+ "\tmap(\"a\") = List(Text) + \"a\"\n"
+	+ "\tknown = \"a\" is in map then map(\"a\") else List(Text)\n"
+	+ "\tmap(\"a\") = known + \"x\"\n"
+	+ "\tknown.Length + \" \" + map(\"a\").Length\n"
+)
+constant DictShared = (
+	"\tmutable map = Dictionary(Text, Texts)\n"
+	+ "\tmap(\"a\") = List(Text) + \"a\"\n"
+	+ "\tshared = map\n"
+	+ "\tknown = \"a\" is in map then map(\"a\") else List(Text)\n"
+	+ "\tmap(\"a\") = known + \"x\" + \"y\"\n"
+	+ "\tshared(\"a\").Length + \" \" + map(\"a\").Length\n"
+)
 constant Owned = "mutable items Numbers\nmutable pot Inner\nmutable count Number\nconstant Start = Owner(Owner.Fill(40, 1), Inner(Owner.Fill(40, 1)), 0)\n"
 constant Filling = "Fill(length Number, first Number) Numbers\n\tOwner.Fill(2, 7) is (7, 1)\n\tfor length\n\t\tindex is 0 then first else 1\n"
 constant Same = "Same Owner\n\tOwner.Start.Same.items(0) is 1\n\tvalue\nChange(amount Number)\n\tOwner.Start.items(0) is 1\n\titems(0) = amount\n"
@@ -60,7 +82,14 @@ Single Text
 	mutable text = show + Last + "PassedNUM(given Owner) Text\n" + Passed
 	for OwnershipCells.Cells
 		text = text + Cell(value(0), value(1), Text.Combine(value.Slice(2, value.Length - 2), "\n") + "\n")
-	text + Cell("Returned", "1 ", "\tLastNUM.READ + Churn + \" \"\n") + Cell("Looped", "11151617", Looping + Looped)
+	text + Cell("Returned", "1 ", "\tLastNUM.READ + Churn + \" \"\n") + Cell(
+		"Looped", "11151617", Looping + Looped
+	) + DictCells
+DictCells Text
+	CheckOwnership.DictCells.IndexOf("DictSafe") >= 0
+	Cell("DictSafe", "2 1", DictSafe) + Cell("DictUsedElse", "1 2", DictUsedElse) + Cell(
+		"DictShared", "1 3", DictShared
+	)
 Repeat Text
 	Repeat.Split("Text\n").Length is 12
 	mutable text = Cell("Kept", calledResults(0), Listing + Kept + Reading)

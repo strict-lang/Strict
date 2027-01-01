@@ -126,6 +126,30 @@ IsHeap(kind Text) Boolean
 IsContained(name Text, depth = 0, seed = "", write = -1) Boolean
 	Ownership(OwnedSlot.Owner.function).IsContained("moved")
 	Ownership(RebuiltFunction).IsFresh(RebuiltFunction, 3, 2, 0)
+	Ownership(
+		EmitFunction(
+			OwnedDictionary.ConsumedCondLocal,
+			method = MethodEntry(
+				OwnedDictionary.ConsumedCondLocal.method,
+				instructions = OwnedDictionary.ConsumedCondLocal.method.instructions + InstructionEntry.Named(
+					InstructionType.LoadVariableToRegister, 6, Shared.method.instructions.Last.texts(0)
+				)
+			)
+		)
+	).IsOwned(Started.Last.texts(0)) is false
+	Ownership(
+		EmitFunction(
+			OwnedDictionary.ConsumedCondLocal,
+			method = MethodEntry(
+				OwnedDictionary.ConsumedCondLocal.method,
+				instructions = OwnedDictionary.ConsumedCondLocal.method.instructions.Slice(0, 3) + InstructionEntry.Named(
+					InstructionType.StoreRegisterToVariable, 1, "alias"
+				) + OwnedDictionary.ConsumedCondLocal.method.instructions.Slice(
+					3, OwnedDictionary.ConsumedCondLocal.method.instructions.Length - 3
+				)
+			)
+		)
+	).IsOwned(Started.Last.texts(0)) is false
 	for function.method.instructions
 		if value.kind is in KindFacts.NameSteps and value.texts(0) is name
 			isLoad = value.kind is InstructionType.LoadVariableToRegister
@@ -281,10 +305,12 @@ Grower(at Number, helper Text) Text
 	Ownership(heapReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add"
 	Ownership(OwnedDictionary.ConsumedFresh).Grower(7, "strict_dictionary_set") is "strict_dictionary_set_owned"
 	Ownership(OwnedDictionary.ConsumedLocal).Grower(9, "strict_dictionary_set") is "strict_dictionary_set_owned"
+	Ownership(OwnedDictionary.ConsumedCondLocal).Grower(14, "strict_dictionary_set") is "strict_dictionary_set_owned"
 	Ownership(OwnedDictionary.RefusedIdentity).Grower(7, "strict_dictionary_set") is "strict_dictionary_set"
 	Ownership(OwnedDictionary.RefusedStoredLive).Grower(9, "strict_dictionary_set") is "strict_dictionary_set"
-	Ownership(FreshSlots.Telling).Grower(8, "strict_dictionary_add") is "strict_dictionary_add_owned"
-	Ownership(FreshSlots.Handing).Grower(8, "strict_dictionary_add") is "strict_dictionary_add"
+	Ownership(FreshSlots.Telling).Grower(8, "strict_dictionary_add") is "strict_dictionary_add_owned" and Ownership(
+		FreshSlots.Handing
+	).Grower(8, "strict_dictionary_add") is "strict_dictionary_add"
 	grown = Grown(at)
 	grown is not "" and IsOwned(grown, 0, "", at) then helper + "_owned" else helper
 Load(at Number, register Number) Text

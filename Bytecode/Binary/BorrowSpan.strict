@@ -39,3 +39,12 @@ End(bornAt Number, limit Number, register Number) Number
 		if LoadReuse(instructions).Write(instructions(value)) is register
 			return value
 	limit
+IsKilledBefore(startAt Number, endAt Number, register Number) Boolean
+	reloaded.IsKilledBefore(0, 4, 2)
+	branched.IsKilledBefore(0, 2, 0) is false and reloaded.IsKilledBefore(0, 4, 1) is false
+	reuse = LoadReuse(instructions)
+	mutable isKilled = false
+	for Range(startAt, endAt)
+		step = instructions(value)
+		isKilled = step.kind is in Joins then false else isKilled or reuse.Write(step) is register
+	isKilled

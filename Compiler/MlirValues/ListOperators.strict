@@ -99,6 +99,7 @@ Adder Text
 BorrowedAdder Text
 	ListOperators(LoopSamples.Listed, 4).BorrowedAdder is "strict_list_add"
 	ListOperators(DictionarySteps.DirectAppend, 6).BorrowedAdder is "strict_list_add_borrowed_number"
+	ListOperators(ConditionalSteps.CondNamedAppend, 12).BorrowedAdder is "strict_list_add_borrowed_number"
 	ListOperators(DictionarySteps.DiffKeyAppend, 5).BorrowedAdder is "strict_list_add"
 	ListOperators(DictionarySteps.LeakedAppend, 4).BorrowedAdder is "strict_list_add"
 	entry = function.method.instructions(position)
