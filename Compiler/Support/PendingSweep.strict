@@ -1,0 +1,105 @@
+has notes = OpenTest.Folder
+constant reachName = "/pending.reach"
+constant unprovenName = "/pending.unproven"
+constant takenEnd = ".taken"
+constant lockName = "/pending.lock"
+constant separator = "|"
+constant missing = "?"
+constant source = ".strict"
+constant waitSeconds = 30
+constant pollSeconds = 0.02
+constant none = PendingSweep("obj/output/NoSweep")
+constant probe = PendingSweep("obj/output/PendingSweep")
+constant single = List(Text) + "A.strict"
+HasPending Boolean
+	none.HasPending is false
+	for (reachName, unprovenName)
+		if File(notes + value).Exists or File(notes + value + takenEnd).Exists
+			return true
+	false
+SaveReach(root Text, edited Texts, files Texts, known Texts) slow
+	probe.SaveReach(".", List(Text), List(Text), List(Text)) is not Error
+	probe.SaveReach(".", single, single, List(Text)) is not Error and probe.HasPending
+	probe.Drop(reachName) is not Error and probe.Take(reachName).Length is 4 and probe.Drop(reachName) is not Error
+	if edited.Length is 0 or files.Length is 0
+		return
+	ignore(Directory.Create(notes))
+	prior = Lines(reachName)
+	kept = prior.Length > 2 then Split(prior(2)) else List(Text)
+	File(notes + reachName).Write(
+		(root, Join(known), Text.Combine((kept + edited).Unique, separator), Text.Combine(files, separator))
+	)
+SaveUnproven(path Text, root Text, files Texts, known Texts) slow
+	probe.SaveUnproven("A.strict", ".", single, List(Text)) is not Error and probe.Take(unprovenName).Length is 4
+	probe.SaveUnproven("B.strict", ".", single, List(Text)) is not Error and probe.Drop(unprovenName) is not Error
+	probe.Take(unprovenName).First is "B.strict" and probe.Drop(unprovenName) is not Error and probe.HasPending is false
+	ignore(Directory.Create(notes))
+	list = files.Length > 0 then Text.Combine(files, separator) else missing
+	File(notes + unprovenName).Write((path, root, Join(known), list))
+Lines(name Text) Texts slow
+	none.Lines(reachName).Length is 0
+	File(notes + name).Exists then File(notes + name).ReadLines else List(Text)
+Join(paths Texts) Text
+	none.Join(("A", "B")) is "A|B"
+	Text.Combine(paths, separator)
+Split(line Text) Texts
+	none.Split("A|B") is ("A", "B") and none.Split("").Length is 0
+	line is "" then List(Text) else line.Split(separator)
+Take(name Text) Texts slow
+	none.Take(reachName).Length is 0
+	if File(notes + name + takenEnd).Exists is false and File(notes + name).Exists
+		File(notes + name).Rename(notes + name + takenEnd)
+	Lines(name + takenEnd)
+Drop(name Text) slow
+	none.Drop(reachName) is not Error
+	taken = File(notes + name + takenEnd)
+	if taken.Exists
+		taken.Delete
+Expand slow
+	none.Expand is not Error
+	if HasPending is false
+		return
+	lock = File(notes + lockName)
+	if lock.IsLocked is false
+		return WaitFor(lock)
+	for 2
+		ExpandReach(Take(reachName))
+		Drop(reachName)
+		ExpandUnproven(Take(unprovenName))
+		Drop(unprovenName)
+	ignore(lock.Delete)
+WaitFor(lock File) slow
+	none.WaitFor(File("obj/output/NoSweep/MissingLock")) is not Error
+	deadline = Process.Elapsed + waitSeconds
+	for as long as HasPending and lock.Exists and lock.IsLocked is false and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+	ignore(lock.Delete)
+ExpandReach(lines Texts) slow
+	none.ExpandReach(List(Text)) is not Error
+	if lines.Length < 4
+		return
+	users = EditedUsers(Split(lines(3)), Split(lines(2)), lines(0))
+	Mark((users.All + UserTests.Reach(users)).Unique - Split(lines(1)), users.files)
+ExpandUnproven(lines Texts) slow
+	none.ExpandUnproven(List(Text)) is not Error
+	if lines.Length < 4
+		return
+	paths = lines(3) is missing then SourceFiles(lines(1)).Of(FileCompiler.Normalize(lines(0))) else Split(lines(3))
+	checked = Directory.Exists(lines(0)) then lines(0) else Path(lines(0)).PathOnly.text
+	own = Own(paths, lines(1)) - Split(lines(2))
+	Mark(OwnChanges(own, lines(1), checked is "" then "." else checked).Of(own), paths)
+Own(paths Texts, root Text) Texts
+	none.Own(("./A.strict", "x.c"), ".") is ("./A.strict")
+	helper = EditedUsers(List(Text), List(Text), root)
+	for paths
+		if value.EndsWith(source) and helper.IsOwn(value)
+			value
+Mark(candidates Texts, files Texts) slow
+	none.Mark(List(Text), List(Text)) is not Error
+	if candidates.Length is 0
+		return
+	named = candidates.Length is 1 then NamedFiles.None else NamedFiles.Of(files).Stamped(
+		candidates, Dictionary(Text, Number)
+	)
+	for Execute.Stale(candidates, true, named)
+		OpenTest(value, folder = notes).Add(List(Text))

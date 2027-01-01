@@ -116,7 +116,7 @@ Finish(code Number) Number slow
 	home = Directory.Current
 	Directory.Change(folder)
 	count = OpenTest.Select(OpenTest.All(notes), OpenTest.Waiting).Length
-	if (count > 0 or OwnChanges.HasPending(notes)) and Start is not Error
+	if (count > 0 or PendingSweep(notes).HasPending) and Start is not Error
 		Notify(count)
 	Directory.Change(home)
 	code

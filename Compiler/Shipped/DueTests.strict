@@ -72,12 +72,12 @@ Finish(builtCode Number) Answer slow
 FinishUnproven slow
 	isPassed and probe.FinishUnproven is not Error
 	started = Process.Elapsed
-	OwnChanges(target = notes).SaveUnproven(path, root, gate.files, knownOpen)
+	PendingSweep(notes).SaveUnproven(path, root, gate.files, knownOpen)
 	Phases.Report("Frontend / tests for later (unproven)", started)
 DirectStale(changed Texts, oldTypes List(TypeEntry), stamps Dictionary(Text, Number), tests OpenTests) Texts slow
 	isPassed and probe.DirectStale(List(Text), List(TypeEntry), Dictionary((laterMain, 2)), List(OpenTest)).Length is 0
 	users = EditedUsers.None.Of(gate, stamps, recorded, root).Safe(oldTypes, gate.Types, recorded)
-	OwnChanges(target = notes).SaveReach(root, users.edited, gate.files, Open(tests))
+	PendingSweep(notes).SaveReach(root, users.edited, gate.files, Open(tests))
 	candidates = (users.edited + changed + Red(gate.files, tests) + FileCompiler.Normalize(path)).Unique
 	named = candidates.Length <= 1 then NamedFiles.None else NamedFiles.Of(gate.files).Stamped(candidates, gate.stamps)
 	candidates.Length is 0 then List(Text) else Execute.Stale(candidates, true, named)
