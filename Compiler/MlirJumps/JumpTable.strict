@@ -25,6 +25,16 @@ constant guardLines = (
 	"    cf.cond_br %t#je, ^bb#table, ^bb#chain",
 	"  ^bb#table:"
 )
+constant narrowLines = (
+	"    %t#ji = llvm.load %v_@ : !llvm.ptr -> i64",
+	"    %t#jz = arith.constant 0 : i64",
+	"    %t#jm = arith.constant 65536 : i64",
+	"    %t#ja = arith.cmpi sge, %t#ji, %t#jz : i64",
+	"    %t#jb = arith.cmpi slt, %t#ji, %t#jm : i64",
+	"    %t#jr = arith.andi %t#ja, %t#jb : i1",
+	"    cf.cond_br %t#jr, ^bb#table, ^bb#chain",
+	"  ^bb#table:"
+)
 constant caseText = ": ^bb"
 Run(steps List(InstructionEntry)) EmitFunction
 	JumpTable.Run(ended).method.instructions.Length is 2
@@ -87,7 +97,7 @@ Guarded Texts
 	Five.Guarded.Last is "  ^bb0table:"
 	Five.Guarded(6) is "  ^bb0whole:"
 	name = function.method.instructions(position).texts.First
-	for guardLines
+	for function.kindTable.IsNarrowVar(name) then narrowLines else guardLines
 		value.Replace("#", position to Text).Replace("@", name)
 Switch(starts Numbers) Text
 	Five.Switch((0, 7, 14)) is "    cf.switch %t0ji : i64, [default: ^bb13, 0: ^bb0chain, 1: ^bb6, 2: ^bb13]"

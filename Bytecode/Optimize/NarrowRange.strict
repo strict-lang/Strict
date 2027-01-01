@@ -1,0 +1,124 @@
+has min Number
+has max Number
+constant Limit = 9007199254740992
+constant BitLimit = 9007199254740991
+constant Unknown = NarrowRange(1, 0)
+constant Zero = NarrowRange(0, 0)
+constant Bool = NarrowRange(0, 1)
+constant ByteRange = NarrowRange(0, 255)
+constant CharRange = NarrowRange(0, 1114111)
+constant BitWidth = 54
+IsKnown Boolean
+	Unknown.IsKnown is false and Zero.IsKnown and NarrowRange(-Limit, Limit).IsKnown
+	NarrowRange(Limit, Limit + 2).IsKnown is false
+	min <= max and min >= -Limit and max <= Limit
+IsNonZero Boolean
+	NarrowRange(1, 4).IsNonZero and NarrowRange(-4, -1).IsNonZero
+	NarrowRange(-1, 1).IsNonZero is false and Zero.IsNonZero is false and Unknown.IsNonZero is false
+	IsKnown and (min > 0 or max < 0)
+Exact(number Number) NarrowRange
+	Zero.Exact(7) is NarrowRange(7, 7) and Zero.Exact(-Limit) is NarrowRange(-Limit, -Limit)
+	Zero.Exact(Limit + 2) is Unknown and Zero.Exact(2.5) is Unknown
+	isPlain = number >= -Limit and number <= Limit and number is number.Floor and number - number is 0
+	isPlain and number to Text is not "-0" then NarrowRange(number, number) else Unknown
+Bounded(low Number, high Number) NarrowRange
+	Zero.Bounded(0, 255) is ByteRange and Zero.Bounded(-Limit, Limit + 2) is Unknown
+	low <= high and low >= -Limit and high <= Limit then NarrowRange(low, high) else Unknown
+Union(other NarrowRange) NarrowRange
+	ByteRange.Union(Bool) is ByteRange and ByteRange.Union(Unknown) is Unknown
+	IsKnown and other.IsKnown then NarrowRange(min.Minimum(other.min), max.Maximum(other.max)) else Unknown
+Add(other NarrowRange) NarrowRange
+	ByteRange.Add(Zero.Exact(1)) is NarrowRange(1, 256)
+	Zero.Exact(Limit).Add(Zero.Exact(1)) is Unknown
+	Zero.Exact(-Limit).Add(Zero.Exact(-1)) is Unknown
+	if IsKnown is false or other.IsKnown is false
+		return Unknown
+	upperOk = max <= 0 or other.max <= 0 or max <= Limit - other.max
+	lowerOk = min >= 0 or other.min >= 0 or min >= -Limit - other.min
+	upperOk and lowerOk then NarrowRange(min + other.min, max + other.max) else Unknown
+Subtract(other NarrowRange) NarrowRange
+	ByteRange.Subtract(ByteRange) is NarrowRange(-255, 255)
+	Zero.Exact(-Limit).Subtract(Zero.Exact(1)) is Unknown
+	Zero.Exact(Limit).Subtract(Zero.Exact(-1)) is Unknown
+	IsKnown and other.IsKnown then Add(NarrowRange(-other.max, -other.min)) else Unknown
+Multiply(other NarrowRange) NarrowRange
+	ByteRange.Multiply(Zero.Exact(4)) is NarrowRange(0, 1020)
+	Zero.Exact(100000000).Multiply(Zero.Exact(100000000)) is Unknown
+	Zero.Exact(3).Multiply(Zero.Exact(3002399751580331)) is Unknown
+	if IsKnown is false or other.IsKnown is false
+		return Unknown
+	left = (-min).Maximum(max)
+	right = (-other.min).Maximum(other.max)
+	if left is 0 or right is 0
+		return Zero
+	if right > (BitLimit / left).Floor
+		return left % 2 is 0 and left * right is Limit then Product(other) else Unknown
+	Product(other)
+Product(other NarrowRange) NarrowRange
+	NarrowRange(-2, 3).Product(NarrowRange(-4, 5)) is NarrowRange(-12, 15)
+	p0 = min * other.min
+	p1 = min * other.max
+	p2 = max * other.min
+	p3 = max * other.max
+	Bounded(p0.Minimum(p1).Minimum(p2).Minimum(p3), p0.Maximum(p1).Maximum(p2).Maximum(p3))
+FloorDivide(other NarrowRange) NarrowRange
+	Zero.Exact(-7).FloorDivide(Zero.Exact(2)) is NarrowRange(-4, -4)
+	NarrowRange(0, 65535).FloorDivide(Zero.Exact(64)) is NarrowRange(0, 1023)
+	ByteRange.FloorDivide(Bool) is Unknown
+	if IsKnown is false or other.IsNonZero is false
+		return Unknown
+	q0 = (min / other.min).Floor
+	q1 = (min / other.max).Floor
+	q2 = (max / other.min).Floor
+	q3 = (max / other.max).Floor
+	Bounded(q0.Minimum(q1).Minimum(q2).Minimum(q3), q0.Maximum(q1).Maximum(q2).Maximum(q3))
+Modulo(other NarrowRange) NarrowRange
+	ByteRange.Modulo(Zero.Exact(8)) is NarrowRange(0, 7)
+	NarrowRange(-10, 10).Modulo(Zero.Exact(3)) is NarrowRange(-2, 2)
+	ByteRange.Modulo(Bool) is Unknown
+	if IsKnown is false or other.IsNonZero is false
+		return Unknown
+	limit = (-other.min).Maximum(other.max) - 1
+	Bounded(min >= 0 then 0 else (-limit).Maximum(min), max <= 0 then 0 else limit.Minimum(max))
+BitAnd(other NarrowRange) NarrowRange
+	Unknown.BitAnd(ByteRange) is ByteRange and Unknown.BitAnd(NarrowRange(-1, 5)) is Unknown
+	ByteRange.BitAnd(Zero.Exact(15)) is NarrowRange(0, 15)
+	leftSafe = IsKnown and min >= 0
+	rightSafe = other.IsKnown and other.min >= 0
+	if leftSafe and rightSafe
+		return Bounded(0, max.Minimum(other.max))
+	leftSafe then Bounded(0, max) else rightSafe then Bounded(0, other.max) else Unknown
+BitOr(other NarrowRange) NarrowRange
+	ByteRange.BitOr(Zero.Exact(15)) is NarrowRange(0, 255)
+	NarrowRange(-1, 5).BitOr(Bool) is Unknown
+	Zero.Exact(Limit).BitOr(Bool) is Unknown
+	if IsKnown is false or other.IsKnown is false or min < 0 or other.min < 0
+		return Unknown
+	high = max.Maximum(other.max)
+	high <= BitLimit then Bounded(0, MaskBound(high)) else Unknown
+MaskBound(high Number) Number
+	Zero.MaskBound(255) is 255 and Zero.MaskBound(200) is 255
+	mutable bound = 1
+	for BitWidth
+		if bound - 1 >= high
+			return bound - 1
+		bound = bound * 2
+	BitLimit
+PowerShift Number
+	Zero.Exact(64).PowerShift is 6 and Zero.Exact(1).PowerShift is 0
+	Zero.Exact(3).PowerShift is Number.NotFound and Bool.PowerShift is Number.NotFound
+	if IsKnown is false or min is not max or min <= 0
+		return Number.NotFound
+	mutable factor = 1
+	for BitWidth
+		if factor is min
+			return index
+		factor = factor * 2
+	Number.NotFound
+Widen(trips Number, delta Number) NarrowRange
+	Zero.Widen(10, 1) is NarrowRange(0, 10)
+	Zero.Widen(1000000000000000, 100) is Unknown
+	Zero.Widen(-1, 1) is Unknown
+	if IsKnown is false or trips < 0 or trips > Limit or Zero.Exact(delta).IsKnown is false
+		return Unknown
+	Union(Add(Zero.Exact(trips).Multiply(Zero.Exact(delta))))

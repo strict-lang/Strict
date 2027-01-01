@@ -83,9 +83,13 @@ Emitted Texts
 	Knowing.Emitted is ("    cf.br ^bb5")
 	if function.FastLoop >= 0
 		return List(Text)
-	if Failures(function, position).IsSafeRead or Failures(function, position).IsInfallible
+	op = function.kindTable.NarrowOp(position)
+	isSafe = Failures(function, position).IsSafeRead or Failures(function, position).IsInfallible
+	if op is 3 or op is not 6 and isSafe
 		return List(Text) + (cfBrBb + (position + 1))
 	entry = function.method.instructions(position)
+	if op is 6 and isSafe
+		return PromotedTail(entry.payload(0), "%t" + position, bbText + (position + 1), List(Text))
 	function.IsDeferred then Defer(entry) else Check(entry, entry.payload(0), bbText + (position + 1))
 Check(entry InstructionEntry, register Number, continuation Text) Texts
 	Failures(Doubling.function, Doubling.position).IsNativeFailing(Measuring.function, 1) is false
@@ -94,12 +98,21 @@ Check(entry InstructionEntry, register Number, continuation Text) Texts
 	Text.Combine(Returning.Check(Guarded.instructions(1), 0, "^bb2")).IndexOf("@strict_trace_checked(%t1v,") > 0
 	suffix = entry.kind is InstructionType.LoopBegin then "u" else ""
 	checked = "%t" + position + suffix
+	isPromote = function.kindTable.NarrowOp(position) is 6
+	target = isPromote then continuation + "n" else continuation
 	test = IrText.Indent + checked + "k = func.call @strict_is_failure(" + checked + "v) : (f64) -> i1"
 	failure = bbText + position + suffix + "e"
-	branch = cfCondBr + checked + "k, " + failure + ", " + continuation
+	branch = cfCondBr + checked + "k, " + failure + ", " + target
 	traced = MemoryEmission(function, position).Trace(checked + "v", checked + "tr", traceChecked)
-	loaded = function.Load(checked + "v", "%r" + register)
-	(loaded, test, branch, "  " + failure + ":") + traced + Left(entry, checked + "tr")
+	base = (function.Load(checked + "v", "%r" + register), test, branch, "  " + failure + ":") + traced
+	full = base + Left(entry, checked + "tr")
+	isPromote then PromotedTail(register, checked, continuation, full) else full
+PromotedTail(register Number, checked Text, continuation Text, base Texts) Texts
+	Doubling.PromotedTail(0, "%t0", "^bb1", List(Text)).Last is "    cf.br ^bb1"
+	conv = IrText.Indent + checked + "ni = arith.fptosi " + checked + "nv : f64 to i64"
+	store = function.kindTable.StoreInt(checked + "ni", "%r" + register + "i")
+	loaded = (function.Load(checked + "nv", "%r" + register), conv, store)
+	(base.Length is 0 then loaded else base + ("  " + continuation + "n:") + loaded) + ("    cf.br " + continuation)
 Counted Texts
 	countLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
 	countLoaded.Counted.Last is "  ^loop1counted:"

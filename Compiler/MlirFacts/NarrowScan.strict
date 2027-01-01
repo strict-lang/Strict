@@ -1,0 +1,143 @@
+has function EmitFunction
+has vars Texts
+constant Empty = NarrowScan(EmitFunction.Counter, List(Text))
+constant SampleVar = NarrowScan(EmitFunction.Counter, List(Text) + "a")
+constant BytesFormat = 9
+constant MaxCollectionTrips = 1099511627776
+FixedVars List(NarrowRange)
+	Empty.FixedVars.Length is 0
+	if vars.Length is 0 or function.Whole.Length > 0 or function.Float is not "f64" or function.IsDeferred
+		return List(NarrowRange)
+	p0 = Simulate(EmptyRanges(vars.Length), true)
+	p1 = Simulate(p0, false)
+	if IsSame(p0, p1)
+		return p1
+	p2 = Simulate(p1, false)
+	if IsSame(p1, p2)
+		return p2
+	p3 = Simulate(p2, false)
+	IsSame(p2, p3) then p3 else SettleLoops(p0, p1, p2, p3)
+SettleLoops(p0 List(NarrowRange), p1 List(NarrowRange), p2 List(NarrowRange), p3 List(NarrowRange)) List(NarrowRange)
+	Empty.SettleLoops(List(NarrowRange), List(NarrowRange), List(NarrowRange), List(NarrowRange)).Length is 0
+	bounds = LoopBounds(p0)
+	mutable widened = List(Mutable(NarrowRange))
+	for vars.Length
+		same = p2(index) is p3(index)
+		history = (p0(index), p1(index), p2(index), p3(index))
+		widened.Add(same then p3(index) else WidenOne(history, bounds(index)))
+	verified = Simulate(widened, false)
+	checked = VerifiedRanges(widened, verified)
+	IsSame(checked, Simulate(checked, false)) then checked else Simulate(checked, false)
+VerifiedRanges(widened List(NarrowRange), verified List(NarrowRange)) List(NarrowRange)
+	SampleVar.VerifiedRanges(
+		List(NarrowRange) + NarrowRange.Zero,
+		List(NarrowRange) + NarrowRange.ByteRange
+	) is List(NarrowRange) + NarrowRange.ByteRange
+	for vars.Length
+		widened(index).IsKnown and verified(index).IsKnown then verified(index) else NarrowRange.Unknown
+WidenOne(history List(NarrowRange), bound Number) NarrowRange
+	Empty.WidenOne((NarrowRange.Zero, NarrowRange(0, 1), NarrowRange(0, 2), NarrowRange(0, 3)), 10) is NarrowRange(0, 10)
+	Empty.WidenOne(
+		(NarrowRange.Zero, NarrowRange(0, 1), NarrowRange(0, 2), NarrowRange(0, 3)),
+		Number.NotFound
+	) is NarrowRange.Unknown
+	both = history(0).IsKnown and history(1).IsKnown and history(2).IsKnown and history(3).IsKnown
+	if bound <= 0 or both is false
+		return NarrowRange.Unknown
+	dMin = history(3).min - history(2).min
+	dMax = history(3).max - history(2).max
+	if dMin is not history(2).min - history(1).min or dMax is not history(2).max - history(1).max
+		return NarrowRange.Unknown
+	history(0).Widen(bound, dMax).Union(history(0).Widen(bound, dMin))
+EmptyRanges(count Number) List(NarrowRange)
+	Empty.EmptyRanges(2) is (NarrowRange.Unknown, NarrowRange.Unknown)
+	for count
+		NarrowRange.Unknown
+IsSame(left List(NarrowRange), right List(NarrowRange)) Boolean
+	Empty.IsSame(List(NarrowRange) + NarrowRange.Zero, List(NarrowRange) + NarrowRange.Zero)
+	if left.Length is not right.Length
+		return false
+	for left.Length
+		if left(index) is not right(index)
+			return false
+	true
+Simulate(initial List(NarrowRange), isSeed Boolean) List(NarrowRange)
+	Empty.Simulate(List(NarrowRange), false).Length is 0
+	mutable cur = List(Mutable(NarrowRange)) + initial
+	mutable written = List(Mutable(NarrowRange)) + NarrowState.One.FilledRanges(vars.Length, NarrowRange(2, 0))
+	mutable state = NarrowState.One.Empty(LoadReuse(function.method.instructions).RegisterCount.Maximum(1))
+	for function.method.instructions
+		idx = WriteIndex(value)
+		if idx >= 0
+			written(idx) = NextWrite(written(idx), WriteValue(value, state))
+			cur(idx) = isSeed then written(idx) else cur(idx)
+		state = NarrowEval(function, vars, cur).Step(index, state)
+	FinishWritten(written)
+NextWrite(prev NarrowRange, incoming NarrowRange) NarrowRange
+	Empty.NextWrite(NarrowRange(2, 0), NarrowRange.ByteRange) is NarrowRange.ByteRange
+	prev.min is 2 then incoming else prev.Union(incoming)
+FinishWritten(written List(NarrowRange)) List(NarrowRange)
+	SampleVar.FinishWritten(List(NarrowRange) + NarrowRange(2, 0)) is List(NarrowRange) + NarrowRange.Unknown
+	for vars.Length
+		written(index).IsKnown then written(index) else NarrowRange.Unknown
+WriteIndex(entry InstructionEntry) Number
+	Empty.WriteIndex(InstructionEntry.Return(0)) is Number.NotFound
+	isWrite = entry.kind is in (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+	isWrite and entry.texts.Length > 0 then vars.Index(entry.texts.First) else Number.NotFound
+WriteValue(entry InstructionEntry, state NarrowState) NarrowRange
+	Empty.WriteValue(InstructionEntry.Return(0), NarrowState.One) is NarrowRange.Unknown
+	isConst = entry.kind is InstructionType.StoreConstantToVariable
+	isConst then NarrowHelpers(function.method.instructions).ConstantRange(entry, 0) else state.Range(entry.payload.First)
+LoopBounds(baseVars List(NarrowRange)) Numbers
+	Empty.LoopBounds(List(NarrowRange)).Length is 0
+	perInst = PerLoopBounds(baseVars)
+	mutable out = List(Mutable(Number))
+	for vars.Length
+		out.Add(0)
+	for function.method.instructions
+		idx = WriteIndex(value)
+		if idx >= 0
+			bound = ActiveBound(index, perInst)
+			out(idx) = out(idx) is Number.NotFound or bound is Number.NotFound then Number.NotFound else out(idx).Maximum(bound)
+	out
+PerLoopBounds(baseVars List(NarrowRange)) Numbers
+	Empty.PerLoopBounds(List(NarrowRange)).Length is EmitFunction.Counter.method.instructions.Length
+	mutable state = NarrowState.One.Empty(LoadReuse(function.method.instructions).RegisterCount.Maximum(1))
+	mutable out = List(Mutable(Number))
+	for function.method.instructions
+		isRange = value.payload.Length > 2 and value.payload(1) is 1
+		endRange = isRange then state.Range(value.payload(2)) else NarrowRange.Unknown
+		startRange = value.payload.Length > 0 then state.Range(value.payload.First) else NarrowRange.Unknown
+		out.Add(value.kind is InstructionType.LoopBegin then LoopBound(index, startRange, endRange) else 0)
+		state = NarrowEval(function, vars, baseVars).Step(index, state)
+	out
+LoopBound(at Number, startRange NarrowRange, endRange NarrowRange) Number
+	Empty.LoopBound(0, NarrowRange.Unknown, NarrowRange.Unknown) is Number.NotFound
+	entry = function.method.instructions(at)
+	loopEnd = entry.kind is InstructionType.LoopBegin then function.method.LoopEndOf(at) else 0
+	isEndless = entry.payload.Length is 0 or -1 is in function.method.instructions(loopEnd).payload
+	if entry.kind is not InstructionType.LoopBegin or isEndless
+		return Number.NotFound
+	if entry.payload.Length > 1 and entry.payload(1) is 1
+		isKnown = startRange.IsKnown and endRange.IsKnown
+		return isKnown then (endRange.max - startRange.min).Maximum(0) else Number.NotFound
+	kind = KindFacts(function).KindOf(at, entry.payload.First)
+	isText = NumberFormats.Format(kind) is BytesFormat or TypeEntry.ShortName(kind) is TypeName.Text
+	isSeries = kind.StartsWith("List(") or kind.StartsWith("Strict/List(") or isText
+	bound = startRange.IsKnown and startRange.min >= 0 then startRange.max else Number.NotFound
+	isSeries then MaxCollectionTrips else bound
+ActiveBound(at Number, perInst Numbers) Number
+	Empty.ActiveBound(0, List(Number) + 0) is 0
+	mutable prod = 0
+	for function.method.instructions
+		if value.kind is InstructionType.LoopBegin and index < at and function.method.LoopEndOf(index) > at
+			prod = MultiplyBound(prod, perInst(index))
+			if prod < 0
+				return Number.NotFound
+	prod
+MultiplyBound(prod Number, stepBound Number) Number
+	Empty.MultiplyBound(2, 5) is 10 and Empty.MultiplyBound(0, 5) is 5
+	if stepBound < 0 or prod < 0
+		return Number.NotFound
+	nextProd = NarrowRange.Zero.Exact(prod).Multiply(NarrowRange.Zero.Exact(stepBound))
+	prod is 0 then stepBound else stepBound is 0 then 0 else nextProd.IsKnown then prod * stepBound else Number.NotFound

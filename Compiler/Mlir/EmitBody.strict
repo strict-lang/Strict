@@ -42,7 +42,8 @@ AllSlots(handed Texts) Texts
 	Counted.AllSlots(List(Text)).Length is 17
 	mutable lines = List(Mutable(Text))
 	prefix = EmitFunction.Prologue + EmitFunction.WholeFailure
-	for prefix + "    %flag = llvm.alloca %one x i1 : (i64) -> !llvm.ptr" + Embedded(function).Stacks
+	narrow = function.kindTable.NarrowSlotLines(function.method.instructions)
+	for prefix + "    %flag = llvm.alloca %one x i1 : (i64) -> !llvm.ptr" + Embedded(function).Stacks + narrow
 		lines.Add(value)
 	for registerIndex, line in LoadReuse(function.method.instructions).RegisterCount, function.Slot("%r" + registerIndex)
 		lines.Add(line)
@@ -142,7 +143,10 @@ Emit(position Number, hasHanded = true) Texts
 		loops = EmitLoops(function, position)
 		return kind is InstructionType.LoopBegin then loops.Begin else loops.End
 	if kind > InstructionType.StoreSeparator and kind < InstructionType.BinaryOperatorsSeparator
-		return Statements(function, position).Binary(function.method.instructions(position))
+		narrow = NarrowStatements(function, position).Emitted
+		if narrow.Length > 0
+			return narrow
+		return Promote(position, kind, Statements(function, position).Binary(function.method.instructions(position)))
 	changed = ChangeMap(function, position).With(CoreEmit(position, kind))
 	repacked = PackValues(function, position).Repacked
 	packed = repacked.Length is 0 then changed else changed + repacked
@@ -153,11 +157,24 @@ CoreEmit(position Number, kind Number) Texts
 	lost = LostMember(function, position).Issue
 	if lost is not ""
 		return List(Text) + lost
+	narrow = NarrowStatements(function, position).Emitted
+	if narrow.Length > 0
+		return narrow
 	if kind is in (InstructionType.Invoke, InstructionType.Print, InstructionType.FieldLoad)
-		return Calls(function, position).Emitted
+		return Promote(position, kind, Calls(function, position).Emitted)
 	lists = ItemLists(function, position)
 	isList = kind is in Statements.ListKinds or lists.IsElementStore
-	isList then EmitList(lists) else Statements(function, position).Emitted
+	Promote(position, kind, isList then EmitList(lists) else Statements(function, position).Emitted)
+Promote(position Number, kind Number, lines Texts) Texts
+	Counted.Promote(0, InstructionType.Return, List(Text)).Length is 0
+	if function.kindTable.NarrowOp(position) is not KindTable.PromoteFloat or kind is InstructionType.CheckError
+		return lines
+	reg = LoadReuse(function.method.instructions).Write(function.method.instructions(position))
+	if reg < 0
+		return lines
+	tag = "%t" + position + "ni"
+	conv = IrText.Indent + tag + " = arith.fptosi " + tag + "f : f64 to i64"
+	lines + (function.Load(tag + "f", "%r" + reg), conv, function.kindTable.StoreInt(tag, "%r" + reg + "i"))
 EmitList(lists ItemLists) Texts
 	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in wired.EmitList(ItemLists(wired.function, 4))
 	EmitBody(StepFacts.Doubling).EmitList(ItemLists(StepFacts.Doubling, 5)) is ItemLists(StepFacts.Doubling, 5).Emitted

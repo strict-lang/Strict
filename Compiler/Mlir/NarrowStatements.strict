@@ -1,0 +1,133 @@
+has function EmitFunction
+has position Number
+constant Copy = NarrowStatements(Statements.Copy.function, 0)
+constant ConstInt = " = arith.constant "
+constant EqualText = " = "
+constant StoreOp = "    llvm.store "
+constant anded = "strict_number_and"
+constant floored = "strict_floor"
+constant negated = "strict_not"
+constant ored = "strict_number_or"
+constant NarrowHelpers = (anded, ored, "strict_number_xor", floored, negated)
+constant MathOps = (1, 2, 4, 5)
+constant MemKinds = (
+	InstructionType.LoadConstantToRegister,
+	InstructionType.StoreConstantToVariable,
+	InstructionType.LoadVariableToRegister,
+	InstructionType.StoreRegisterToVariable
+)
+Emitted Texts
+	Copy.Emitted.Length is 0
+	op = function.kindTable.NarrowOp(position)
+	if op is 0 or op is 3 or op is KindTable.PromoteFloat
+		return List(Text)
+	entry = function.method.instructions(position)
+	if entry.kind is InstructionType.Invoke
+		return Call(entry, op)
+	entry.kind is in MemKinds then MemoryOp(entry, op) else Binary(entry, op)
+MemoryOp(entry InstructionEntry, op Number) Texts
+	Copy.MemoryOp(InstructionEntry.Return(0), 1).Length is 0
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return op is in (1, 2) then ConstReg(entry, op) else List(Text)
+	if entry.kind is InstructionType.StoreConstantToVariable
+		return op is 1 then ConstVar(entry) else List(Text)
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return LoadVar(entry, op)
+	entry.kind is InstructionType.StoreRegisterToVariable and op is 1 then StoreVar(entry) else List(Text)
+LoadVar(entry InstructionEntry, op Number) Texts
+	Copy.LoadVar(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "x"), 0).Length is 0
+	if op is not in (1, 2) or HeldMember(function, position).Unset(entry) is not ""
+		return List(Text)
+	load = function.kindTable.LoadInt(Temp("vi"), IrText.ValuePrefix + entry.texts.First)
+	JumpTable(function, position).Emitted + load + function.kindTable.FinishInt(Temp("vi"), entry.payload.First, op)
+StoreVar(entry InstructionEntry) Texts
+	Copy.StoreVar(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x")).Length is 2
+	loaded = function.kindTable.LoadInt(Temp("s"), "%r" + entry.payload.First + "i")
+	(loaded, function.kindTable.StoreInt(Temp("s"), IrText.ValuePrefix + entry.texts.Last))
+ConstReg(entry InstructionEntry, op Number) Texts
+	Copy.ConstReg(InstructionEntry.LoadNumber(0, 7), 1).Last is "    llvm.store %t0ci, %r0i : i64, !llvm.ptr"
+	line = IrText.Indent + Temp("ci") + ConstInt + function.kindTable.ConstantInt(entry, 1) + IrText.OfI64
+	(List(Text) + line) + function.kindTable.FinishInt(Temp("ci"), entry.payload.First, op)
+ConstVar(entry InstructionEntry) Texts
+	Copy.ConstVar(InstructionEntry(InstructionType.StoreConstantToVariable, "x", (1, 7, -1, 0))).Length is 2
+	line = IrText.Indent + Temp("ci") + ConstInt + function.kindTable.ConstantInt(entry, 0) + IrText.OfI64
+	(line, function.kindTable.StoreInt(Temp("ci"), IrText.ValuePrefix + entry.texts.Last))
+Binary(entry InstructionEntry, op Number) Texts
+	Copy.Binary(InstructionEntry.Return(0), 1).Length is 0
+	isBinary = entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.BinaryOperatorsSeparator
+	if isBinary is false or op is not in MathOps or StepEntry(function, position).Handles(entry)
+		return List(Text)
+	left = function.kindTable.LoadInt(Temp("a"), "%r" + entry.payload(1) + "i")
+	right = function.kindTable.LoadInt(Temp("b"), "%r" + entry.payload(2) + "i")
+	if entry.kind > InstructionType.ArithmeticSeparator
+		return Compare(entry, left, right, op)
+	if entry.kind is InstructionType.Divide
+		return Divide(entry, left, right)
+	opName = function.kindTable.MathName(entry.kind)
+	calc = IrText.Indent + Temp("c") + EqualText + opName + " " + Temp("a") + ", " + Temp("b") + IrText.OfI64
+	(left, right, calc) + function.kindTable.FinishInt(Temp("c"), entry.payload(3), op)
+Divide(entry InstructionEntry, left Text, right Text) Texts
+	Copy.Divide(InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)), "%l", "%r").Last.EndsWith("!llvm.ptr")
+	NarrowStatements(
+		EmitFunction(
+			Copy.function,
+			method = MethodEntry(
+				"Run",
+				List(MemberEntry),
+				"Strict/Number",
+				(
+					InstructionEntry.LoadNumber(2, 4),
+					InstructionEntry.Binary(InstructionType.Divide, (0, 2, 1))
+				)
+			)
+		),
+		1
+	).Divide(InstructionEntry.Binary(InstructionType.Divide, (0, 2, 1)), "%l", "%r")(2).IndexOf("arith.shrsi") > 0
+	writer = KindFacts(function).Writer(position, entry.payload(2))
+	isConst = writer >= 0 and function.method.instructions(writer).kind is InstructionType.LoadConstantToRegister
+	constVal = isConst then PayloadDecoder(function.method.instructions(writer)).Value(1).number else 0
+	shift = isConst then NarrowRange.Zero.Exact(constVal).PowerShift else Number.NotFound
+	if shift >= 0
+		sLine = IrText.Indent + Temp("s") + ConstInt + shift + IrText.OfI64
+		shifted = IrText.Indent + Temp("c") + " = arith.shrsi " + Temp("a") + ", " + Temp("s") + IrText.OfI64
+		return (left, sLine, shifted) + function.kindTable.FinishInt(Temp("c"), entry.payload(3), 1)
+	flooredVal = IrText.Indent + Temp("c") + " = arith.floordivsi " + Temp("a") + ", " + Temp("b") + IrText.OfI64
+	(left, right, flooredVal) + function.kindTable.FinishInt(Temp("c"), entry.payload(3), 1)
+Compare(entry InstructionEntry, left Text, right Text, op Number) Texts
+	Copy.Compare(
+		InstructionEntry.Binary(InstructionType.LessThan, (0, 1)), "%l", "%r", 5
+	).Last.EndsWith("%flag : i1, !llvm.ptr")
+	pred = function.kindTable.MathName(entry.kind)
+	cmp = IrText.Indent + Temp("c") + " = arith.cmpi " + pred + ", " + Temp("a") + ", " + Temp("b") + IrText.OfI64
+	base = (left, right, cmp, StoreOp + Temp("c") + ", %flag : i1, !llvm.ptr")
+	if entry.payload.Length <= 3
+		return base
+	ext = IrText.Indent + Temp("d") + " = arith.extui " + Temp("c") + " : i1 to i64"
+	base + ext + function.kindTable.FinishInt(Temp("d"), entry.payload(3), op)
+Call(entry InstructionEntry, op Number) Texts
+	Copy.Call(Helpers.Search, 1).Length is 0
+	decoder = PayloadDecoder(entry)
+	helper = Helpers(function, position).NativeHelper(entry, decoder)
+	if helper is not in NarrowHelpers
+		return List(Text)
+	dst = entry.payload.First
+	left = Operand(Temp("a"), decoder.Instance, op is in (7, 8))
+	if helper is floored
+		return left + function.kindTable.FinishInt(Temp("a"), dst, op)
+	if helper is negated
+		constOne = IrText.Indent + Temp("o") + " = arith.constant 1" + IrText.OfI64
+		flipped = IrText.Indent + Temp("c") + " = arith.xori " + Temp("a") + ", " + Temp("o")
+		return left + (constOne, flipped + IrText.OfI64) + function.kindTable.FinishInt(Temp("c"), dst, op)
+	right = Operand(Temp("b"), decoder.Arguments.First, op is in (9, 10))
+	opName = helper is anded then "arith.andi" else helper is ored then "arith.ori" else "arith.xori"
+	math = IrText.Indent + Temp("c") + EqualText + opName + " " + Temp("a") + ", " + Temp("b") + IrText.OfI64
+	left + right + math + function.kindTable.FinishInt(Temp("c"), dst, op)
+Operand(target Text, register Number, asBits Boolean) Texts
+	Copy.Operand("%a", 0, false) is List(Text) + "    %a = llvm.load %r0i : !llvm.ptr -> i64"
+	if asBits is false
+		return List(Text) + function.kindTable.LoadInt(target, "%r" + register + "i")
+	call = IrText.Indent + target + " = func.call @strict_number_bits(" + target + "f) : (f64) -> i64"
+	(function.Load(target + "f", "%r" + register), call)
+Temp(suffix Text) Text
+	Copy.Temp("a") is "%t0a"
+	Temps(position).Temp(suffix)

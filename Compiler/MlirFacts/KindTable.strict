@@ -3,9 +3,13 @@ has kinds Texts
 has writers List(Numbers)
 has stores = Dictionary(Text, Numbers)
 has hasLoop = true
+has narrowVars = List(Text)
+has narrowOps = List(Number)
 constant Empty = KindTable(List(InstructionEntry), List(Text))
 constant counterCode = EmitFunction.Counter.method.instructions
 constant emptyStores = Dictionary(("a", List(Number) + 0))
+constant ChunkBase = 1000000000
+constant PromoteFloat = 6
 constant flatTable = KindTable(counterCode, List(Text), List(Numbers), Dictionary(Text, Numbers), false)
 Kind(function EmitFunction, store Number) Text
 	Empty.Kind(EmitFunction.Counter, 1) is ""
@@ -41,3 +45,81 @@ LastBefore(positions Numbers, position Number) Number
 		else
 			high = middle - 1
 	high >= 0 then positions(high) else Number.NotFound
+IsNarrowVar(name Text) Boolean
+	Empty.IsNarrowVar("x") is false
+	name is in narrowVars
+IsNarrowSlot(slot Text) Boolean
+	Empty.IsNarrowSlot("%r0") is false
+	KindTable(List(InstructionEntry), List(Text), narrowVars = List(Text) + "x").IsNarrowSlot("%v_x")
+	KindTable(List(InstructionEntry), List(Text)).IsNarrowSlot("%r0i")
+	isLocal = slot.StartsWith(IrText.ValuePrefix) and slot.Substring(IrText.ValuePrefix.Length) is in narrowVars
+	isLocal or slot.StartsWith("%r") and slot.EndsWith("i")
+NarrowOp(position Number) Number
+	Empty.NarrowOp(0) is 0
+	position >= 0 and position < narrowOps.Length then narrowOps(position) else 0
+LoadInt(target Text, slot Text) Text
+	Empty.LoadInt("%a", "%v_x") is "    %a = llvm.load %v_x : !llvm.ptr -> i64"
+	IrText.Indent + target + " = llvm.load " + slot + " : !llvm.ptr -> i64"
+StoreInt(stored Text, slot Text) Text
+	Empty.StoreInt("%a", "%v_x") is "    llvm.store %a, %v_x : i64, !llvm.ptr"
+	"    llvm.store " + stored + ", " + slot + " : i64, !llvm.ptr"
+NarrowRegisters(methodInstructions List(InstructionEntry)) Numbers
+	Empty.NarrowRegisters(List(InstructionEntry)).Length is 0
+	loadReuse = LoadReuse(methodInstructions)
+	mutable regs = List(Mutable(Number))
+	for methodInstructions
+		reg = WriteRegister(value, NarrowOp(index), loadReuse)
+		if reg >= 0 and reg is not in regs
+			regs.Add(reg)
+	regs
+WriteRegister(entry InstructionEntry, op Number, loadReuse LoadReuse) Number
+	Empty.WriteRegister(InstructionEntry.Return(0), 0, LoadReuse(List(InstructionEntry))) is Number.NotFound
+	if op is in (0, 3, 5)
+		return Number.NotFound
+	isStore = entry.kind is in (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+	isCheck = entry.kind is InstructionType.CheckError
+	isStore then Number.NotFound else isCheck then entry.payload.First else loadReuse.Write(entry)
+ExactInt(number Number) Text
+	Empty.ExactInt(9007199254740992) is "9007199254740992"
+	Empty.ExactInt(-42) is "-42"
+	if number < 0
+		return "-" + ExactInt(-number)
+	if number < ChunkBase
+		return number to Text
+	high = (number / ChunkBase).Floor
+	low = (number - high * ChunkBase + ChunkBase) to Text
+	(high to Text) + low.Substring(1)
+FinishInt(temp Text, register Number, op Number) Texts
+	Empty.FinishInt("%a", 0, 1) is List(Text) + "    llvm.store %a, %r0i : i64, !llvm.ptr"
+	base = List(Text) + StoreInt(temp, "%r" + register + "i")
+	if op is not in (2, 8, 10)
+		return base
+	conv = IrText.Indent + temp + "f = arith.sitofp " + temp + " : i64 to f64"
+	base + (conv, IrText.Indent + "llvm.store " + temp + "f, %r" + register + " : f64, !llvm.ptr")
+MathName(kind Number) Text
+	Empty.MathName(InstructionType.Add) is "arith.addi"
+	Empty.MathName(InstructionType.LessThan) is "slt"
+	Empty.MathName(InstructionType.Equal) is "eq"
+	if kind is InstructionType.Subtract
+		return "arith.subi"
+	if kind is InstructionType.Multiply
+		return "arith.muli"
+	if kind is in (InstructionType.Modulo, InstructionType.Add)
+		return kind is InstructionType.Modulo then "arith.remsi" else "arith.addi"
+	if kind is in (InstructionType.Equal, InstructionType.NotEqual)
+		return kind is InstructionType.Equal then "eq" else "ne"
+	kind is InstructionType.LessThan then "slt" else "sgt"
+ConstantInt(entry InstructionEntry, slot Number) Text
+	Empty.ConstantInt(InstructionEntry.LoadNumber(0, 7), 1) is "7"
+	literal = PayloadDecoder(entry).Value(slot)
+	literal.kind is TypeName.Boolean then (literal.number is 0 then "0" else "1") else ExactInt(literal.number)
+NarrowSlotLines(methodInstructions List(InstructionEntry)) Texts
+	Empty.NarrowSlotLines(List(InstructionEntry)).Length is 0
+	regs = NarrowRegisters(methodInstructions)
+	if narrowVars.Length is 0 and regs.Length is 0
+		return List(Text)
+	mutable lines = List(Mutable(Text)) + "    %zeroi = arith.constant 0 : i64"
+	for regs
+		lines.Add(IrText.Indent + "%r" + value + "i = llvm.alloca %one x i64 : (i64) -> !llvm.ptr")
+		lines.Add(StoreInt("%zeroi", "%r" + value + "i"))
+	lines

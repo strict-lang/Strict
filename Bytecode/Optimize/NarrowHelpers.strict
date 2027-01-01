@@ -1,0 +1,80 @@
+has instructions List(InstructionEntry)
+constant Empty = NarrowHelpers(List(InstructionEntry))
+constant SampleCall = InstructionEntry.Invoke(0, ("Strict/A", "B", "Strict/Boolean"), List(Number), -1)
+constant unsafeWrites = (
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.InvokeRemove,
+	InstructionType.Set,
+	InstructionType.FieldLoad
+)
+HasUnsafeWrite(name Text) Boolean
+	Empty.HasUnsafeWrite("x") is false
+	for instructions
+		if value.kind is in unsafeWrites and value.texts.Length > 0 and value.texts.First is name
+			return true
+		if value.kind is InstructionType.LoopBegin and name is in value.texts
+			return true
+	false
+HasErrorLoad Boolean
+	Empty.HasErrorLoad is false
+	NarrowHelpers(List(InstructionEntry) + InstructionEntry.LoadAnyError(0)).HasErrorLoad
+	for instructions
+		isErrNum = value.kind is InstructionType.LoadConstantToRegister and value.payload.Length > 1 and value.payload(1) is 7
+		isErrStore = value.kind is InstructionType.StoreConstantToVariable and value.payload.Length > 0
+		inv = value.kind is InstructionType.Invoke and value.texts.Length > 0
+		isErrInvoke = inv and TypeEntry.ShortName(value.texts.First) is "Error"
+		if isErrNum or isErrStore and value.payload.First is 7 or isErrInvoke
+			return true
+	false
+IsFusableDivide(at Number, dst Number) Boolean
+	Empty.IsFusableDivide(0, 0) is false
+	nextCheck = at + 1 < instructions.Length and instructions(at + 1).kind is InstructionType.CheckError
+	hasCheck = nextCheck and instructions(at + 1).payload.First is dst
+	floorAt = hasCheck then at + 2 else at + 1
+	if floorAt >= instructions.Length
+		return false
+	floor = instructions(floorAt)
+	isFloor = floor.kind is InstructionType.Invoke and floor.texts.Length > 1 and floor.texts(1) is "Floor"
+	if isFloor is false or floor.texts.First is not "Strict/Number" or PayloadDecoder(floor).Instance is not dst
+		return false
+	floor.payload.First is dst or HasNoLaterRead(floorAt + 1, dst)
+HasNoLaterRead(startAt Number, reg Number) Boolean
+	Empty.HasNoLaterRead(0, 0)
+	loadReuse = LoadReuse(instructions)
+	for Range(startAt, instructions.Length)
+		entry = instructions(value)
+		if entry.kind is in (InstructionType.JumpEnd, InstructionType.LoopEnd) or reg is in loadReuse.Reads(entry)
+			return false
+		if loadReuse.Write(entry) is reg
+			return true
+	true
+ConstantRange(entry InstructionEntry, slot Number) NarrowRange
+	Empty.ConstantRange(InstructionEntry.LoadNumber(0, 7), 1) is NarrowRange(7, 7)
+	Empty.ConstantRange(InstructionEntry.LoadBoolean(0, true), 1) is NarrowRange(1, 1)
+	literal = PayloadDecoder(entry).Value(slot)
+	if literal.kind is TypeName.Boolean
+		return literal.number is 0 then NarrowRange.Zero else NarrowRange(1, 1)
+	isWholeKind = literal.kind is in (TypeName.Number, TypeName.Character)
+	isWholeKind then NarrowRange.Zero.Exact(literal.number) else NarrowRange.Unknown
+ReturnRange(entry InstructionEntry) NarrowRange
+	Empty.ReturnRange(InstructionEntry.LoadNumber(0, 1)) is NarrowRange.Unknown
+	Empty.ReturnRange(SampleCall) is NarrowRange.Bool
+	if entry.kind is not InstructionType.Invoke or entry.texts.Length < 3
+		return NarrowRange.Unknown
+	short = TypeEntry.ShortName(entry.texts(2))
+	if short is "Boolean"
+		return NarrowRange.Bool
+	isChar = short is TypeName.Character
+	short is "Byte" then NarrowRange.ByteRange else (isChar then NarrowRange.CharRange else NarrowRange.Unknown)
+SubMulMod(kind Number, left NarrowRange, right NarrowRange) NarrowRange
+	Empty.SubMulMod(InstructionType.Subtract, NarrowRange.ByteRange, NarrowRange.Zero) is NarrowRange.ByteRange
+	if kind is InstructionType.Subtract
+		return left.Subtract(right)
+	kind is InstructionType.Multiply then left.Multiply(right) else left.Modulo(right)
+AreArgsSafe(decoder PayloadDecoder, state NarrowState) Boolean
+	Empty.AreArgsSafe(PayloadDecoder(SampleCall), NarrowState.One)
+	for decoder.Arguments
+		if state.IsSafe(value) is false
+			return false
+	true

@@ -153,7 +153,7 @@ Register(register Number) Text
 Variable(name Text) Text
 	"    %t0c = arith.extui %t0b : i32 to i64" is in WholeText(Lanes.function).Read(Lanes, Reading)
 	Row.Variable("pixels") is "p"
-	variables(function.VariableNames.Index(name)) to Text
+	function.kindTable.IsNarrowVar(name) then "i" else variables(function.VariableNames.Index(name)) to Text
 At(at Number) WholeStatements
 	Row.At(8).Emitted(0) is "    %t8 = llvm.load %v_middle : !llvm.ptr -> i64"
 	Row.At(11).Emitted(2) is "    %t11c = arith.subi %t11a, %t11b : i64"

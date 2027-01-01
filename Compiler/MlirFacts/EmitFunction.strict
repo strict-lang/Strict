@@ -106,7 +106,7 @@ TypeOf(name Text, isKind = false) TypeEntry
 Isolate(position Number, packing = "") EmitFunction
 	Counter.Isolate(2).FastLoop is 2
 	Counter.Isolate(2, "numbers 16").Packing is "numbers 16"
-	EmitFunction(types, type, method, lineSlots, position, packing, body = body)
+	EmitFunction(types, type, method, lineSlots, position, packing, kindTable = kindTable, body = body)
 FirstLine Number
 	EmitFunction(Calls.Shapes, method = Globals.Lined).FirstLine is 5
 	Calls.Shapes.FirstLine is 0
@@ -123,13 +123,20 @@ Load(target Text, slot Text) Text
 	Instances.Looping.VariableNames is ("index", Implicit.Value, "width")
 	Counter.Load("%a", "%r0") is "    %a = llvm.load %r0 : !llvm.ptr -> f64"
 	EmitFunction(Counter, Float = "f32").Load("%a", "%r0") is "    %a = llvm.load %r0 : !llvm.ptr -> f32"
-	IrText.Indent + target + " = llvm.load " + slot + " : !llvm.ptr -> " + Float
+	plain = IrText.Indent + target + " = llvm.load " + slot + " : !llvm.ptr -> " + Float
+	if Float is not IrText.F64 or kindTable.IsNarrowSlot(slot) is false
+		return plain
+	intLine = kindTable.LoadInt(target + "i", slot)
+	intLine + Character.NewLine + IrText.Indent + target + " = arith.sitofp " + target + "i : i64 to f64"
 Store(stored Text, slot Text) Text
 	EmitBody(Counter).Entry(3) is "    llvm.store %p0, %v_value : f64, !llvm.ptr"
 	EmitFunction(Counter, Float = "f32").Store("%a", "%b") is "    llvm.store %a, %b : f32, !llvm.ptr"
 	EmitFunction(Counter, Float = "f32").Store("%a", "%v_b").StartsWith("    llvm.store %a, %v_b : f32, !llvm.ptr\n    %a")
 	Counter.Store("%a", "%r0") is "    llvm.store %a, %r0 : f64, !llvm.ptr"
 	EmitFunction(Counter, Float = "f32").Store("%a", "%r0").EndsWith("llvm.store %a_r0_q, %r0_q : i64, !llvm.ptr")
+	if Float is IrText.F64 and kindTable.IsNarrowSlot(slot)
+		temp = stored + "ni"
+		return IrText.Indent + temp + " = arith.fptosi " + stored + " : f64 to i64\n" + kindTable.StoreInt(temp, slot)
 	line = "    llvm.store " + stored + ", " + slot + " : " + Float + ", !llvm.ptr"
 	isNumber = slot.StartsWith("%r") or slot.StartsWith("%v_")
 	exact = ExactMath(value, 0).Convert(stored, Float, slot)
@@ -141,6 +148,8 @@ Copy(source Text, destination Text, temp Text) Texts
 	GpuLayerSamples.Checking.Label(6) is ("  ^bb6:")
 	EmitLines.Lined.Label(0) is List(Text)
 	Counter.Copy("%r0", "%v_a", "%t1").Length is 2
+	if kindTable.IsNarrowSlot(source) and kindTable.IsNarrowSlot(destination)
+		return (kindTable.LoadInt(temp + "i", source), kindTable.StoreInt(temp + "i", destination))
 	(Load(temp, source), Store(temp, destination))
 Slot(name Text) Texts
 	Counter.Slot("%r0")(1) is "    llvm.store %zero, %r0 : f64, !llvm.ptr"
@@ -153,6 +162,8 @@ Slot(name Text) Texts
 	"  ^bb2:" is in EmitBody(EmitLines.Jumped).Body
 	EmitBody(EmitFunction(Counter, method = ForeignCall.Doubles)).Body is ("    return %zero : f64")
 	Counter.Slot("%r0").Length is 2
+	if kindTable.IsNarrowSlot(name)
+		return (IrText.Indent + name + " = llvm.alloca %one x i64 : (i64) -> !llvm.ptr", kindTable.StoreInt("%zeroi", name))
 	(IrText.Indent + name + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", Store("%zero", name))
 Label(position Number) Texts
 	Counter.Label(0).Length is 0

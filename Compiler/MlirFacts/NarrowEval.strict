@@ -1,0 +1,183 @@
+has function EmitFunction
+has vars Texts
+has curVars List(NarrowRange)
+constant Empty = NarrowEval(EmitFunction.Counter, List(Text), List(NarrowRange))
+constant Two = NarrowState.One.Empty(2)
+constant BytesFormat = 9
+constant SampleLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "x")
+constant SampleAdd = InstructionEntry.Binary(InstructionType.Add, (0, 0, 1))
+constant SampleCall = InstructionEntry.Invoke(0, ("Strict/A", "B", "Strict/Boolean"), List(Number), -1)
+constant ResetKinds = (
+	InstructionType.Jump,
+	InstructionType.JumpEnd,
+	InstructionType.LoopBegin,
+	InstructionType.LoopEnd
+)
+constant MathKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
+constant CompareKinds = (
+	InstructionType.Equal,
+	InstructionType.NotEqual,
+	InstructionType.LessThan,
+	InstructionType.GreaterThan
+)
+Step(at Number, state NarrowState) NarrowState
+	Empty.Step(0, NarrowState.One.Reset).Range(0) is NarrowRange.Unknown
+	entry = function.method.instructions(at)
+	kind = entry.kind
+	if kind is in ResetKinds
+		return state.Reset
+	if kind is InstructionType.LoadConstantToRegister
+		constRange = NarrowHelpers(function.method.instructions).ConstantRange(entry, 1)
+		return state.Write(entry.payload.First, constRange, NarrowRange.Unknown, true)
+	if kind is InstructionType.LoadVariableToRegister
+		return LoadVar(at, entry, state)
+	kind is in MathKinds then StepMath(entry, state) else StepMore(at, entry, state)
+StepMore(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepMore(0, InstructionEntry.Return(0), NarrowState.One).Range(0) is NarrowRange(1, 0)
+	kind = entry.kind
+	if kind is InstructionType.Divide
+		return StepDivide(at, entry, state)
+	if kind is in CompareKinds
+		return StepCompare(entry, state)
+	if kind is InstructionType.IndexCall
+		return StepIndex(at, entry, state)
+	if kind is InstructionType.Invoke
+		return StepInvoke(at, entry, state)
+	kind is InstructionType.CheckError then StepCheck(entry, state) else ClearWrite(entry, state)
+StepCheck(entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepCheck(InstructionEntry.Return(0), NarrowState.One).IsSafe(0)
+	reg = entry.payload.First
+	promoted = state.Range(reg).IsKnown then state.Range(reg) else state.Pending(reg)
+	state.Write(reg, promoted, NarrowRange.Unknown, true)
+ClearWrite(entry InstructionEntry, state NarrowState) NarrowState
+	Empty.ClearWrite(InstructionEntry.Return(0), NarrowState.One).IsSafe(0) is false
+	written = LoadReuse(function.method.instructions).Write(entry)
+	written >= 0 then state.Write(written, NarrowRange.Unknown, NarrowRange.Unknown, false) else state
+StepIndex(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepIndex(0, InstructionEntry.LoadNumber(0, 1), NarrowState.One).IsSafe(0) is false
+	elem = ElementRange(at, entry)
+	safe = elem.IsKnown and Failures(function, at).IsSafeRead
+	out = safe then elem else NarrowRange.Unknown
+	state.Write(entry.payload.First, out, safe then NarrowRange.Unknown else elem, safe)
+ElementRange(at Number, entry InstructionEntry) NarrowRange
+	Empty.ElementRange(0, InstructionEntry.LoadNumber(0, 1)) is NarrowRange.Unknown
+	slot = entry.payload.Length > 2 then entry.payload(2) else -1
+	varName = entry.texts.Length > 0 then entry.texts.First else ""
+	container = slot >= 0 then KindFacts(function).KindOf(at, slot) else VariableKind(at, varName)
+	if NumberFormats.Format(container) is BytesFormat
+		return NarrowRange.ByteRange
+	TypeEntry.ShortName(container) is TypeName.Text then NarrowRange.CharRange else NarrowRange.Unknown
+VariableKind(at Number, name Text) Text
+	NarrowEval(HeldMember.Unsettable, List(Text), List(NarrowRange)).VariableKind(0, "next") is "Chain"
+	known = KindFacts(function).VariableKind(at, name)
+	if known is not ""
+		return known
+	for function.method.parameters + function.type.members
+		if value.Name is name
+			return value.typeName
+	""
+LoadVar(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.LoadVar(0, SampleLoad, NarrowState.One).IsSafe(0) is false
+	name = entry.texts.First
+	if HeldMember(function, at).IsUnset(entry)
+		return state.Write(entry.payload.First, NarrowRange.Unknown, NarrowRange.Unknown, false)
+	idx = vars.Index(name)
+	range = idx >= 0 and idx < curVars.Length then curVars(idx) else NarrowRange.Unknown
+	state.Write(entry.payload.First, range, NarrowRange.Unknown, idx >= 0 or name is in function.method.ParameterNames)
+StepMath(entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepMath(SampleAdd, Two.Write(0, NarrowRange.Zero, NarrowRange.Unknown, true)).Range(1) is NarrowRange.Zero
+	kind = entry.kind
+	left = state.Range(entry.payload(1))
+	right = state.Range(entry.payload(2))
+	helpers = NarrowHelpers(function.method.instructions)
+	result = kind is InstructionType.Add then left.Add(right) else helpers.SubMulMod(kind, left, right)
+	state.Write(entry.payload(3), result, NarrowRange.Unknown, result.IsKnown)
+StepDivide(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepDivide(0, InstructionEntry.Binary(InstructionType.Divide, (0, 0, 1)), NarrowState.One).IsSafe(1) is false
+	dst = entry.payload(3)
+	if NarrowHelpers(function.method.instructions).IsFusableDivide(at, dst) is false
+		return state.Write(dst, NarrowRange.Unknown, NarrowRange.Unknown, false)
+	floored = state.Range(entry.payload(1)).FloorDivide(state.Range(entry.payload(2)))
+	state.Write(dst, floored, NarrowRange.Unknown, floored.IsKnown)
+StepCompare(entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepCompare(InstructionEntry.Binary(InstructionType.LessThan, (0, 1)), NarrowState.One).IsSafe(0) is false
+	if entry.payload.Length <= 3
+		return state
+	left = entry.payload(1)
+	right = entry.payload(2)
+	both = state.Range(left).IsKnown and state.Range(right).IsKnown or state.IsSafe(left) and state.IsSafe(right)
+	out = both then NarrowRange.Bool else NarrowRange.Unknown
+	pend = both then NarrowRange.Unknown else NarrowRange.Bool
+	state.Write(entry.payload(3), out, pend, both)
+StepInvoke(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepInvoke(0, SampleCall, NarrowState.One).Range(0) is NarrowRange.Unknown
+	if entry.texts.Length < 2
+		return ClearWrite(entry, state)
+	if TypeEntry.ShortName(entry.texts.First) is TypeName.Number and entry.texts(1) is Keyword.And
+		return StepBitAnd(entry, state)
+	if TypeEntry.ShortName(entry.texts.First) is TypeName.Number and entry.texts(1) is in (Keyword.Or, Keyword.Xor)
+		return StepBitOrXor(entry, state)
+	StepOtherInvoke(at, entry, state)
+StepOtherInvoke(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepOtherInvoke(0, SampleCall, NarrowState.One).Range(0) is NarrowRange.Unknown
+	decoder = PayloadDecoder(entry)
+	owner = TypeEntry.ShortName(entry.texts.First)
+	if owner is TypeName.Number and entry.texts(1) is "Floor" and decoder.Instance >= 0
+		floored = state.Range(decoder.Instance)
+		return state.Write(entry.payload.First, floored, NarrowRange.Unknown, floored.IsKnown)
+	if owner is TypeName.Boolean and entry.texts(1) is Keyword.Not and decoder.Instance >= 0
+		isKnown = state.Range(decoder.Instance).IsKnown
+		out = isKnown then NarrowRange.Bool else NarrowRange.Unknown
+		return state.Write(entry.payload.First, out, NarrowRange.Unknown, isKnown)
+	ret = NarrowHelpers(function.method.instructions).ReturnRange(entry)
+	ret.IsKnown then StepCallReturn(at, entry, state, ret) else StepLengthOrUnknown(at, entry, state)
+StepCallReturn(at Number, entry InstructionEntry, state NarrowState, ret NarrowRange) NarrowState
+	Empty.StepCallReturn(0, SampleCall, NarrowState.One, NarrowRange.Bool).Range(0) is NarrowRange.Unknown
+	decoder = PayloadDecoder(entry)
+	isByte = TypeEntry.ShortName(entry.texts.First) is "Byte" and entry.texts(1) is Implicit.From
+	arg = decoder.Arguments.Length is 1 then state.Range(decoder.Arguments.First) else NarrowRange.Unknown
+	helpers = NarrowHelpers(function.method.instructions)
+	argsOk = isByte then arg.IsKnown and arg.min >= 0 and arg.max < Byte.Values else helpers.AreArgsSafe(decoder, state)
+	calleeOk = IsSafeCall(at, entry)
+	isSafe = argsOk and (decoder.Instance < 0 or state.IsSafe(decoder.Instance)) and calleeOk
+	out = isSafe then ret else NarrowRange.Unknown
+	state.Write(entry.payload.First, out, isSafe then NarrowRange.Unknown else ret, isSafe)
+IsSafeCall(at Number, entry InstructionEntry) Boolean
+	Empty.IsSafeCall(0, InstructionEntry.LoadNumber(0, 1)) is false
+	if entry.kind is not InstructionType.Invoke or entry.texts.Length < 3
+		return false
+	owner = function.TypeOf(entry.texts.First)
+	called = EmitFunction(function.types, owner, PayloadDecoder(entry).Callee(owner))
+	isClean = called.method.instructions.Length > 0 and NarrowHelpers(called.method.instructions).HasErrorLoad is false
+	isClean and Failures(function, at).IsCalleeInfallible(called, 0)
+StepLengthOrUnknown(at Number, entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepLengthOrUnknown(0, SampleCall, NarrowState.One).Range(0) is NarrowRange.Unknown
+	decoder = PayloadDecoder(entry)
+	lenOk = entry.texts.Length > 1 and entry.texts(1) is "Length" and decoder.Arguments.Length is 0
+	kind = decoder.Instance >= 0 then KindFacts(function).KindOf(at, decoder.Instance) else ""
+	isText = NumberFormats.Format(kind) is BytesFormat or TypeEntry.ShortName(kind) is TypeName.Text
+	isSeries = kind.StartsWith("List(") or kind.StartsWith("Strict/List(") or isText
+	if lenOk and isSeries
+		safe = state.IsSafe(decoder.Instance)
+		lenRange = NarrowRange(0, NarrowScan.MaxCollectionTrips)
+		out = safe then lenRange else NarrowRange.Unknown
+		return state.Write(entry.payload.First, out, safe then NarrowRange.Unknown else lenRange, safe)
+	state.Write(entry.payload.First, NarrowRange.Unknown, NarrowRange.Unknown, false)
+StepBitAnd(entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepBitAnd(SampleCall, NarrowState.One).Range(0) is NarrowRange.Unknown
+	decoder = PayloadDecoder(entry)
+	inst = decoder.Instance
+	args = decoder.Arguments
+	if inst < 0 or args.Length is not 1 or state.IsSafe(inst) is false or state.IsSafe(args.First) is false
+		return state.Write(entry.payload.First, NarrowRange.Unknown, NarrowRange.Unknown, false)
+	anded = state.Range(inst).BitAnd(state.Range(args.First))
+	state.Write(entry.payload.First, anded, NarrowRange.Unknown, anded.IsKnown)
+StepBitOrXor(entry InstructionEntry, state NarrowState) NarrowState
+	Empty.StepBitOrXor(SampleCall, NarrowState.One).Range(0) is NarrowRange.Unknown
+	decoder = PayloadDecoder(entry)
+	inst = decoder.Instance
+	args = decoder.Arguments
+	if inst < 0 or args.Length is not 1
+		return state.Write(entry.payload.First, NarrowRange.Unknown, NarrowRange.Unknown, false)
+	combined = state.Range(inst).BitOr(state.Range(args.First))
+	state.Write(entry.payload.First, combined, NarrowRange.Unknown, combined.IsKnown)

@@ -14,7 +14,7 @@ Emit(function EmitFunction) Text
 	Emission(EmitModule.NoFunctions, List(Text)).Emit(KernelSamples.Row).IndexOf("alwaysinline") > 0
 	isRec = recursed.Length > 0 then function.Symbol is in recursed else function.Symbol is in recursive
 	wired = EmitFunction(function, body = BodyEmitter(isRec))
-	emitted = ProgramEntry.Optimize(function.method, EmitBody(KindLearning(wired).Indexed).Text)
+	emitted = ProgramEntry.Optimize(function.method, EmitBody(Enrich(KindLearning(wired).Indexed)).Text)
 	if WholeFunction(function).IsWhole is false
 		return emitted
 	wholly = EmitFunction(function, body = BodyEmitter(true))
@@ -22,6 +22,13 @@ Emit(function EmitFunction) Text
 	free = reach.Length is 0 then reach else reach + WholeBody(wholly, callers, isFree = true).Lines
 	whole = WholeBody(wholly, callers).Lines + free
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")
+Enrich(indexed EmitFunction) EmitFunction
+	Emission(EmitModule.NoFunctions, List(Text)).Enrich(EmitFunction.Counter).kindTable.narrowOps.Length is 2
+	table = indexed.kindTable
+	narrow = NarrowFacts(indexed)
+	ops = NarrowEmit(indexed, narrow.Vars, narrow.Ranges).Ops
+	all = KindTable(table.instructions, table.kinds, table.writers, table.stores, table.hasLoop, narrow.Vars, ops)
+	EmitFunction(indexed, kindTable = all)
 LayoutKey(used List(TypeEntry), hashes Dictionary(Text, Number)) Text
 	constant shapes = List(TypeEntry) + EmitFunction.Shape
 	Emission(EmitModule.NoFunctions, List(Text)).LayoutKey(shapes, Dictionary(("Shape", 5))) is "Shape=5"

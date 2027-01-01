@@ -1,0 +1,152 @@
+has function EmitFunction
+has vars Texts
+has ranges List(NarrowRange)
+constant Empty = NarrowEmit(EmitFunction.Counter, List(Text), List(NarrowRange))
+constant StoreBool = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "flag")
+constant KeepFloat = 0
+constant WriteNarrow = 1
+constant WriteSynced = 2
+constant SkipCheck = 3
+constant FusedDivide = 4
+constant NarrowCompare = 5
+constant PromoteFloat = 6
+constant AndLeftFloat = 7
+constant AndLeftFloatSynced = 8
+constant AndRightFloat = 9
+constant AndRightFloatSynced = 10
+constant StopFlow = (InstructionType.Jump, InstructionType.JumpEnd, InstructionType.LoopBegin, InstructionType.LoopEnd)
+constant LoadKinds = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
+constant StoreKinds = (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+constant MathKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
+constant CmpKinds = (
+	InstructionType.Equal,
+	InstructionType.NotEqual,
+	InstructionType.LessThan,
+	InstructionType.GreaterThan
+)
+Ops Numbers
+	Empty.Ops.Length is EmitFunction.Counter.method.instructions.Length
+	if function.Whole.Length > 0 or function.Float is not "f64" or function.IsDeferred
+		return Zeroes
+	raw = InitialOps
+	loadReuse = LoadReuse(function.method.instructions)
+	for function.method.instructions
+		RefineOp(index, value, raw, loadReuse)
+Zeroes Numbers
+	Empty.Zeroes.Length is EmitFunction.Counter.method.instructions.Length
+	for function.method.instructions
+		KeepFloat
+RefineOp(at Number, entry InstructionEntry, raw Numbers, loadReuse LoadReuse) Number
+	Empty.RefineOp(0, InstructionEntry.Return(0), List(Number) + KeepFloat, LoadReuse(List(InstructionEntry))) is KeepFloat
+	op = raw(at)
+	if op is not in (WriteNarrow, AndLeftFloat, AndRightFloat) or entry.kind is in StoreKinds
+		return op
+	reg = loadReuse.Write(entry)
+	hasNarrow = HasReader(at, reg, raw, true)
+	if entry.kind is in LoadKinds and hasNarrow is false
+		return KeepFloat
+	HasReader(at, reg, raw, false) then op + 1 else op
+InitialOps Numbers
+	Empty.InitialOps.Length is EmitFunction.Counter.method.instructions.Length
+	mutable state = NarrowState.One.Empty(LoadReuse(function.method.instructions).RegisterCount.Maximum(1))
+	evaluator = NarrowEval(function, vars, ranges)
+	mutable ops = List(Mutable(Number))
+	for function.method.instructions
+		next = evaluator.Step(index, state)
+		ops.Add(InitOne(index, value, state, next))
+		state = next
+	ops
+InitOne(at Number, entry InstructionEntry, prev NarrowState, next NarrowState) Number
+	Empty.InitOne(0, InstructionEntry.Return(0), NarrowState.One, NarrowState.One) is KeepFloat
+	NarrowEmit(
+		EmitFunction.Counter,
+		List(Text) + "flag",
+		List(NarrowRange) + NarrowRange.Bool
+	).InitOne(0, StoreBool, NarrowState.One, NarrowState.One) is KeepFloat
+	if entry.kind is in StoreKinds
+		return InitStore(entry, prev)
+	if entry.kind is in LoadKinds or entry.kind is in MathKinds
+		dst = LoadReuse(function.method.instructions).Write(entry)
+		return next.Range(dst).IsKnown then WriteNarrow else KeepFloat
+	if entry.kind is InstructionType.Divide
+		dst = entry.payload(3)
+		return NarrowFacts(function).IsFusableDivide(at, dst) and next.Range(dst).IsKnown then FusedDivide else KeepFloat
+	InitMore(entry, prev, next)
+InitStore(entry InstructionEntry, prev NarrowState) Number
+	NarrowEmit(
+		EmitFunction.Counter,
+		List(Text) + "flag",
+		List(NarrowRange) + NarrowRange.Bool
+	).InitStore(StoreBool, NarrowState.One) is KeepFloat
+	isNarrowTarget = entry.texts.Length > 0 and entry.texts.First is in vars
+	if entry.kind is InstructionType.StoreConstantToVariable
+		return isNarrowTarget then WriteNarrow else KeepFloat
+	isNarrowTarget and prev.Range(entry.payload.First).IsKnown then WriteNarrow else KeepFloat
+InitMore(entry InstructionEntry, prev NarrowState, next NarrowState) Number
+	Empty.InitMore(InstructionEntry.Return(0), NarrowState.One, NarrowState.One) is KeepFloat
+	if entry.kind is in CmpKinds
+		if prev.Range(entry.payload(1)).IsKnown and prev.Range(entry.payload(2)).IsKnown
+			return entry.payload.Length > 3 then WriteNarrow else NarrowCompare
+		return entry.payload.Length > 3 and next.Range(entry.payload(3)).IsKnown then PromoteFloat else KeepFloat
+	if entry.kind is InstructionType.IndexCall
+		return next.Range(entry.payload.First).IsKnown then PromoteFloat else KeepFloat
+	entry.kind is InstructionType.Invoke then InitInvoke(entry, prev, next) else InitCheck(entry, prev)
+InitCheck(entry InstructionEntry, prev NarrowState) Number
+	Empty.InitCheck(InstructionEntry.Return(0), NarrowState.One) is KeepFloat
+	if entry.kind is not InstructionType.CheckError
+		return KeepFloat
+	reg = entry.payload.First
+	prev.IsSafe(reg) then SkipCheck else (prev.Pending(reg).IsKnown then PromoteFloat else KeepFloat)
+InitInvoke(entry InstructionEntry, prev NarrowState, next NarrowState) Number
+	Empty.InitInvoke(
+		InstructionEntry.Invoke(0, ("Strict/Number", "Floor", "Strict/Number"), List(Number), -1),
+		NarrowState.One,
+		NarrowState.One
+	) is KeepFloat
+	if entry.texts.Length < 2
+		return KeepFloat
+	owner = TypeEntry.ShortName(entry.texts.First)
+	name = entry.texts(1)
+	if owner is TypeName.Number and name is Keyword.And
+		return InitBitAnd(entry, prev, next)
+	if owner is TypeName.Number and name is in (Keyword.Or, Keyword.Xor, "Floor")
+		return next.Range(entry.payload.First).IsKnown then WriteNarrow else KeepFloat
+	if owner is TypeName.Boolean and name is Keyword.Not
+		return next.Range(entry.payload.First).IsKnown then WriteNarrow else KeepFloat
+	next.Range(entry.payload.First).IsKnown then PromoteFloat else KeepFloat
+InitBitAnd(entry InstructionEntry, prev NarrowState, next NarrowState) Number
+	Empty.InitBitAnd(InstructionEntry.LoadNumber(0, 1), NarrowState.One, NarrowState.One) is KeepFloat
+	if next.Range(entry.payload.First).IsKnown is false
+		return KeepFloat
+	decoder = PayloadDecoder(entry)
+	leftKnown = prev.Range(decoder.Instance).IsKnown
+	rightKnown = prev.Range(decoder.Arguments.First).IsKnown
+	leftKnown and rightKnown then WriteNarrow else (rightKnown then AndLeftFloat else AndRightFloat)
+HasReader(writerAt Number, reg Number, raw Numbers, wantNarrow Boolean) Boolean
+	Empty.HasReader(0, 0, (0, 0, 0, 0, 0, 0, 0), false)
+	loadReuse = LoadReuse(function.method.instructions)
+	mutable depth = 0
+	for Range(writerAt + 1, function.method.instructions.Length)
+		entry = function.method.instructions(value)
+		if HitsReader(entry, reg, raw(value), wantNarrow)
+			return true
+		if loadReuse.Write(entry) is reg and depth is 0 or entry.kind is in StopFlow
+			return entry.kind is in StopFlow and wantNarrow is false
+		depth = depth + (entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue) then 1 else 0)
+	false
+HitsReader(entry InstructionEntry, reg Number, op Number, wantNarrow Boolean) Boolean
+	Empty.HitsReader(InstructionEntry.Return(0), 0, KeepFloat, false)
+	Empty.HitsReader(InstructionEntry.Return(1), 0, KeepFloat, false) is false
+	reads = reg is in LoadReuse(function.method.instructions).Reads(entry)
+	op is not SkipCheck and reads and IsNarrowConsumer(entry, reg, op) is wantNarrow
+IsNarrowConsumer(entry InstructionEntry, reg Number, op Number) Boolean
+	Empty.IsNarrowConsumer(InstructionEntry.Return(0), 0, KeepFloat) is false
+	if op is in (KeepFloat, PromoteFloat)
+		return false
+	if entry.kind is InstructionType.Invoke and entry.texts.Length > 1 and entry.texts(1) is Keyword.And
+		decoder = PayloadDecoder(entry)
+		if op is in (AndLeftFloat, AndLeftFloatSynced)
+			return reg is decoder.Arguments.First and reg is not decoder.Instance
+		if op is in (AndRightFloat, AndRightFloatSynced)
+			return reg is decoder.Instance and reg is not decoder.Arguments.First
+	op is in (WriteNarrow, WriteSynced, FusedDivide, NarrowCompare)

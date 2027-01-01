@@ -1,0 +1,247 @@
+has function EmitFunction
+constant Empty = NarrowFacts(EmitFunction.Counter)
+constant LocalSkipNames = ("value", "index", "forResult")
+constant NumberType = "Strict/Number"
+constant BoolType = "Strict/Boolean"
+constant FloorName = "Floor"
+constant OtherParam = "other"
+constant FailName = "CheckFail"
+constant AndMask = 15
+constant NumParam = List(MemberEntry) + MemberEntry("p", NumberType, List(InstructionEntry), false)
+constant BytesType = TypeEntry(
+	"Strict/Holder",
+	List(MemberEntry) + MemberEntry("bytes", "Strict/Bytes", List(InstructionEntry), false),
+	List(MethodEntry)
+)
+constant FailingType = TypeEntry(
+	"Strict/Failing",
+	List(MemberEntry),
+	List(MethodEntry) + MethodEntry(
+		FailName,
+		List(MemberEntry),
+		BoolType,
+		List(InstructionEntry) + InstructionEntry.LoadAnyError(0) + InstructionEntry.Return(0)
+	)
+)
+constant SafeBoolType = TypeEntry(
+	"Strict/SafeBool",
+	List(MemberEntry),
+	List(MethodEntry) + MethodEntry(
+		"CheckOk",
+		List(MemberEntry),
+		BoolType,
+		List(InstructionEntry) + InstructionEntry.LoadBoolean(0, true) + InstructionEntry.Return(0)
+	)
+)
+constant FailingExtra = List(TypeEntry) + FailingType
+constant ReadBytesSeq = List(InstructionEntry) + InstructionEntry.Named(
+	InstructionType.LoadVariableToRegister,
+	0,
+	"bytes"
+)
+constant SafeBoolSeq = (
+	InstructionEntry.Invoke(0, ("Strict/SafeBool", "CheckOk", BoolType), List(Number), -1),
+	InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "flag")
+)
+constant SafeBytesMethod = MethodEntry(
+	"Read",
+	List(MemberEntry),
+	NumberType,
+	(
+		InstructionEntry.LoadNumber(0, 0),
+		InstructionEntry(InstructionType.IndexCall, "bytes", (1, 0, -1)),
+		InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1),
+		InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "b"),
+		InstructionEntry.Return(1)
+	)
+)
+constant UnsafeBytesMethod = MethodEntry(
+	"Read",
+	List(MemberEntry),
+	NumberType,
+	(
+		InstructionEntry.LoadNumber(0, 0),
+		InstructionEntry(InstructionType.IndexCall, "bytes", (1, 0, -1)),
+		InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "b"),
+		InstructionEntry.Return(1)
+	)
+)
+constant LoadParam0 = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "p")
+constant StoreFlag0 = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "flag")
+constant Floor0 = InstructionEntry.Invoke(1, (NumberType, FloorName, NumberType), List(Number), 0)
+constant DivByVar = (
+	InstructionEntry.LoadNumber(1, 6),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "d"),
+	InstructionEntry.Binary(InstructionType.Divide, (1, 2, 3)),
+	InstructionEntry.Invoke(4, (NumberType, FloorName, NumberType), List(Number), 3),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "q")
+)
+constant ModByVar = (
+	InstructionEntry.LoadNumber(1, 6),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "d"),
+	InstructionEntry.Binary(InstructionType.Modulo, (1, 2, 3)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "r")
+)
+constant NegOrSeq = (
+	InstructionEntry.LoadNumber(0, -1),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x"),
+	InstructionEntry.LoadNumber(1, 1),
+	InstructionEntry.Invoke(2, (NumberType, Keyword.Or, NumberType, OtherParam), List(Number) + 1, 0),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "ored")
+)
+constant EndlessAdd = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "c"),
+	InstructionEntry.LoadNumber(1, 1),
+	InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "c"),
+	InstructionEntry(InstructionType.LoopEnd, List(Text), (5, -1))
+)
+constant BigLoopAdd = (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "n"),
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "c"),
+	InstructionEntry.LoadNumber(2, 100),
+	InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "c"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 5)
+)
+constant BoundedLoop = (
+	InstructionEntry.LoadNumber(0, 10),
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "c"),
+	InstructionEntry.LoadNumber(2, 1),
+	InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "c"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 5)
+)
+constant BitsLoop = (
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "bits"),
+	InstructionEntry.LoadNumber(1, 255),
+	InstructionEntry.Invoke(2, (NumberType, Keyword.And, NumberType, OtherParam), List(Number) + 1, 0),
+	InstructionEntry.LoadNumber(3, 2),
+	InstructionEntry.Binary(InstructionType.Multiply, (2, 3, 4)),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "bits"),
+	InstructionEntry(InstructionType.LoopEnd, List(Text), (7, -1))
+)
+Candidates Texts
+	Empty.Candidates.Length is 0
+	mutable found = List(Mutable(Text))
+	for function.method.instructions
+		isStore = value.kind is in (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
+		if isStore and value.texts.Length > 0 and value.texts.First is not in found and IsAllowedName(value.texts.First)
+			found.Add(value.texts.First)
+	found
+IsAllowedName(name Text) Boolean
+	Empty.IsAllowedName("value") is false
+	Empty.IsAllowedName("a(0)") is false
+	Empty.IsAllowedName("sum")
+	if name is "" or name.IndexOf("(") >= 0 or name.IndexOf(".") >= 0 or name.IndexOf("#") >= 0
+		return false
+	if name is in LocalSkipNames or name is in function.method.ParameterNames
+		return false
+	for function.type.members
+		if value.Name is name
+			return false
+	NarrowHelpers(function.method.instructions).HasUnsafeWrite(name) is false
+IsFusableDivide(at Number, dst Number) Boolean
+	Empty.IsFusableDivide(0, 0) is false
+	NarrowHelpers(function.method.instructions).IsFusableDivide(at, dst)
+Vars Texts
+	Empty.AcceptsBoolAndByte
+	Empty.AcceptsMathAndLoops
+	candidates = Candidates
+	settled = NarrowScan(function, candidates).FixedVars
+	for settled.Length
+		if settled(index).IsKnown
+			candidates(index)
+Ranges List(NarrowRange)
+	Empty.Ranges.Length is 0
+	for NarrowScan(function, Candidates).FixedVars
+		if value.IsKnown
+			value
+IsNarrow(name Text) Boolean
+	Empty.IsNarrow("x") is false
+	Empty.RejectsOverflow and Empty.RejectsNonInteger and Empty.RejectsFailure
+	name is in Vars
+Build(instructions List(InstructionEntry), parameters = List(MemberEntry), extra = List(TypeEntry)) NarrowFacts
+	Empty.Build(List(InstructionEntry), List(MemberEntry), List(TypeEntry) + FailingType).Vars.Length is 0
+	owner = extra.Length > 0 then extra.First else BytesType
+	allTypes = (List(TypeEntry) + owner) + extra
+	NarrowFacts(EmitFunction(allTypes, owner, MethodEntry("RunMethod", parameters, NumberType, instructions)))
+Store(name Text, number Number) List(InstructionEntry)
+	(InstructionEntry.LoadNumber(0, number), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, name))
+PairOp(left Number, op Number, name Text) List(InstructionEntry)
+	l1 = InstructionEntry.LoadNumber(1, left)
+	(l1, InstructionEntry.Binary(op, (0, 1, 2)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, name))
+FailSeq(ret Text, name Text) List(InstructionEntry)
+	call = InstructionEntry.Invoke(0, ("Strict/Failing", FailName, ret), List(Number), -1)
+	(call, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, name))
+AndSeq(limit Number, name Text) List(InstructionEntry)
+	l1 = InstructionEntry.LoadNumber(1, limit)
+	andOp = InstructionEntry.Invoke(2, (NumberType, Keyword.And, NumberType, OtherParam), List(Number) + 1, 0)
+	(l1, andOp, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, name))
+DivFloorSeq(divBy Number, name Text) List(InstructionEntry)
+	l1 = InstructionEntry.LoadNumber(1, divBy)
+	divOp = InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2))
+	flOp = InstructionEntry.Invoke(3, (NumberType, FloorName, NumberType), List(Number), 2)
+	(l1, divOp, flOp, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, name))
+RejectsOverflow Boolean
+	Empty.Build(Empty.Store("x", NarrowRange.Limit + 2)).IsNarrow("x") is false
+	Empty.Build(Empty.Store("x", -NarrowRange.Limit - 2)).IsNarrow("x") is false
+	Empty.Build(Empty.Store("a", NarrowRange.Limit) + Empty.PairOp(1, InstructionType.Add, "b")).IsNarrow("b") is false
+	Empty.Build(
+		Empty.Store("a", 100000000) + Empty.PairOp(100000000, InstructionType.Multiply, "b")
+	).IsNarrow("b") is false
+	Empty.Build(Empty.Store("c", 0) + EndlessAdd).IsNarrow("c") is false
+	Empty.Build(Empty.Store("n", 1000000000000000) + BigLoopAdd).IsNarrow("c") is false
+	true
+RejectsNonInteger Boolean
+	Empty.Build(Empty.Store("x", 2.5)).IsNarrow("x") is false
+	Empty.Build(
+		(LoadParam0, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x")),
+		NumParam
+	).IsNarrow("x") is false
+	Empty.Build(ReadBytesSeq).IsNarrow("bytes") is false
+	Empty.Build(Empty.Store("a", 3) + Empty.PairOp(2, InstructionType.Divide, "q")).IsNarrow("q") is false
+	Empty.Build(Empty.Store("d", 0) + DivByVar).IsNarrow("q") is false
+	Empty.Build(Empty.Store("d", 0) + ModByVar).IsNarrow("r") is false
+	Empty.Build(
+		(LoadParam0, Floor0, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "f")),
+		NumParam
+	).IsNarrow("f") is false
+	true
+RejectsFailure Boolean
+	NarrowFacts(EmitFunction(List(TypeEntry) + BytesType, BytesType, UnsafeBytesMethod)).IsNarrow("b") is false
+	Empty.Build(Empty.FailSeq(BoolType, "flag"), List(MemberEntry), FailingExtra).IsNarrow("flag") is false
+	Empty.Build(Empty.FailSeq("Strict/Character", "ch"), List(MemberEntry), FailingExtra).IsNarrow("ch") is false
+	Empty.Build(
+		Empty.Store("x", 1) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "p") +
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "x"),
+		NumParam
+	).IsNarrow("x") is false
+	Empty.Build(
+		Empty.FailSeq(NumberType, "t").Slice(0, 1) + Empty.AndSeq(AndMask, "m"),
+		List(MemberEntry),
+		FailingExtra
+	).IsNarrow("m") is false
+	Empty.Build(NarrowFacts.NegOrSeq).IsNarrow("ored") is false
+	NarrowFacts(HeldMember.Unsettable).IsNarrow("next") is false
+	true
+AcceptsBoolAndByte Boolean
+	NarrowFacts(EmitFunction(List(TypeEntry) + BytesType, BytesType, SafeBytesMethod)).IsNarrow("b")
+	Empty.Build((InstructionEntry.LoadBoolean(0, true), StoreFlag0)).IsNarrow("flag")
+	Empty.Build(SafeBoolSeq, List(MemberEntry), List(TypeEntry) + SafeBoolType).IsNarrow("flag")
+	Empty.Build((List(InstructionEntry) + LoadParam0) + Empty.AndSeq(255, "masked"), NumParam).IsNarrow("masked")
+	Empty.Build(
+		(InstructionEntry.LoadNumber(0, 65), Floor0, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ch"))
+	).IsNarrow("ch")
+	true
+AcceptsMathAndLoops Boolean
+	Empty.Build(Empty.Store("x", -7) + Empty.DivFloorSeq(2, "q")).IsNarrow("q")
+	Empty.Build(Empty.Store("x", 10) + Empty.PairOp(8, InstructionType.Modulo, "r")).IsNarrow("r")
+	Empty.Build(Empty.Store("c", 0) + BoundedLoop).IsNarrow("c")
+	Empty.Build(Empty.Store("bits", 0) + BitsLoop).IsNarrow("bits")
+	true

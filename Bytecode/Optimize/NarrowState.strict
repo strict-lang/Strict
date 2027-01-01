@@ -1,0 +1,54 @@
+has mins Numbers
+has maxs Numbers
+has pendMins Numbers
+has pendMaxs Numbers
+has safe Booleans
+constant One = NarrowState(
+	List(Number) + 1,
+	List(Number) + 0,
+	List(Number) + 1,
+	List(Number) + 0,
+	List(Boolean) + false
+)
+Empty(count Number) NarrowState
+	One.Empty(2).mins.Length is 2
+	mutable low = List(Mutable(Number))
+	mutable high = List(Mutable(Number))
+	mutable checks = List(Mutable(Boolean))
+	for count
+		low.Add(1)
+		high.Add(0)
+		checks.Add(false)
+	NarrowState(low, high, low, high, checks)
+Reset NarrowState
+	One.Reset.Range(0) is NarrowRange.Unknown
+	Empty(mins.Length)
+Range(reg Number) NarrowRange
+	One.Range(0) is NarrowRange.Unknown
+	reg >= 0 and reg < mins.Length then NarrowRange(mins(reg), maxs(reg)) else NarrowRange.Unknown
+Pending(reg Number) NarrowRange
+	One.Pending(0) is NarrowRange.Unknown
+	reg >= 0 and reg < pendMins.Length then NarrowRange(pendMins(reg), pendMaxs(reg)) else NarrowRange.Unknown
+IsSafe(reg Number) Boolean
+	One.IsSafe(0) is false
+	reg >= 0 and reg < safe.Length then safe(reg) else false
+Write(reg Number, range NarrowRange, pend NarrowRange, isSafe Boolean) NarrowState
+	One.Write(0, NarrowRange.Zero, NarrowRange.Unknown, true).Range(0) is NarrowRange.Zero
+	if reg < 0 or reg >= mins.Length
+		return NarrowState(mins, maxs, pendMins, pendMaxs, safe)
+	r0 = ReplacedNumber(mins, reg, range.min)
+	r1 = ReplacedNumber(maxs, reg, range.max)
+	p0 = ReplacedNumber(pendMins, reg, pend.min)
+	NarrowState(r0, r1, p0, ReplacedNumber(pendMaxs, reg, pend.max), SetBool(reg, isSafe))
+SetBool(reg Number, isSafe Boolean) Booleans
+	One.SetBool(0, true) is (true)
+	for safe
+		index is reg then isSafe else value
+ReplacedNumber(items Numbers, target Number, replacement Number) Numbers
+	One.ReplacedNumber((1, 2), 1, 9) is (1, 9)
+	for items.Length
+		index is target then replacement else items(index)
+FilledRanges(count Number, item NarrowRange) List(NarrowRange)
+	One.FilledRanges(2, NarrowRange.Zero) is (NarrowRange.Zero, NarrowRange.Zero)
+	for count
+		item
