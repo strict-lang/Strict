@@ -8,7 +8,7 @@ constant memoryShare = 3
 constant leastGigabytes = 8
 constant gigabyteBytes = 1073741824
 constant childShare = 0.75
-constant processesPerCore = 8
+constant processesPerCore = 4
 constant leastProcesses = 64
 constant HeldText = "STRICT_HELD"
 constant namedArguments = 2
@@ -59,7 +59,7 @@ Leave(available Number, gigabytes = Gigabytes) Number
 	allowed = gigabytes * gigabyteBytes * childShare
 	allowed is 0 or available > 0 and available < allowed then available else allowed
 Processes(cores Number) Number
-	CommandLimit.Processes(4) is 64 and CommandLimit.Processes(128) is 1024
+	CommandLimit.Processes(4) is 64 and CommandLimit.Processes(128) is 512
 	(cores * processesPerCore).Maximum(leastProcesses)
 Holding Text
 	Unit.Holding.StartsWith(CommandLimit.Gigabytes + " GB or ")
