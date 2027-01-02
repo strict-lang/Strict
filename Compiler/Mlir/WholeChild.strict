@@ -26,7 +26,8 @@ IsWhole Boolean
 	isKernel = WholeKernel(function, position).IsKernel
 	if isKernel or KernelChoice(function, position).IsParallel is false or Layout(function).Pack(position) is not 9
 		return isKernel
-	if StepEntry(function, position).Collection is not "" and ItemSpans(function, position).Iterated is not 9
+	isOther = StepEntry(function, position).Collection is not "" and ItemSpans(function, position).Iterated is not 9
+	if isOther or WholeFunction(function).IsPossible(position + 1, function.method.LoopEndOf(position)) is false
 		return false
 	settled = WholeTypes(function).Settled
 	for Range(position + 1, function.method.LoopEndOf(position))
@@ -37,13 +38,8 @@ IsAllowed(at Number, settled Text) Boolean
 	Brightening.IsAllowed(4, "----||")
 	Brightening.IsAllowed(6, "----||")
 	Brightening.IsAllowed(4, "--x-||") is false
-	entry = function.method.instructions(at)
-	written = LoadReuse(function.method.instructions).Write(entry)
-	if written >= 0 and settled(written) is "x"
-		return false
-	if entry.kind is InstructionType.InvokeWriteToList
-		return entry.texts(0) is "forResult"
-	WholeTypes(function).Length(at) is not "" or WholeFunction(function).IsAllowed(at, 0)
+	written = LoadReuse(function.method.instructions).Write(function.method.instructions(at))
+	written < 0 or settled(written) is not "x"
 Symbol Text
 	Brightening.Symbol is "Rows_Brightened_1_loop2_whole"
 	Text.Combine(Brightening.Lines).IndexOf("%cs_kt = arith.cmpf olt, %cs_to, %t2whlimit : f64") > 0
