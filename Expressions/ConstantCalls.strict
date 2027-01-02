@@ -48,6 +48,17 @@ constant forwarding = ConstantCalls(
 		TypeInference.Limits + KnownTypes.NoMembers
 	)
 )
+constant listing = ConstantCalls(
+	TypeInference(
+		KnownTypes(
+			("List", "Shop"),
+			(Scope("element", TypeName.Generic), KnownTypes.NoMembers),
+			KnownTypes.NoMemberPair,
+			KnownTypes.NoMemberPair
+		),
+		KnownTypes.NoMemberPair
+	)
+)
 constant namesake = Node(NodeKind.MethodCall, "Area", (Node(NodeKind.Type, "Area"), Node(NodeKind.Identifier, "size")))
 constant Made = Node(NodeKind.MethodCall, "Area", namesake.children + Node(NodeKind.Number, "2"))
 constant unknown = "Unknown"
@@ -159,6 +170,7 @@ IsReplacing(call Node, owner Text) Boolean
 FitsConstructorOnly(call Node, owner Text, scope Scope = KnownTypes.NoMembers, current Scope = KnownTypes.NoMembers) Boolean
 	Counting.FitsConstructorOnly(oneArg, "Count")
 	Counting.FitsConstructorOnly(ThreeArgs, "Count") is false
+	listing.FitsConstructorOnly(Parser(Tokenizer("prices(name)").Tokens).Parse, "Shop") is false
 	count = call.children.Length
 	if call.text is in Built and count > 0 and Instantiation(inference.types).IsTypeName(call.children(0), scope)
 		return true
@@ -168,7 +180,7 @@ FitsConstructorOnly(call Node, owner Text, scope Scope = KnownTypes.NoMembers, c
 	most = inference.types.ParametersOf(owner, call.text, count).Length
 	declared = inference.types.ParametersOf(call.text, Implicit.From, count).Length
 	held = declared.Maximum(inference.types.MembersOf(call.text).names.Length)
-	withinCtor = count > 0 and (count <= held or call.text is in Built)
+	withinCtor = count > 0 and (count <= held and inference.types.IsPlural(call.text) is false or call.text is in Built)
 	returned = inference.types.MethodsOf(owner).TypeOf(call.text)
 	if count < fewest or count > most
 		return withinCtor and IndexedValues(inference).IsIndexing(call, returned, scope, current) is false

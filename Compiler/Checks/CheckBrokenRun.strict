@@ -129,7 +129,7 @@ Run Number
 	folder = Directory.Temporary + "/CheckBrokenRun" + 1000000.Random.Floor
 	Prepare(folder)
 	refused = CheckStarted(folder) + Try(folder + "/Emptied.strict") + Try(folder + JudgingFile) + CheckUndeclared(folder)
-	same = CheckSame(folder, CapturedName, CapturedExpected)
+	same = CheckSame(folder, CapturedName, CapturedExpected) + Try(folder + "/Pricing.strict")
 	failed = CheckSame(folder, FailingName, FailingExpected) + CheckSame(folder, LeavingName, LeavingExpected)
 	passed = CheckSame(folder, PassingName, PassingExpected)
 	found = refused + same + failed + passed + CheckSame(folder, MakingName, MakingExpected) + CheckRestarted(folder)
@@ -152,6 +152,7 @@ Prepare(folder Text) slow
 	File(folder + RestartedFile).Write(Restarted)
 	File(folder + LongFile).Write(Longer)
 PrepareEnding(folder Text) slow
+	File(folder + "/Pricing.strict").Write(("constant Prices = (2, 3)", "Run Number", "\tPrices(\"sell\")"))
 	File(folder + "/" + LeavingName + sourceEnding).Write(Leaving)
 	File(folder + "/Refusing.strict").Write(Refusing)
 	File(folder + "/Choosing.strict").Write(Choosing)
