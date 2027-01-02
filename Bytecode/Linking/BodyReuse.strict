@@ -101,12 +101,16 @@ Linked LinkRound slow
 	updated.Length is 0 then Empty else LinkRound(prepared, updated, signatures)
 Update(prepared Linker) List(TypeEntry) slow
 	Sample.Update(Linker.Sample).Length is 1
+	constant greeting = TypeEntry(TypeEntry.HelloLogger, members = List(MemberEntry) + MemberEntry.Preset(7))
+	constant kept = BodyReuse(Linker.Hello, (helloRun, TypeEntry.HelloLogger), List(Text) + helloSignature, helloRun)
+	kept.Update(Linker(Linker.Hello, Known = Dictionary((helloSignature, TypeEntry.HelloLogger)))).Length is 2
+	kept.Update(Linker(Linker.Hello, Known = Dictionary((helloSignature, greeting)))).Length is 0
 	compiled = Recompile(prepared, Chosen(prepared))
 	mutable result = List(Mutable(TypeEntry)) + MergedMain(entries.First, priorMain)
 	for signatures
 		prior = entries(index + 1)
 		next = NextEntry(prepared, value, prior, compiled)
-		if Fits(prior, next) is false
+		if next is not prior and Fits(prior, next) is false
 			return List(TypeEntry)
 		result.Add(next)
 	result
