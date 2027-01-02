@@ -8,6 +8,7 @@ constant ending = ".strict"
 constant header = name + "/value.h"
 constant rows = name + "/rows.txt"
 constant listed = name + "/targets.txt"
+constant server = "STRICT_SERVER"
 constant naming = "Go Number\n\tGo is 1\n\t"
 constant types = (
 	"Sensor|has number\nRead Number\nFixed Number",
@@ -50,7 +51,10 @@ Check slow
 	File(source).Write(Text.Combine(code, "\n") + "\n\n\n")
 	File(listed).Write("./" + name + "/Shown" + ending)
 	root = Path(CheckTests.Tool).PathOnly.text
+	kept = Process.Variable(server)
+	Process.ChangeVariable(server, "0")
 	ran = Process.RunTool(CheckTests.Tool, "check " + listed + " \"" + root + "\" batch", seconds)
+	Process.ChangeVariable(server, kept)
 	if ran.HasFailed
 		return Error("CheckerCrashed: a release build that makes a C library itself gives " + ran.Output + ran.error)
 Build slow
