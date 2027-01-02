@@ -1,0 +1,54 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant seconds = CommandLimit.Scale(120)
+constant mainFile = "Main.strict"
+constant collected = "Collection: full"
+constant finished = "finished"
+constant many = 3000
+constant settings = "/c set STRICT_YOUNG=0&& set STRICT_GC_LOG=1&& .\\Main.exe "
+constant program = (
+	"has logger",
+	"Filled(count Number, offset Number) Numbers",
+	"	for count",
+	"		index + offset",
+	"Run(tools Number) slow",
+	"	kept = Filled(6500000, 1)",
+	"	added = Filled(11000000, 2)",
+	"	mutable lines = List(Mutable(Text))",
+	"	for tools",
+	"		lines.Add(\"\")",
+	"	ended = Process.RunTools(\"noSuchStrictTool\", lines).Length",
+	"	logger.Log(\"finished \" + (kept(5) + added(5) + ended))"
+)
+Run Number
+	if Process.OperatingSystem is not "Windows"
+		logger.Log("CheckToolStart skipped: its program is started with cmd")
+		return 0
+	home = Directory.Current
+	folder = Directory.Temporary + "/ToolStart_" + Process.Id
+	problem = Compare(folder)
+	Directory.Change(home)
+	if problem is not ""
+		return Error("ToolStart: " + problem + "\nkept in " + folder + ", tested with " + tool)
+	Directory.Delete(folder)
+	logger.Log("CheckToolStart passed: only tools that may need more than the free memory wait for a collection")
+	0
+Compare(folder Text) Text slow
+	Directory.Create(folder + "/.git")
+	Directory.Change(folder)
+	File(mainFile).Write(program)
+	built = Process.RunTool(tool, "build Main.strict", seconds)
+	built.HasFailed then built.Output + built.error else Judge(Told(1), false) + Judge(Told(many), true)
+Told(tools Number) Text slow
+	ran = Process.RunTool("cmd", settings + tools, seconds)
+	ran.Output + ran.error
+Judge(told Text, isExpected Boolean) Text
+	CheckToolStart(Logger).Judge(finished, false) is "" and CheckToolStart(Logger).Judge(collected + finished, true) is ""
+	CheckToolStart(Logger).Judge(collected + finished, false).StartsWith("\ncollected for one tool")
+	CheckToolStart(Logger).Judge(finished, true).StartsWith("\nnot collected for many tools")
+	CheckToolStart(Logger).Judge(collected, true) is "\nended early: Collection: full"
+	if told.IndexOf(finished) < 0
+		return "\nended early: " + told
+	if told.IndexOf(collected) >= 0 is isExpected
+		return ""
+	"\n" + (isExpected then "not collected for many tools: " else "collected for one tool: ") + told

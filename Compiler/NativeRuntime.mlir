@@ -11853,8 +11853,9 @@
     return
   }
   // before waiting for a batch of other processes (16 mlir-opt take 2.4 GB) when at least as much was allocated since
-  // the last full collection as it kept and 64 MB: collect, sweep every page and give the free pages back except 64 MB
-  func.func private @strict_gc_release() {
+  // the last full collection as it kept and 64 MB: collect, sweep every page and give the free pages back except 64 MB.
+  // Not when 2 GB and 1 GB for each tool are free: it took 0.15 s before the one clang of an edited program
+  func.func private @strict_gc_release(%tools: i64) {
     %busy = func.call @strict_rc_busy() : () -> i1
     cf.cond_br %busy, ^done, ^check
   ^check:
@@ -11865,7 +11866,16 @@
     %least = arith.constant 67108864 : i64
     %enough = arith.maxui %kept, %least : i64
     %worth = arith.cmpi ugt, %allocated, %enough : i64
-    cf.cond_br %worth, ^release, ^done
+    cf.cond_br %worth, ^measure, ^done
+  ^measure:
+    %spare = arith.constant 2 : i64
+    %gigabyte = arith.constant 1073741824.0 : f64
+    %shares = arith.addi %tools, %spare : i64
+    %shareNumber = arith.sitofp %shares : i64 to f64
+    %needed = arith.mulf %shareNumber, %gigabyte : f64
+    %available = func.call @strict_memory_available() : () -> f64
+    %isShort = arith.cmpf olt, %available, %needed : f64
+    cf.cond_br %isShort, ^release, ^done
   ^release:
     %full = arith.constant true
     func.call @strict_gc_run(%full) : (i1) -> ()
@@ -29067,7 +29077,6 @@
     return %res : f64
   }
   func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64, %folder: f64, %input: f64, %logs: f64, %free: f64) -> f64 {
-    func.call @strict_gc_release() : () -> ()
     %zero = arith.constant 0.0 : f64
     %zeroI = arith.constant 0 : i64
     %twoI = arith.constant 2 : i64
@@ -29093,6 +29102,7 @@
     %hasLimit = arith.cmpi sgt, %limit, %zeroI : i64
     %capped = arith.minsi %lines, %limit : i64
     %effective = arith.select %hasLimit, %capped, %lines : i64
+    func.call @strict_gc_release(%effective) : (i64) -> ()
     %share = func.call @strict_tool_share(%effective) : (i64) -> i64
     %shareSlot = llvm.getelementptr %context[4] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %share, %shareSlot : i64, !llvm.ptr

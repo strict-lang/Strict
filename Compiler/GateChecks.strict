@@ -31,7 +31,7 @@ constant Programs = (
 	"Compiler/Checks/CheckProfile",
 	"Compiler/Checks/Incremental/CheckStored", "Compiler/Checks/Incremental/CheckUnfit",
 	"Compiler/Checks/Incremental/CheckSameProgram",
-	"Compiler/Checks/Swept/CheckSwept", "Compiler/Checks/Incremental/CheckEdited",
+	"Compiler/Checks/Swept/CheckSwept", "Compiler/Checks/Swept/CheckToolStart", "Compiler/Checks/Incremental/CheckEdited",
 	"Compiler/Checks/Incremental/CheckRelease", "Compiler/Checks/Incremental/CheckPacked",
 	"Compiler/Checks/Incremental/CheckShipped", "Compiler/Checks/Incremental/CheckEditSpeed",
 	"Compiler/Checks/Incremental/CheckLiveSpeed", "Compiler/Checks/Incremental/CheckOptimizations",
