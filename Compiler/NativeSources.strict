@@ -216,4 +216,4 @@ Libraries Texts slow
 	for folders
 		sources = NativeSources(List(Text) + value)
 		if sources.Files.Length > 0 or sources.Flags(Platform.Current, ".") is not ""
-			NativeLibrary(sources, clangVersion = version).Build(value).Replace(NativeLibrary.BuiltText, "")
+			NativeLibrary(sources).Enter(value, version).Replace(NativeLibrary.BuiltText, "")

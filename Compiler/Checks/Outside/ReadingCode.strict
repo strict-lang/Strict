@@ -7,6 +7,7 @@ constant source = name + "/native/Sensor.c"
 constant ending = ".strict"
 constant header = name + "/value.h"
 constant rows = name + "/rows.txt"
+constant listed = name + "/targets.txt"
 constant naming = "Go Number\n\tGo is 1\n\t"
 constant types = (
 	"Sensor|has number\nRead Number\nFixed Number",
@@ -43,7 +44,14 @@ Judge slow
 	File(main).Write(showing)
 	Change
 	Build
+	Check
 	Clean
+Check slow
+	File(source).Write(Text.Combine(code, "\n") + "\n\n\n")
+	File(listed).Write("./" + name + "/Shown" + ending)
+	ran = Process.RunTool(CheckTests.Tool, "check " + listed + " . batch", seconds)
+	if ran.HasFailed
+		return Error("CheckerCrashed: a release build that makes a C library itself gives " + ran.Output + ran.error)
 Build slow
 	for ("\n", "\n\n", "")
 		File(source).Write(Text.Combine(code, "\n") + value)

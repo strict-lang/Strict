@@ -72,13 +72,16 @@ Build(folder Text) Text
 	File(entered + "/Lib/native/Twice.c").Write("int Twice(int value) { return value * 2; }") is not Error
 	Adding.Build(entered + "/Lib/native").StartsWith("Built " + entered + "/Lib/native/Lib.v")
 	Adding.Build("obj/output/EnteredProject/Lib/native").StartsWith("Built " + entered + "/Lib/native/Lib.v")
+	Enter(folder, "")
+Enter(folder Text, version Text) Text slow
+	Adding.Enter("Examples/NativeAdd/native", "").StartsWith("Built Examples/NativeAdd/native/NativeAdd.v")
 	project = folder.StartsWith(TypeSource.Root + "/") then "" else TypeSource.Project(folder)
 	home = Directory.Current
 	root = project is "" then TypeSource.Root else TypeSource.Absolute(TypeSource.Root)
 	full = TypeSource.Absolute(folder)
 	Directory.Change(project is "" then home else project)
 	inside = project is "" then folder else TypeSource.Inside(project, full).Substring(2)
-	built = NativeLibrary(NativeSources(List(Text) + inside), clangVersion = clangVersion).Build(Platform.Current, root)
+	built = NativeLibrary(NativeSources(List(Text) + inside), clangVersion = version).Build(Platform.Current, root)
 	library = built.StartsWith(BuiltText) then Version(built.Substring(BuiltText.Length)) else ""
 	Directory.Change(home)
 	library is "" then built else BuiltText + (project is "" then "" else project + "/") + library
