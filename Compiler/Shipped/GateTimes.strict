@@ -35,3 +35,11 @@ Keep(lines Texts, place = Place) slow
 Read(place = Place) Texts slow
 	GateTimes.Read("obj/output/Missing.times").Length is 0
 	File(place).Exists then File(place).ReadLines else List(Text)
+Slowest(lines Texts, limit Number) Text
+	GateTimes.Slowest(("700.5s: A/B", "20.0s: C"), 600) is "Far too slow: A/B with 701 s"
+	GateTimes.Slowest(List(Text) + "20.0s: C", 600) is ""
+	mutable found = List(Mutable(Text))
+	for Phases.Times(lines, Phases.Timed, "")
+		if value > limit
+			found.Add(lines(index).Split(Phases.Timed).Last + " with " + value.Round + " s")
+	found.Length is 0 then "" else "Far too slow: " + Text.Combine(found)

@@ -60,6 +60,7 @@ constant exitSuffix = "), "
 constant staysText = " stays"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant shardCount = 14
+constant part = "/" + shardCount
 constant widest = coreCount >= 32 then 16 else (coreCount >= 16 then 8 else 4)
 Refuse Text slow
 	Process.ChangeVariable(LaterTests.Switch, "0")
@@ -86,7 +87,7 @@ Rest(end Texts, sharded GateShards) Text slow
 	CommandLimit.Full.Arm(CommandLimit.Full.Stretch(Width(commands.Length)))
 	ran = Beside(commands, labels)
 	Phases.Step("Checked " + count + " programs, tests and folders side by side", 0)
-	refused = JudgeAll(rest, sharded.Merge(ran))
+	refused = JudgeAll(rest, sharded.Merge(RepeatParts(ran, commands, labels)))
 	Phases.Step("Proved that the new strict builds itself to the same code")
 	installed = refused is "" then CleanBuild(target, fixpoint.Module).Install(Intermediates.Free(target)) else refused
 	ignore(CodegenStamp(fixpoint.Root).Adopt(fixpoint.Proven, target))
@@ -114,17 +115,9 @@ Beside(commands Texts, labels Texts, seconds Number = commandSeconds) List(Proce
 	)
 	lines = logger.Capture(false).Lines
 	GateTimes(labels).Keep(lines)
-	for (before + "\n" + Slowest(lines, slowSeconds)).Trim.Lines
+	for (before + "\n" + GateTimes.Slowest(lines, slowSeconds)).Trim.Lines
 		logger.Log(value)
 	ran.Picked(order.Order)
-Slowest(lines Texts, limit Number) Text
-	Missing.Slowest(("700.5s: A/B", "20.0s: C"), 600) is "Far too slow: A/B with 701 s"
-	Missing.Slowest(List(Text) + "20.0s: C", 600) is ""
-	mutable found = List(Mutable(Text))
-	for Phases.Times(lines, Phases.Timed, "")
-		if value > limit
-			found.Add(lines(index).Split(Phases.Timed).Last + " with " + value.Round + " s")
-	found.Length is 0 then "" else "Far too slow: " + Text.Combine(found)
 Width(count Number, free = GpuMemory.HostAvailable, total = GpuMemory.HostTotal) Number
 	Missing.Width(10, 100 * gigabyte, 128 * gigabyte) > 1 and Missing.Width(10, 19 * gigabyte, 128 * gigabyte) is 1
 	Missing.Width(10, 8 * gigabyte, 24 * gigabyte) is 1
@@ -138,10 +131,16 @@ JudgePrograms(results List(ProcessResult)) Text slow
 	Missing.JudgePrograms((failedCheck.First, failedCheck.First)).IndexOf("; CheckPaths (2 of ") > 0
 	mutable reports = List(Mutable(Text))
 	for results
-		last = Repeat(value, Command(Programs(index)), Programs(index))
+		last = index is Programs.Length - 1 then value else Repeat(value, Command(Programs(index)), Programs(index))
 		if last.exitCode is not 0
 			reports.Add(Report(index, last.Output + last.error))
 	Text.Combine(reports, "; ")
+RepeatParts(results List(ProcessResult), commands Texts, labels Texts) List(ProcessResult) slow
+	constant one = List(ProcessResult) + ProcessResult(1, "bad", "")
+	Missing.RepeatParts(one, Passing, List(Text) + "A/B") is one
+	Missing.RepeatParts(one, Passing, List(Text) + ("A " + part)).First.error.EndsWith(besideText + "0")
+	for results
+		labels(index).EndsWith(part) then Repeat(value, commands(index), labels(index)) else value
 Repeat(result ProcessResult, command Text, label Text) ProcessResult slow
 	Missing.Repeat(passed, Failing.First, "a") is passed
 	Missing.Repeat(ended, Failing.First, "a").exitCode is 1 and Missing.Repeat(ended, Passing.First, "a").exitCode is 0

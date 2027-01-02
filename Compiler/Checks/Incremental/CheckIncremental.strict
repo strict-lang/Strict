@@ -181,7 +181,7 @@ Run(arguments Texts) Number
 	count = arguments.Length > 1 then arguments(1) to Number else 8
 	problem = Check(seed, count, arguments.Length > 2 then arguments(2) else "")
 	if problem is not ""
-		return Error(problem)
+		return Error(problem.Trim)
 	logger.Log("CheckIncremental passed with " + count + " random edits of seed " + seed + " using " + tool)
 	0
 Check(seed Number, count Number, only Text) Text slow
