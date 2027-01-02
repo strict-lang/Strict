@@ -25,10 +25,12 @@ Commands(date Text) Texts
 Report(date Text) Text
 	Sample.Report("2026-12-03") is "obj/Worth/2026-12.txt"
 	place + date.Substring(0, date.LastIndexOf("-")) + ".txt"
-Run(strict Text, date Text) slow
-	Sample.Run("none.exe", "2026-12-09") is not Error
+Run(strict Text, date Text, until Number) slow
+	Sample.Run("none.exe", "2026-12-09", 0) is not Error
 	for Commands(date)
-		ran = Process.RunTool(strict, value, partSeconds)
-		ending = ran.exitCode is Process.TimedOutExitCode then "\nnot finished within " + partSeconds + " s: " + value else ""
+		seconds = partSeconds.Minimum(until - Process.Elapsed).Maximum(0)
+		late = ProcessResult(Process.TimedOutExitCode, "", "")
+		ran = seconds > 0 then Process.RunTool(strict, value, seconds) else late
+		ending = ran.exitCode is Process.TimedOutExitCode then "\nnot finished in " + seconds.Round + " s: " + value else ""
 		Directory.Create(place)
 		File(Report(date)).Append(ran.Output + ran.error + ending + "\n")

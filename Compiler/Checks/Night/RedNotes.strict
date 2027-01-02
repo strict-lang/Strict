@@ -1,0 +1,42 @@
+has known Texts
+constant digits = "0123456789"
+constant first = "Compiler/Checks/CheckA: run exit 1: Test failed: took 5 s"
+constant second = "Compiler/Checks/CheckB: run timed out"
+constant Sample = RedNotes((first, second))
+constant weekDays = 7
+constant mondayShift = 3
+Kind(problem Text) Text
+	RedNotes.Kind("CheckA: run exit 1: took 5 s") is "CheckA: run exit : took  s"
+	mutable kind = ""
+	for problem
+		kind = kind + (value is in digits then "" else value)
+	kind
+New(problems Texts) Texts
+	Sample.New((first.Replace("5", "17"), second)).Length is 0
+	Sample.New(List(Text) + (first + " of B")) is (first + " of B")
+	kinds = Kinds
+	for problems
+		if Kind(value) is not in kinds
+			value
+Kinds Texts
+	Sample.Kinds.Last is second
+	for known
+		Kind(value)
+Keep(problems Texts, ran Texts) Texts
+	Sample.Keep(List(Text), List(Text) + "Compiler/Checks/CheckA") is (second)
+	Sample.Keep(List(Text) + first, ("Compiler/Checks/CheckA", "Compiler/Checks/CheckB")) is (first)
+	mutable kept = List(Mutable(Text))
+	for known
+		if value.Split(":").First is not in ran
+			kept.Add(value)
+	kept + problems
+IsWeekly(day Number) Boolean
+	RedNotes.IsWeekly(4) and RedNotes.IsWeekly(20825) is false and RedNotes.IsWeekly(20822)
+	(day + mondayShift) % weekDays is 0
+Mail(added Texts, summary Text, day Number) Text
+	RedNotes.Mail(List(Text), "34 checks", 4) is "Nightly run: all green, 34 checks"
+	RedNotes.Mail(List(Text), "34 checks", 5) is ""
+	RedNotes.Mail((first, second), "34 checks", 5).Split("\n").Length is 3
+	if added.Length is 0
+		return IsWeekly(day) then "Nightly run: all green, " + summary else ""
+	"Nightly run: " + added.Length + " new red, " + summary + "\n" + Text.Combine(added, "\n")

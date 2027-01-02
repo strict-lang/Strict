@@ -213,6 +213,11 @@ An optional second argument names the root, the folder of Strict's base types (d
 
 `strict run Compiler/Checks/Nightly.strict` does this for all files without a program: an eighth of them in each of the first eight nights of a month, 40 files in one command, results in `obj/Worth/<year>-<month>.txt`. A file whose copy does not compile or has a red test is named as not measured.
 
+### Checks at night
+`strict run Compiler/Checks/Night/TimedChecks.strict <quiet folder> [checks]` runs the check programs that neither the gate nor a push starts, one after another, each with its time limit, its memory in GB beside 20 GB that stay free, and `gpu` when it is left out while the card works. A check that does not get its memory within ten minutes is left out. A red check runs once more. It ends at 6:00 UTC, with the time that is left it measures what slow tests are worth (above). It waits while `<quiet folder>/obj/Strict.hold` names a living process. `obj/Night/log.txt` has one line per check, `obj/Night/<check>.txt` its output, `obj/Night/red.txt` the red results already told: only new ones are written to `obj/Night/mail.txt`, and on Mondays one line that all is green.
+
+On AiServer the Windows task `StrictNightly` starts it at 3:00 in the test checkout at the last pushed commit, with its own log in `obj/Night/task.log` there. `Disable-ScheduledTask StrictNightly` switches it off, `Enable-ScheduledTask StrictNightly` on again.
+
 ### Coordinator
 One process per OS user (`strict coordinator`) admits GPU and memory jobs. Its port is in `%LOCALAPPDATA%/Strict/coordinator` on Windows and `~/.cache/strict/coordinator` elsewhere, and it also listens on `Peers.Port` when that port is free. A program sends `need`, `holding`, `progress` and `done`; the coordinator answers `go`, `wait`, `free`, `exit` or `refused`. `fit` asks the same admission without taking the machine. `run` executes a command in the same folder and returns its exit code. `STRICT_MACHINE_RAM` and `STRICT_MACHINE_VRAM` replace the measured totals. `strict status` prints the running job. If the coordinator is not there, programs keep the `MachineUse` check and the GPU lock. `Admission` is the decision, with no sockets.
 

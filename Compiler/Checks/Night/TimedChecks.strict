@@ -1,0 +1,110 @@
+has logger
+constant place = "obj/Night/"
+constant gpuMark = "gpu"
+constant busyPercent = 10
+constant keptGigabytes = 20
+constant gigabyte = 1073741824
+constant waitSeconds = 60
+constant patience = 600
+constant endHour = 6
+constant dayHours = 24
+constant minuteSeconds = 60
+constant hourSeconds = 3600
+constant leastSeconds = 60
+constant shownLines = 8
+constant strictName = "strict"
+constant runText = "run"
+constant ended = ".txt"
+constant Checks = (
+	"Compiler/Checks/CheckEmission 400 8", "Compiler/Checks/CheckSymbols 60 8", "Compiler/Checks/CheckReuse 60 8",
+	"Compiler/Checks/CheckReuseCases 800 8", "Compiler/Checks/CheckMemo 60 8", "Compiler/Checks/CheckPoolJobs 300 8",
+	"Compiler/Checks/CheckSlice 60 8", "Compiler/Checks/CheckFilling 60 8", "Compiler/Checks/CheckOwnership 60 8",
+	"Compiler/Checks/Browser/CheckWebLists 200 8", "Compiler/Checks/CheckSockets 200 8",
+	"Compiler/Checks/Leaks/CheckLeaks 300 8", "Compiler/Checks/Outside/CheckGroupMemory 120 8",
+	"Compiler/Checks/CheckAudit 500 8", "Compiler/Checks/CheckBuild 800 8", "Compiler/Checks/CheckMemory 900 25",
+	"Runtime/Core/CheckCycles 60 8", "Runtime/Core/CheckFrames 300 8", "Runtime/Core/CheckRefusal 200 8",
+	"Compiler/Checks/CheckGpuJit 300 8 gpu", "Compiler/Checks/CheckGpuConvolution 300 8 gpu",
+	"Compiler/Checks/CheckGpuHadamard 300 8 gpu", "Compiler/Checks/CheckGpuEnding 300 8 gpu",
+	"Compiler/Checks/CheckGpuKept 300 8 gpu", "Compiler/Checks/CheckGpuMemory 300 25 gpu",
+	"Compiler/Checks/CheckGpuCache 300 8 gpu", "Compiler/Checks/CheckGpuResidency 300 8 gpu"
+)
+constant Sample = TimedChecks(Logger)
+Run(arguments Texts) slow
+	started = Process.Elapsed
+	ending = started + Left(Time(Time.Now).Clock)
+	checks = arguments.Length > 1 then arguments.Slice(1, arguments.Length - 1) else Checks
+	mutable ran = List(Mutable(Text))
+	mutable problems = List(Mutable(Text))
+	for checks
+		path = value.Split(" ").First
+		seconds = Seconds(value, IsReady(arguments.First, value, ending) then ending - Process.Elapsed else 0)
+		if seconds > 0
+			ran.Add(path)
+			problems = problems + Judge(path, seconds)
+	Tell(ran, problems, ran.Length + " of " + checks.Length + " checks in " + Minutes(Process.Elapsed - started))
+	Analyze(arguments.Length is 1, ending)
+Analyze(isWhole Boolean, ending Number) slow
+	Sample.Analyze(false, 0) is not Error
+	if isWhole
+		WorthTurn(Nightly(logger).Files("")).Run(Process.Find(strictName).executable, Time(Time.Now).IsoDate, ending)
+Left(clock Numbers) Number
+	TimedChecks.Left((2, 0, 30)) is 14370 and TimedChecks.Left((6, 0, 0)) is 86400
+	hours = endHour - clock(0) + (clock(0) >= endHour then dayHours else 0)
+	hours * hourSeconds - clock(1) * minuteSeconds - clock(2)
+Seconds(check Text, left Number) Number
+	Sample.Seconds("A 900 8", 1000) is 900 and Sample.Seconds("A 900 8", 59) is 0
+	Sample.Seconds("A 900 8 gpu", 500) is 500
+	left < leastSeconds then 0 else (check.Split(" ")(1) to Number).Minimum(left)
+Minutes(seconds Number) Text
+	TimedChecks.Minutes(95) is "1.6 minutes"
+	(seconds / 6).Round / 10 + " minutes"
+IsReady(quiet Text, check Text, ending Number) Boolean slow
+	Sample.IsReady("obj/output/Missing", "A 9 8", 0) is false
+	isFree = IsFree(quiet, check, ending)
+	if isFree is false
+		Note(check.Split(" ").First + " left out")
+	isFree
+IsFree(quiet Text, check Text, ending Number) Boolean slow
+	Sample.IsFree("obj/output/Missing", "A 9 8", 0) is false
+	patient = Process.Elapsed + patience
+	for as long as Process.Elapsed < ending
+		hasMemory = GpuMemory.HostAvailable > Memory(check)
+		if HoldCheck(quiet).IsHeld is false and (hasMemory or Process.Elapsed > patient)
+			return hasMemory and (check.EndsWith(gpuMark) is false or Nightly(logger).GpuLoad < busyPercent)
+		Process.Wait(waitSeconds)
+	false
+Memory(check Text) Number
+	TimedChecks.Memory("A 900 8 gpu") is 30064771072
+	((check.Split(" ")(2) to Number) + keptGigabytes) * gigabyte
+Judge(path Text, seconds Number) Texts slow
+	Sample.Judge("obj/output/Missing", 9).Length is 1
+	begun = Process.Elapsed
+	command = runText + " " + path + ".strict"
+	strict = Process.Find(strictName).executable
+	tried = Process.RunTool(strict, command, seconds)
+	result = tried.exitCode is 0 then tried else Process.RunTool(strict, command, seconds)
+	File(place + path.Split("/").Last + ended).Write(result.Output + result.error)
+	Note(path + (result.exitCode is 0 then " green " else " red ") + Minutes(Process.Elapsed - begun))
+	result.exitCode is 0 then List(Text) else List(Text) + ProblemLine(result).Describe(path, runText)
+Detail(problem Text) Text slow
+	Sample.Detail("obj/output/Missing: run timed out").Split("\n").First is "obj/output/Missing: run timed out"
+	path = place + problem.Split(":").First.Split("/").Last + ended
+	lines = File(path).Exists then File(path).ReadLines else List(Text)
+	last = lines.Slice((lines.Length - shownLines).Maximum(0), shownLines.Minimum(lines.Length))
+	problem + "\n" + Text.Combine(last, "\n") + "\nall of it: " + Directory.Current + "/" + path
+Note(line Text) slow
+	Sample.Note("tried") is not Error
+	Directory.Create(place)
+	File(place + "log.txt").Append(Time(Time.Now) to Text + " " + line + "\n")
+Tell(ran Texts, problems Texts, summary Text) slow
+	kept = File(place + "red.txt")
+	notes = RedNotes(kept.Exists then kept.ReadLines else List(Text))
+	mutable details = List(Mutable(Text))
+	for notes.New(problems)
+		details.Add(Detail(value))
+	mail = notes.Mail(details, summary, Time(Time.Now).Day)
+	kept.Write(Text.Combine(notes.Keep(problems, ran), "\n"))
+	Note(summary + ", " + problems.Length + " red")
+	if mail is not ""
+		File(place + "mail.txt").Append(mail + "\n")
+	logger.Log(mail is "" then summary else mail)

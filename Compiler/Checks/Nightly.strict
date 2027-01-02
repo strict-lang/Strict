@@ -24,7 +24,6 @@ Run(when = "idle", only = "") Number
 	scope = only is "" or only.StartsWith("./") then only else "./" + only
 	problems = Problems(scope)
 	Save(problems, scope)
-	WorthTurn(Files(scope)).Run(Process.Find(strictName).executable, Time(Time.Now).IsoDate)
 	logger.Log("Nightly: " + problems.Length + " problems, written to " + bugsFile)
 	problems.Length
 Files(scope Text) Texts slow
