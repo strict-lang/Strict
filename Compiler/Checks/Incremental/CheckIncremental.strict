@@ -356,8 +356,9 @@ Outcome(folder Text, built ProcessResult, exe Text) Text slow
 	exited + ran.exitCode + ": " + ran.Output.Replace("\r", "") + Observe(folder, exe)
 Issues(output Text, folder Text) Text
 	probe.Issues("B: y\nC:\\t\\A/M.strict" + lineMark + "3: Z", "C:/t/A") is "./M.strict" + lineMark + "3: Z\n"
+	probe.Issues("A.strict" + lineMark + "2: Z\r\n", "C:/t/A") is "A.strict" + lineMark + "2: Z\n"
 	probe.Issues("error: C:/t/A/x\nerror: C:/t/A/x\n\tat N.strict" + lineMark + "9", "C:/t/A") is "error: ./x\n"
-	normalized = output.Replace("\\", "/").Replace(folder.Replace("\\", "/"), ".")
+	normalized = output.Replace("\r", "").Replace("\\", "/").Replace(folder.Replace("\\", "/"), ".")
 	mutable issues = ""
 	for normalized.Split("\n")
 		at = value.IndexOf(lineMark)
