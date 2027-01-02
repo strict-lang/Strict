@@ -32,6 +32,8 @@ constant arithSitofp = " = arith.sitofp "
 constant oneText = "one"
 constant nextText = "next"
 constant byteWidth = "9"
+constant arithTruncf = " = arith.truncf "
+constant dF64ToF32 = "d : f64 to f32"
 IsSingle Boolean
 	Summing.Variable("sum", 4) is "%t2u0"
 	Summing.Variable("sum", 10) is "%t2u0"
@@ -102,7 +104,9 @@ Statement(at Number) Texts
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return Literal(entry, at)
 	if entry.kind is InstructionType.LoadVariableToRegister and Variable(entry.texts(0), at) is result
-		return Narrow(result, "llvm.load %v_" + entry.texts(0) + " : !llvm.ptr -> f64")
+		return function.Load(result + "d", IrText.ValuePrefix + entry.texts(0)).Split("\n") + (
+			IrText.Indent + result + arithTruncf + result + dF64ToF32
+		)
 	entry.kind is in KernelSamples.Operators then Calculate(entry, at) else Store(entry, at)
 Store(entry InstructionEntry, at Number) Texts
 	Summing.Store(Layered.method.instructions(8), 8).Length is 0
@@ -157,7 +161,7 @@ Repeat(letter Text, suffix Text) Text
 Narrow(result Text, wide Text) Texts
 	Summing.Narrow("%a", "x : f64") is ("    %ad = x : f64", "    %a = arith.truncf %ad : f64 to f32")
 	SingleEmit(Scaled, 0).Statement(2).First is "    %t2sd = llvm.load %v_scale : !llvm.ptr -> f64"
-	(IrText.Indent + result + "d = " + wide, IrText.Indent + result + " = arith.truncf " + result + "d : f64 to f32")
+	(IrText.Indent + result + "d = " + wide, IrText.Indent + result + arithTruncf + result + dF64ToF32)
 Exited Texts
 	"    llvm.store %t2u0, %v_sum : f64, !llvm.ptr" is in Summing.Exited
 	exited = FastLoopEmit(function, position).Exited

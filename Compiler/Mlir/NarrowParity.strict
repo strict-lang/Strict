@@ -12,6 +12,7 @@ constant lastPassTotal = 9.5
 constant faultReturn = 99
 constant backLen = 12
 constant fwdItem = 20
+constant bytesTotal = 100
 IsWholeFractions Boolean
 	Sample.IsWholeFractions
 	mutable tiny = 1 + (seed - 7)
@@ -84,3 +85,18 @@ MidRunError(sharedAlias Boolean) Number
 		if CheckedToken(index) is 0
 			list.Add(list(list.Length - 1))
 	sharedAlias then alias.Length else list.Length
+IsProbeFalse(text Text, otherSeed Number) Boolean
+	Sample.IsProbeFalse("a", 7) is false and Sample.IsProbeFalse("abcd", 7)
+	not (text.Length < (otherSeed and 3))
+IsLogicalLengthCompare(text Text, otherSeed Number) Boolean
+	Sample.IsLogicalLengthCompare("a", 7) and Sample.IsLogicalLengthCompare("abcd", 7) is false
+	mutable mask = 1
+	mask = mask + (otherSeed and 3)
+	text.Length < (otherSeed and 3) and mask > 0 and not (text.Length >= (otherSeed and 3))
+IsDeferredBytesSum(levels Bytes) Boolean
+	Sample.IsDeferredBytesSum((Byte(10), Byte(20), Byte(30), Byte(40)))
+	mutable sum = 0
+	for row, col in Range(0, 2), Range(0, 2)
+		if row * 2 + col < levels.Length
+			sum = sum + levels(row * 2 + col)
+	sum is bytesTotal

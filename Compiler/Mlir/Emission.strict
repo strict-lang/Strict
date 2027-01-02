@@ -2,6 +2,7 @@ has functions List(EmitFunction)
 has recursive Texts
 has recursed = Dictionary(Text, Boolean)
 has callers = CallArgs.None
+constant NarrowSwitch = "STRICT_NARROW"
 Prepare(count Number) Emission
 	constant sample = Emission(CallArgs.Calling.functions, List(Text) + "A")
 	sample.Prepare(1).recursed("A") and sample.Prepare(1).callers.heads.Length is 0
@@ -24,10 +25,21 @@ Emit(function EmitFunction) Text
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")
 Enrich(indexed EmitFunction) EmitFunction
 	Emission(EmitModule.NoFunctions, List(Text)).Enrich(EmitFunction.Counter).kindTable.narrowOps.Length is 2
+	if Process.Variable(NarrowSwitch) is "0"
+		return indexed
 	table = indexed.kindTable
 	emitter = ActiveNarrow(indexed)
-	all = KindTable(table.instructions, table.kinds, table.writers, table.stores, table.hasLoop, emitter.vars, emitter.Ops)
+	ops = emitter.Ops
+	vars = HasActiveOp(ops) then emitter.vars else List(Text)
+	all = KindTable(table.instructions, table.kinds, table.writers, table.stores, table.hasLoop, vars, ops)
 	EmitFunction(indexed, kindTable = all)
+HasActiveOp(ops Numbers) Boolean
+	Emission(EmitModule.NoFunctions, List(Text)).HasActiveOp((0, 0)) is false
+	Emission(EmitModule.NoFunctions, List(Text)).HasActiveOp((0, 1))
+	for ops
+		if value is not 0
+			return true
+	false
 ActiveNarrow(indexed EmitFunction) NarrowEmit
 	Emission(EmitModule.NoFunctions, List(Text)).ActiveNarrow(EmitFunction.Counter).vars.Length is 0
 	narrow = NarrowFacts(indexed)

@@ -46,7 +46,9 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	Adding.Key("0", "", "msvc", "") is not Adding.Key("0", "", "msvc", "/opt/sdk")
 	Adding.Key.IndexOf(Directory.Current) < 0
 	prefix = CacheVersion.Current + "\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + mode
-	joined = Process.Variable(ToolRunner.OnePiece) is "1" then "\tone piece" else ""
+	joined = (Process.Variable(ToolRunner.OnePiece) is "1" then "\tone piece" else "") + (
+		Process.Variable(Emission.NarrowSwitch) is "0" then "\tno narrow" else ""
+	)
 	prefix + joined + (sysroot is "" then "" else "\t" + sysroot) + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(Test, ("Math", ".", Scripted.Linking)).Output is "./Math/obj/Tests.test.steps"

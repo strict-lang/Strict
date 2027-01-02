@@ -1,0 +1,45 @@
+has startSeed Number
+constant Sample = NarrowBatch(NarrowCase.DefaultSeed)
+constant GroupSize = 200
+constant ChunkSize = 50
+constant AddPrefix = "\tout.Add("
+constant MutOut = "\tmutable out = List(Mutable(Text))"
+constant ReturnOut = "\tout"
+constant HasLogger = "has logger"
+constant RunHeader = "Run"
+constant LogValue = "\t\tlogger.Log(value)"
+constant SoloHead = (HasLogger, RunHeader, "\tfor RunGroup", LogValue)
+GroupCount(total Number) Number
+	Sample.GroupCount(1200) is 6 and Sample.GroupCount(5) is 1
+	((total + GroupSize - 1) / GroupSize).Floor.Maximum(1)
+GroupLines(start Number, count Number) Texts
+	Sample.GroupLines(0, 2).First is "RunGroup Texts"
+	chunks = ((count + ChunkSize - 1) / ChunkSize).Floor.Maximum(1)
+	mutable head = List(Mutable(Text)) + "RunGroup Texts" + MutOut
+	for chunks
+		head.Add("\tout = out + Chunk" + index)
+	head.Add(ReturnOut)
+	mutable body = head
+	for chunks
+		offset = start + index * ChunkSize
+		body = body + ChunkLines(index, offset, ChunkSize.Minimum(start + count - offset))
+	body + MethodsInRange(start, count) + NarrowExpr.Helpers
+ChunkLines(chunkId Number, start Number, count Number) Texts
+	Sample.ChunkLines(0, 0, 1).First is "Chunk0 Texts"
+	mutable lines = List(Mutable(Text)) + ("Chunk" + chunkId + " Texts") + MutOut
+	for count
+		lines.Add(AddPrefix + NarrowCase(start + index, startSeed).CallExpr + ")")
+	lines + ReturnOut
+MethodsInRange(start Number, count Number) Texts
+	Sample.MethodsInRange(0, 1).First.StartsWith("Fn0(")
+	for caseOffset, line in count, NarrowCase(start + caseOffset, startSeed).MethodLines
+		line
+AppLines(groups Number) Texts
+	Sample.AppLines(2).First is HasLogger
+	mutable lines = List(Mutable(Text)) + HasLogger + RunHeader + MutOut
+	for groups
+		lines.Add("\tout = out + Group" + index + ".RunGroup")
+	lines + ("\tfor out", LogValue)
+SoloLines(start Number, count Number) Texts
+	Sample.SoloLines(0, 1).First is HasLogger
+	SoloHead + GroupLines(start, count)

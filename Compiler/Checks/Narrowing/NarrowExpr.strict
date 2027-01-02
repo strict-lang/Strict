@@ -1,0 +1,103 @@
+has seed Number
+constant Sample = NarrowExpr(2)
+constant Modulus = 4294967296
+constant Factor = 1664525
+constant Increment = 1013904223
+constant Shift = 65536
+constant StepPrime = 7919
+constant Space = " "
+constant Open = "("
+constant Close = ")"
+constant AndOp = " and "
+constant OrOp = " or "
+constant WholePool = (
+	"0", "1", "2", "3", "4", "7", "15", "-1",
+	"-2", "-3", "-4", "((seed and 0) * -1)",
+	"9007199254740982", "9007199254740991", "9007199254740992", "-9007199254740992"
+)
+constant EdgePool = ("0", "2", "9007199254740982", "9007199254740992", "-9007199254740992")
+constant SmallPool = ("0", "1", "2", "3")
+constant SignedSmallPool = ("0", "1", "2", "3", "-1", "-4")
+constant Divisors = ("2", "3", "4", "-1", "-2", "-3")
+constant Masks = ("0", "1", "3", "7", "15")
+constant CompareOps = ("is", "is not", "<", ">", "<=", ">=")
+constant BoundsPool = ("0", "1", "2", "5", "10")
+constant Helpers = (
+	"ShowBool(val Boolean) Text",
+	"\tval then \"T\" else \"F\"",
+	"ShowNum(val Number) Text",
+	"\tif val is 0",
+	"\t\treturn 1 / val < 0 then \"-0\" else \"+0\"",
+	"\tabs = val.Absolute",
+	"\tif abs >= 1000000000 and abs <= 36028797018963968 and val is val.Floor",
+	"\t\thi = (abs / 1000000000).Floor",
+	"\t\tlo = abs - hi * 1000000000",
+	"\t\treturn (val < 0 then \"-\" else \"\") + (hi to Text) + \":\" + (lo to Text)",
+	"\tval to Text"
+)
+Mix(state Number, salt Number) Number
+	Sample.Mix(1, 2) > 0
+	val = (state * Factor + Increment + salt * StepPrime) % Modulus
+	(((val / Shift).Floor * (val % Shift) + val + salt) % Modulus * Factor + Increment) % Modulus
+Raw(step Number) Number
+	Sample.Raw(1) > 0
+	(Mix(Mix(seed, step + 1), step * 3 + 7) / Shift).Floor
+Choice(step Number, count Number) Number
+	Sample.Choice(2, 5) < 5
+	Raw(step) % count
+Pick(step Number, items Texts) Text
+	Sample.Pick(0, ("a", "b")) is in ("a", "b")
+	items(Raw(step) % items.Length)
+Atom(step Number, localName Text) Text
+	Sample.Atom(0, "") is not ""
+	kind = Choice(step, localName is "" then 6 else 8)
+	if kind is 0
+		return Pick(step + 1, WholePool)
+	if kind is 1
+		return "txt.Length"
+	if kind is 2
+		return "seed"
+	if kind is 3
+		return "(seed" + AndOp + Pick(step + 1, Masks) + Close
+	kind is 4 then Pick(step + 1, EdgePool) else (kind is 5 then Pick(step + 1, SignedSmallPool) else localName)
+Num(depth Number, step Number, localName Text) Text
+	Sample.Num(1, 1, "") is not ""
+	if depth <= 0
+		return Atom(step, localName)
+	left = Num(depth - 1, step * 5 + 1, localName)
+	right = Num(depth - 1, step * 5 + 2, localName)
+	kind = Choice(step, 6)
+	if kind < 3
+		return CombineNum(kind, left, right)
+	if kind is 3
+		return Open + left + " % " + Pick(step + 3, Divisors) + Close
+	kind is 4 then Open + left + " / " + Pick(step + 3, Divisors) + ").Floor" else BitOp(step, left)
+CombineNum(kind Number, left Text, right Text) Text
+	Sample.CombineNum(0, "1", "2") is "(1 + 2)" and Sample.CombineNum(0, "a", "-1") is "(a - 1)"
+	kind < 2 then AddSub(kind is 0, left, right) else Open + left + " * " + right + Close
+AddSub(isAdd Boolean, left Text, right Text) Text
+	Sample.AddSub(false, "acc", "-2") is "(acc + 2)"
+	flip = right.StartsWith("-")
+	clean = flip then right.Substring(1) else right
+	Open + left + (isAdd is not flip then " + " else " - ") + clean + Close
+BitOp(step Number, inner Text) Text
+	Sample.BitOp(1, "seed").StartsWith(Open)
+	masked = Open + inner + AndOp + Pick(step + 3, Masks) + Close
+	Choice(step + 4, 2) is 0 then masked else Open + masked + OrOp + Pick(step + 5, Masks) + Close
+Cmp(depth Number, step Number, localName Text) Text
+	Sample.Cmp(0, 1, "").StartsWith(Open)
+	left = Num(depth, step * 3 + 1, localName)
+	right = Num(depth, step * 3 + 2, localName)
+	Open + left + Space + Pick(step, CompareOps) + Space + right + Close
+Logic(depth Number, step Number, localName Text) Text
+	Sample.Logic(0, 1, "") is not ""
+	first = Cmp(depth, step * 3 + 1, localName)
+	kind = Choice(step, 5)
+	if kind is 0
+		return "not " + first
+	second = Cmp(depth, step * 3 + 2, localName)
+	if kind is 1
+		return Open + first + AndOp + second + Close
+	if kind is 2
+		return Open + first + OrOp + second + Close
+	kind is 3 then "not (" + first + AndOp + second + Close else first

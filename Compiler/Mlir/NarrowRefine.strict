@@ -1,0 +1,122 @@
+has emitter NarrowEmit
+constant Empty = NarrowRefine(NarrowEmit.Empty)
+constant UnaryNarrowMethods = ("Floor", Keyword.Not)
+constant IntWriteOps = (
+	NarrowEmit.WriteNarrow,
+	NarrowEmit.WriteSynced,
+	NarrowEmit.FusedDivide,
+	NarrowEmit.PromoteFloat,
+	NarrowEmit.AndLeftFloat,
+	NarrowEmit.AndLeftFloatSynced,
+	NarrowEmit.AndRightFloat,
+	NarrowEmit.AndRightFloatSynced
+)
+constant ResetKinds = (
+	InstructionType.Return,
+	InstructionType.Jump,
+	InstructionType.JumpEnd,
+	InstructionType.LoopBegin,
+	InstructionType.LoopEnd
+)
+Settle(initial Numbers) Numbers
+	Empty.Settle(NarrowEmit.Empty.InitialOps) is NarrowEmit.Empty.InitialOps
+	loadReuse = LoadReuse(emitter.function.method.instructions)
+	mutable ops = initial
+	for emitter.function.method.instructions.Length * 3 + 8
+		next = StepRefine(ops, loadReuse)
+		if next is ops
+			return ops
+		ops = next
+	emitter.Zeroes
+StepRefine(raw Numbers, loadReuse LoadReuse) Numbers
+	Empty.StepRefine(
+		NarrowEmit.Empty.InitialOps,
+		LoadReuse(EmitFunction.Counter.method.instructions)
+	).Length is EmitFunction.Counter.method.instructions.Length
+	if raw.Length < emitter.function.method.instructions.Length
+		return raw
+	for emitter.function.method.instructions
+		RefineOp(index, value, raw, loadReuse)
+RefineOp(at Number, entry InstructionEntry, raw Numbers, loadReuse LoadReuse) Number
+	Empty.RefineOp(0, InstructionEntry.Return(0), List(Number) + 0, LoadReuse(List(InstructionEntry))) is 0
+	op = raw(at)
+	if op is in (NarrowEmit.KeepFloat, NarrowEmit.SkipCheck) or entry.kind is InstructionType.StoreConstantToVariable
+		return op
+	if entry.kind is InstructionType.StoreRegisterToVariable
+		return HasIntInput(at, entry.payload.First, raw) then NarrowEmit.WriteNarrow else NarrowEmit.KeepFloat
+	if op is NarrowEmit.PromoteFloat
+		needs = emitter.NeedsPromote(at, emitter.WriteReg(entry, loadReuse), raw)
+		return needs then NarrowEmit.PromoteFloat else NarrowEmit.KeepFloat
+	if op is in (NarrowEmit.NarrowCompare, NarrowEmit.FusedDivide)
+		return RefineSpecial(at, entry, op, raw)
+	RefineNarrowReg(at, entry, raw, loadReuse)
+RefineSpecial(at Number, entry InstructionEntry, op Number, raw Numbers) Number
+	Empty.RefineSpecial(0, InstructionEntry.Return(0), NarrowEmit.NarrowCompare, List(Number) + 0) is 0
+	if HasBinaryInputs(at, entry, raw) is false
+		return NarrowEmit.KeepFloat
+	if op is NarrowEmit.NarrowCompare
+		return NarrowEmit.NarrowCompare
+	dst = entry.payload(3)
+	ok = emitter.HasReader(at, dst, raw, true) and emitter.HasReader(at, dst, raw, false) is false
+	ok then NarrowEmit.FusedDivide else NarrowEmit.KeepFloat
+RefineNarrowReg(at Number, entry InstructionEntry, raw Numbers, loadReuse LoadReuse) Number
+	Empty.RefineNarrowReg(0, InstructionEntry.Return(0), List(Number) + 1, LoadReuse(List(InstructionEntry))) is 0
+	base = BaseRegOp(at, entry, raw(at), raw)
+	if base is NarrowEmit.KeepFloat
+		return NarrowEmit.KeepFloat
+	reg = loadReuse.Write(entry)
+	if entry.kind is in NarrowEmit.LoadKinds and emitter.HasReader(at, reg, raw, true) is false
+		return NarrowEmit.KeepFloat
+	emitter.HasReader(at, reg, raw, false) then base + 1 else base
+BaseRegOp(at Number, entry InstructionEntry, op Number, raw Numbers) Number
+	Empty.BaseRegOp(0, InstructionEntry.Return(0), 1, List(Number) + 1) is 0
+	if entry.kind is in NarrowEmit.LoadKinds
+		return NarrowEmit.WriteNarrow
+	if entry.kind is InstructionType.Invoke
+		return BaseInvokeOp(at, entry, op, raw)
+	isCmpVal = entry.kind is in NarrowEmit.CmpKinds and entry.payload.Length > 3
+	isBinary = entry.kind is in NarrowEmit.MathKinds or isCmpVal
+	isBinary and HasBinaryInputs(at, entry, raw) then NarrowEmit.WriteNarrow else NarrowEmit.KeepFloat
+BaseInvokeOp(at Number, entry InstructionEntry, op Number, raw Numbers) Number
+	Empty.BaseInvokeOp(0, InstructionEntry.LoadNumber(0, 1), 1, List(Number) + 1) is 0
+	if entry.texts.Length < 2
+		return NarrowEmit.KeepFloat
+	decoder = PayloadDecoder(entry)
+	leftInt = HasIntInput(at, decoder.Instance, raw)
+	if entry.texts(1) is in UnaryNarrowMethods
+		return leftInt then NarrowEmit.WriteNarrow else NarrowEmit.KeepFloat
+	rightInt = decoder.Arguments.Length > 0 and HasIntInput(at, decoder.Arguments.First, raw)
+	if entry.texts(1) is not Keyword.And
+		return leftInt and rightInt then NarrowEmit.WriteNarrow else NarrowEmit.KeepFloat
+	ChooseBitAndOp(op, leftInt, rightInt)
+ChooseBitAndOp(op Number, leftInt Boolean, rightInt Boolean) Number
+	Empty.ChooseBitAndOp(NarrowEmit.AndLeftFloat, false, true) is NarrowEmit.AndLeftFloat
+	Empty.ChooseBitAndOp(NarrowEmit.AndLeftFloatSynced, false, false) is NarrowEmit.KeepFloat
+	if op is in (NarrowEmit.AndLeftFloat, NarrowEmit.AndLeftFloatSynced)
+		return rightInt then NarrowEmit.AndLeftFloat else NarrowEmit.KeepFloat
+	if op is in (NarrowEmit.AndRightFloat, NarrowEmit.AndRightFloatSynced)
+		return leftInt then NarrowEmit.AndRightFloat else NarrowEmit.KeepFloat
+	if leftInt and rightInt
+		return NarrowEmit.WriteNarrow
+	rightInt then NarrowEmit.AndLeftFloat else (leftInt then NarrowEmit.AndRightFloat else NarrowEmit.KeepFloat)
+HasBinaryInputs(at Number, entry InstructionEntry, raw Numbers) Boolean
+	Empty.HasBinaryInputs(0, InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)), List(Number) + 0) is false
+	if entry.payload.Length < 3 or StepEntry(emitter.function, at).Handles(entry)
+		return false
+	HasIntInput(at, entry.payload(1), raw) and HasIntInput(at, entry.payload(2), raw)
+HasIntInput(at Number, reg Number, raw Numbers) Boolean
+	Empty.HasIntInput(0, 0, List(Number) + 0) is false
+	loadReuse = LoadReuse(emitter.function.method.instructions)
+	for reg >= 0 then at else 0
+		pos = at - 1 - index
+		prev = emitter.function.method.instructions(pos)
+		if prev.kind is in ResetKinds
+			return false
+		if IsRegTouch(prev, reg, raw(pos), loadReuse)
+			return raw(pos) is in IntWriteOps
+	false
+IsRegTouch(entry InstructionEntry, reg Number, op Number, loadReuse LoadReuse) Boolean
+	Empty.IsRegTouch(InstructionEntry.Return(0), 0, 0, LoadReuse(List(InstructionEntry))) is false
+	if entry.kind is InstructionType.CheckError
+		return entry.payload.First is reg and op is not NarrowEmit.SkipCheck
+	loadReuse.Write(entry) is reg

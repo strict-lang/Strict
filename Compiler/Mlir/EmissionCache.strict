@@ -168,5 +168,6 @@ Share(compiler Text) Text
 	spared.Share("a") is Counting.Share("a")
 	spared.Keys(spared.functions).First is Counting.Keys(Counting.functions).First
 	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
-	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
+	narrow = Process.Variable(Emission.NarrowSwitch)
+	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol + "|" + narrow
 	Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text)) to Text

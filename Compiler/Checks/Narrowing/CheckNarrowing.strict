@@ -1,0 +1,121 @@
+has logger
+constant DefaultCount = 2000
+constant MaxCodeSize = 1000000000
+constant ServerVar = "STRICT_SERVER"
+constant RunVar = "STRICT_RUN"
+constant NarrowVar = "STRICT_NARROW"
+constant FailedPrefix = "Failed:"
+constant NarrowDir = "/Narrow"
+constant PlainDir = "/Plain"
+constant GitDir = "/.git"
+constant BatchApp = "BatchApp"
+constant SoloApp = "SoloApp"
+constant StrictExt = ".strict"
+constant ToolSeconds = CommandLimit.Scale(240)
+constant Tool = TypeSource.Absolute(CheckTests.Tool)
+Run(arguments Texts) Number
+	if File(Tool).Exists is false
+		return Error("ToolNotFound: " + Tool)
+	count = arguments.Length > 0 then arguments.First to Number else DefaultCount
+	seed = arguments.Length > 1 then arguments(1) to Number else NarrowCase.DefaultSeed
+	problem = Check(count, seed)
+	if problem is not ""
+		return Error(problem)
+	logger.Log("CheckNarrowing passed: " + count + " functions matched VM, narrowed and plain from seed " + seed)
+	0
+Check(count Number, seed Number) Text slow
+	home = Directory.Current
+	saved = (Process.Variable(ServerVar), Process.Variable(RunVar), Process.Variable(NarrowVar))
+	folder = Directory.Temporary + "/Narrow_" + Process.Id
+	WriteTrees(folder, count, seed)
+	Process.ChangeVariable(ServerVar, "0")
+	problem = VerifyTrees(folder, count, seed)
+	RestoreVars(saved)
+	Directory.Change(home)
+	ignore(Directory.Delete(folder))
+	problem
+RestoreVars(saved Texts) slow
+	Process.ChangeVariable(ServerVar, saved(0))
+	Process.ChangeVariable(RunVar, saved(1))
+	Process.ChangeVariable(NarrowVar, saved(2))
+WriteTrees(folder Text, count Number, seed Number) slow
+	batch = NarrowBatch(seed)
+	groups = batch.GroupCount(count)
+	for (NarrowDir, PlainDir)
+		sub = folder + value
+		Directory.Create(sub + GitDir)
+		File(sub + "/" + BatchApp + StrictExt).Write(batch.AppLines(groups))
+		WriteGroups(sub, count, groups, batch)
+WriteGroups(sub Text, count Number, groups Number, batch NarrowBatch) slow
+	for groups
+		offset = index * NarrowBatch.GroupSize
+		size = NarrowBatch.GroupSize.Minimum(count - offset)
+		File(sub + "/Group" + index + StrictExt).Write(batch.GroupLines(offset, size))
+VerifyTrees(folder Text, count Number, seed Number) Text slow
+	vmOut = RunVm(folder + NarrowDir)
+	if vmOut.StartsWith(FailedPrefix)
+		return "VM " + vmOut
+	narrowOut = RunBuilt(folder + NarrowDir, BatchApp, "")
+	if narrowOut.StartsWith(FailedPrefix)
+		return ShrinkBuild(folder + "/Shrink", count, seed, narrowOut)
+	plainOut = RunBuilt(folder + PlainDir, BatchApp, "0")
+	if plainOut.StartsWith(FailedPrefix)
+		return ShrinkBuild(folder + "/ShrinkPlain", count, seed, plainOut)
+	SmallestMismatch(vmOut.Lines, plainOut.Lines, narrowOut.Lines, seed)
+RunVm(sub Text) Text slow
+	Directory.Change(sub)
+	Process.ChangeVariable(RunVar, "vm")
+	Process.ChangeVariable(NarrowVar, "")
+	ran = Process.RunTool(Tool, "run " + BatchApp + StrictExt, ToolSeconds)
+	Process.ChangeVariable(RunVar, "")
+	ran.exitCode is 0 then ran.Output.Trim else FailedPrefix + " run " + ran.Output + ran.error
+RunBuilt(sub Text, app Text, narrowFlag Text) Text slow
+	Directory.Change(sub)
+	Process.ChangeVariable(RunVar, "")
+	Process.ChangeVariable(NarrowVar, narrowFlag)
+	built = Process.RunTool(Tool, "build " + app + StrictExt, ToolSeconds)
+	if built.exitCode is not 0
+		return FailedPrefix + " build " + built.Output + built.error
+	ran = Process.RunTool("./" + app + (Process.OperatingSystem is "Windows" then ".exe" else ""), "", ToolSeconds)
+	ran.exitCode is 0 then ran.Output.Trim else FailedPrefix + " exec " + ran.Output + ran.error
+SmallestMismatch(vmLines Texts, plainLines Texts, narrowLines Texts, seed Number) Text
+	CheckNarrowing(Logger).SmallestMismatch("0 T F", "0 T F", "0 T F", 1) is ""
+	CheckNarrowing(Logger).SmallestMismatch("0 T F", "0 T F", "0 F F", 1).StartsWith("Narrowing mismatch")
+	limit = vmLines.Length.Minimum(plainLines.Length).Minimum(narrowLines.Length)
+	mutable bestId = Number.NotFound
+	mutable bestSize = MaxCodeSize
+	for limit
+		if vmLines(index) is not narrowLines(index) or plainLines(index) is not narrowLines(index)
+			size = NarrowCase(index, seed).CodeSize
+			bestId = size < bestSize then index else bestId
+			bestSize = size.Minimum(bestSize)
+	if bestId >= 0
+		return NarrowCase(bestId, seed).Report("mismatch", vmLines(bestId), plainLines(bestId), narrowLines(bestId))
+	sameCount = vmLines.Length is plainLines.Length and plainLines.Length is narrowLines.Length
+	sameCount then "" else "LineCountMismatch: " + vmLines.Length + "/" + plainLines.Length + "/" + narrowLines.Length
+ShrinkBuild(sub Text, count Number, seed Number, initialError Text) Text slow
+	batch = NarrowBatch(seed)
+	for batch.GroupCount(count)
+		offset = index * NarrowBatch.GroupSize
+		size = NarrowBatch.GroupSize.Minimum(count - offset)
+		if TrySoloBuild(sub + "/g" + index, offset, size, batch) is not ""
+			found = BinarySearchBuild(sub + "/b" + index, offset, size, batch)
+			err = TrySoloBuild(sub + "/one", found, 1, batch)
+			return NarrowCase(found, seed).Report("compile", "", "", err is "" then initialError else err)
+	"NarrowBuildFailed: " + initialError
+BinarySearchBuild(sub Text, start Number, count Number, batch NarrowBatch) Number slow
+	mutable low = start
+	mutable size = count
+	mutable step = 0
+	for as long as size > 1
+		half = (size / 2).Floor.Maximum(1)
+		step = step + 1
+		leftErr = TrySoloBuild(sub + "_" + step, low, half, batch)
+		size = leftErr is not "" then half else size - half
+		low = leftErr is not "" then low else low + half
+	low
+TrySoloBuild(sub Text, start Number, count Number, batch NarrowBatch) Text slow
+	Directory.Create(sub + GitDir)
+	File(sub + "/" + SoloApp + StrictExt).Write(batch.SoloLines(start, count))
+	out = RunBuilt(sub, SoloApp, "")
+	out.StartsWith(FailedPrefix) then out else ""

@@ -38,9 +38,11 @@ Type(name Text) Text
 Load(name Text, result Text) Texts
 	Summing.Load("sum", "%a") is ("    %a = llvm.load %v_sum : !llvm.ptr -> f64")
 	Multiplying.Load("sum", "%a").Last is "    %a = arith.truncf %ad : f64 to f32"
-	loaded = "llvm.load %v_" + name + " : !llvm.ptr -> f64"
-	narrowed = SingleEmit(function, position).Narrow(result, loaded)
-	IsSummed(name) then List(Text) + (IrText.Indent + result + " = " + loaded) else narrowed
+	if IsSummed(name)
+		return function.Load(result, IrText.ValuePrefix + name).Split("\n")
+	function.Load(result + "d", IrText.ValuePrefix + name).Split("\n") + (
+		IrText.Indent + result + " = arith.truncf " + result + "d : f64 to f32"
+	)
 Add(entry InstructionEntry, at Number, left Text, right Text) Texts
 	Summing.Add(Adding, 9, "%a", "%b").First is "    %t9w = arith.extf %b : f32 to f64"
 	Summing.Add(Adding, 9, "%a", "%b").Last is "    %t9s = arith.addf %a, %t9w" + SingleEmit.Summed

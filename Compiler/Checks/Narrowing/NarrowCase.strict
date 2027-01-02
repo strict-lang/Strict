@@ -1,0 +1,124 @@
+has id Number
+has startSeed Number
+constant DefaultSeed = 20270102
+constant SeedStride = 97
+constant MiniTier = 200
+constant TierOne = 600
+constant TierTwo = 1300
+constant Sample = NarrowCase(0, DefaultSeed)
+constant Tab = "\t"
+constant Tab2 = "\t\t"
+constant NewLine = "\n"
+constant FlagName = "flag"
+constant AccName = "acc"
+constant CurName = "cur"
+constant AccSet = "acc = "
+constant AccBump = "\t\tacc = acc + 1"
+constant MutAcc = "\tmutable acc = "
+constant IfPrefix = "\tif "
+constant ForPrefix = "\tfor "
+constant RangeOpen = "Range("
+constant CallOpen = "(Fn"
+constant FirstArgs = "(\"a\", 7, false))"
+constant SecondArgs = "(\"abcd\", 6, true))"
+constant HeaderTail = "(txt Text, seed Number, flag Boolean) "
+Expr NarrowExpr
+	Sample.Expr.seed is DefaultSeed
+	NarrowExpr(startSeed + id * SeedStride)
+Depth Number
+	Sample.Depth is 0 and NarrowCase(TierOne, 1).Depth is 1 and NarrowCase(TierTwo, 1).Depth is 2
+	id < TierOne then 0 else (id < TierTwo then 1 else 2)
+IsBoolKind Boolean
+	Sample.IsBoolKind or Sample.IsBoolKind is false
+	Expr.Choice(0, id < MiniTier then 2 else 7) is 0
+MethodLines Texts
+	Sample.MethodLines.First.StartsWith("Fn0(")
+	head = "Fn" + id + HeaderTail + (IsBoolKind then "Boolean" else "Number exact")
+	(List(Text) + head) + BodyLines(Expr.Choice(0, id < MiniTier then 2 else 7))
+BodyLines(shape Number) Texts
+	Sample.BodyLines(0).Length is 1
+	if shape is 0
+		return List(Text) + (Tab + Expr.Logic(Depth, 2, ""))
+	if shape is 1
+		return PureNumLines
+	if shape is 2
+		return BranchWriteLines
+	if shape is 3
+		return SingleLoopLines
+	shape is 4 then DualLoopLines else (shape is 5 then FifthLines else BoolLocalLines)
+FifthLines Texts
+	Sample.FifthLines.Length >= 6
+	Expr.Choice(8, 2) is 0 then CopyLoopLines else BytesSumLines
+PureNumLines Texts
+	Sample.PureNumLines.Length >= 1
+	ex = Expr
+	if ex.Choice(1, 2) is 0
+		return List(Text) + (Tab + ex.Num(Depth + 1, 3, ""))
+	(Tab + "zero = seed and " + ex.Pick(2, NarrowExpr.Masks), Tab + ex.Num(Depth + 1, 4, "zero"))
+BranchWriteLines Texts
+	Sample.BranchWriteLines.Length is 6
+	ex = Expr
+	first = ex.Pick(1, NarrowExpr.EdgePool)
+	c1 = ex.Choice(2, 2) is 0 then FlagName else ex.Cmp(0, 3, "")
+	c2 = ex.Choice(4, 2) is 0 then FlagName else "not flag"
+	w1 = (MutAcc + first, IfPrefix + c1, Tab2 + AccSet + ex.Pick(5, NarrowExpr.SmallPool))
+	w2 = (IfPrefix + c2, Tab2 + AccSet + ex.Pick(6, NarrowExpr.SmallPool))
+	w1 + w2 + (Tab + ex.AddSub(false, "(acc + " + ex.Pick(7, ("1", "3")) + ")", first))
+SingleLoopLines Texts
+	Sample.SingleLoopLines.Length is 4
+	ex = Expr
+	init = ex.Pick(1, NarrowExpr.EdgePool)
+	b1 = ex.Pick(2, NarrowExpr.BoundsPool)
+	b2 = ex.Pick(3, NarrowExpr.BoundsPool)
+	step = ex.Choice(4, 2) is 0 then "acc + 1" else "acc - 1"
+	(MutAcc + init, ForPrefix + RangeOpen + b1 + ", " + b2 + ")", Tab2 + AccSet + step, Tab + ex.Num(Depth, 5, AccName))
+DualLoopLines Texts
+	Sample.DualLoopLines.Length is 6
+	ex = Expr
+	init = ex.Pick(1, NarrowExpr.EdgePool)
+	top = ex.Pick(2, ("5", "8", "10"))
+	low = ex.Pick(3, ("0", "1", "2"))
+	head = (MutAcc + init, ForPrefix + ex.Pick(4, ("1", "2", "3")), AccBump)
+	down = ex.Choice(5, 2) is 0 then RangeOpen + top + ", " + low + ")" else RangeOpen + low + ", " + top + ")"
+	head + (ForPrefix + down, AccBump, Tab + ex.AddSub(false, AccName, init))
+CopyLoopLines Texts
+	Sample.CopyLoopLines.Length is 7
+	ex = Expr
+	cnt = ex.Pick(1, ("3", "4", "5"))
+	mod = ex.Pick(2, ("2", "3"))
+	cmp = ex.Choice(3, 2) is 0 then " is 0" else " > 0"
+	init = (Tab + "mutable turn = 0", Tab + "mutable items = List(Mutable(Number)) + " + ex.Pick(4, ("1", "7")))
+	step = (ForPrefix + cnt, Tab2 + "turn = (turn + 1) % " + mod, Tab2 + "if turn" + cmp)
+	init + step + ("\t\t\titems.Add(items(items.Length - 1))", Tab + "items.Length")
+BytesSumLines Texts
+	Sample.BytesSumLines.Length is 6
+	ex = Expr
+	(
+		"\tbytes = (Byte(10), Byte(20), Byte(30), Byte(40))",
+		"\tmutable sum = " + ex.Pick(2, NarrowExpr.SmallPool),
+		"\tfor row, col in Range(0, " + ex.Pick(1, ("2", "3", "4")) + "), Range(0, 2)",
+		"\t\tif row + col < bytes.Length",
+		"\t\t\tsum = sum + bytes(row + col)",
+		Tab + ex.Num(0, 3, "sum")
+	)
+BoolLocalLines Texts
+	Sample.BoolLocalLines.Length is 5
+	ex = Expr
+	init = Tab + "mutable cur = " + ex.Pick(1, NarrowExpr.SignedSmallPool)
+	bump = Tab + "cur = cur + (seed and " + ex.Pick(2, NarrowExpr.Masks) + ")"
+	flagInit = Tab + "mutable ok = " + (ex.Choice(3, 2) is 0 then "true" else "false")
+	flagSet = Tab + "ok = " + ex.Logic(Depth, 4, CurName)
+	(init, bump, flagInit, flagSet, Tab + "(ok then cur else " + ex.Num(0, 5, CurName) + ")")
+CallExpr Text
+	Sample.CallExpr.IndexOf(CallOpen) > 0
+	show = IsBoolKind then "ShowBool" else "ShowNum"
+	"\"" + id + " \" + " + show + CallOpen + id + FirstArgs + " + \" \" + " + show + CallOpen + id + SecondArgs
+CodeSize Number
+	Sample.CodeSize > 5
+	Text.Combine(MethodLines, NewLine).Length
+Report(kind Text, vmLine Text, plainLine Text, narrowLine Text) Text
+	Sample.Report("mismatch", "x", "x", "y").StartsWith("Narrowing ")
+	"Narrowing " + kind + " at id=" + id + " seed=" + startSeed + ":\n" + Text.Combine(
+		MethodLines,
+		NewLine
+	) + "\nVM=" + vmLine + " Plain=" + plainLine + " Narrowed=" + narrowLine
