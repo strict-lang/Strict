@@ -23,9 +23,10 @@ Emit(function EmitFunction) Text
 	free = reach.Length is 0 then reach else reach + WholeBody(wholly, callers, isFree = true).Lines
 	whole = WholeBody(wholly, callers).Lines + free
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")
-Enrich(indexed EmitFunction) EmitFunction
-	Emission(EmitModule.NoFunctions, List(Text)).Enrich(EmitFunction.Counter).kindTable.narrowOps.Length is 2
-	if Process.Variable(NarrowSwitch) is "0"
+Enrich(indexed EmitFunction, isNarrowed = Process.Variable(NarrowSwitch) is "1") EmitFunction
+	Emission(EmitModule.NoFunctions, List(Text)).Enrich(EmitFunction.Counter, true).kindTable.narrowOps.Length is 2
+	Emission(EmitModule.NoFunctions, List(Text)).Enrich(EmitFunction.Counter, false).kindTable.narrowOps.Length is 0
+	if isNarrowed is false
 		return indexed
 	table = indexed.kindTable
 	emitter = ActiveNarrow(indexed)

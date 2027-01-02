@@ -3,7 +3,6 @@ has position Number
 constant runCall = "@strict_list_copy_run"
 constant plainLine = "    %t7x = func.call @strict_list_read(%t7l, %t7i, %t7nb) : (f64, f64, f64) -> f64"
 constant plainLines = List(Text) + plainLine
-constant boolSignature = " : i1"
 constant trueText = "true"
 constant falseText = "false"
 constant bbPrefix = "  ^bb"
@@ -26,7 +25,7 @@ constant OwnedCopyFunction = EmitFunction(
 constant callSignature = " : (f64, f64, f64, i1, i1) -> f64"
 Emit(plain Texts) Texts
 	Text.Combine(ListRunCopy(ListRunFacts.CopyFunction, 7).Emit(plainLines)).IndexOf(runCall) > 0
-	Text.Combine(ListRunCopy(OwnedCopyFunction, 10).Emit(plainLines)).IndexOf(trueText + boolSignature) > 0
+	"    %t10rown = arith.constant true" is in ListRunCopy(OwnedCopyFunction, 10).Emit(plainLines)
 	Text.Combine(ListRunCopy(ListRunFacts.ForwardFunction, 4).Emit(plainLines)).IndexOf(runCall) > 0
 	Text.Combine(ListRunCopy(ListRunFacts.MergingFunction, 12).Emit(plainLines)).IndexOf(runCall) > 0
 	Text.Combine(ListRunCopy(ListRunFacts.NestedFunction, 4).Emit(plainLines)) is Text.Combine(plainLines)
@@ -52,10 +51,10 @@ Prefix(begin Number, writePos Number, target Text) Texts
 	rem = IrText.Indent + temp + "rr = arith.subf %t" + begin + "n, " + temp + "rk" + IrText.OfF64
 	leafLine = IrText.Indent + temp + "rleaf = arith.constant " + (
 		IsLeaf(target, writePos) then trueText else falseText
-	) + boolSignature
+	)
 	ownedLine = IrText.Indent + temp + "rown = arith.constant " + (
 		IsOwned(target, writePos) then trueText else falseText
-	) + boolSignature
+	)
 	loads + (rem, leafLine, ownedLine) + FastBranch(begin, temp, target)
 FastBranch(begin Number, temp Text, target Text) Texts
 	ListRunCopy(ListRunFacts.CopyFunction, 7).FastBranch(0, "%t7", "result").Length is 7
