@@ -11,15 +11,18 @@ has id = 0
 constant waitSeconds = 60
 constant pollSeconds = 0.02
 constant removeSeconds = 2
+constant codeSeconds = 10
 constant Late = -1
 constant nested = "_test"
 constant Lanes = 2
 constant strict = "strict"
 constant windows = "Windows"
+constant cmd = "cmd"
 constant slotName = "STRICT_SLOT"
 constant serverName = "STRICT_SERVER"
 constant slowLine = "Test too slow: a is 1 in Run at A.strict:line 2 (200 ms)"
 constant probe = TestChild(Logger, "obj/output/TestChild.strict", "obj/output/TestChild.done", "obj/output/TestChild.log")
+constant late = TestChild(probe, donePath = "obj/output/TestChild.late")
 Start TestChild slow
 	TestChild(Logger, "obj/output/Missing.strict").Start.donePath is ""
 	if File(path).Exists is false
@@ -70,7 +73,7 @@ Launch(source Text, done Text, log Text) Number slow
 	command = "\"" + Tool(Process.Current.executable) + "\" test \"" + source + redirect
 	if Process.OperatingSystem is windows
 		settings = "/c set " + server + "&& set STRICT_BUILD_PROFILE=&& set STRICT_SLOT=" + testSlot
-		return Process("cmd").Launch(settings + "&& (" + command + ")")
+		return Process(cmd).Launch(settings + "&& (" + command + ")")
 	Process("sh").Launch("-c '" + server + " STRICT_BUILD_PROFILE= STRICT_SLOT=" + testSlot + " " + command + "'")
 Slot(source Text, slot Text) Text
 	TestChild(Logger).Slot("A.strict", "") is "0" + nested and TestChild(Logger).Slot("A.strict", "7") is "7" + nested
@@ -140,13 +143,22 @@ HasPassed Boolean slow
 ReadCode(isDone Boolean) Text slow
 	TestChild(Logger).ReadCode(false) is "1"
 	File("obj/output/TestChild.done").Write("0") is not Error and probe.ReadCode(true) is "0"
+	late.WriteLater is not Error and late.ReadCode(true) is "0"
 	if isDone is false
 		return "1"
-	first = File(donePath).ReadText.Trim
-	if first is not ""
-		return first
-	Process.Wait(pollSeconds)
-	File(donePath).ReadText.Trim
+	deadline = Process.Elapsed + codeSeconds
+	mutable code = File(donePath).ReadText.Trim
+	for as long as code is "" and Process.Elapsed < deadline
+		Process.Wait(pollSeconds)
+		code = File(donePath).ReadText.Trim
+	code
+WriteLater slow
+	late.WriteLater is not Error
+	ignore(File(donePath).Write(""))
+	writing = "echo 0 > \"" + donePath + "\""
+	isWindows = Process.OperatingSystem is windows
+	command = isWindows then "/c (for /l %i in (1,1,1999) do @set a=) & " + writing else "-c 'sleep 0.1; " + writing + "'"
+	ignore(Process(isWindows then cmd else "sh").Launch(command))
 IsApart(main TypeEntry, memory Number) Boolean
 	TestChild(Logger).IsApart(TestReach.TestedSample, 0)
 	TestChild(Logger).IsApart(TestReach.TestedSample, ResidentBudget.LargeMachineBytes)
