@@ -1,0 +1,70 @@
+has logger
+constant tool = TypeSource.Absolute(CheckTests.Tool)
+constant variables = ("STRICT_SERVER", "STRICT_SLOT", "STRICT_LATER")
+constant seconds = CommandLimit.Scale(120)
+constant mainFile = "Main.strict"
+constant workFile = "Wide.strict"
+constant base = "obj/Main-"
+constant extra = base + HotPart.Index
+constant objectExtension = ".o"
+constant main = "has logger\nRun\n\tlogger.Log(Wide.All)"
+constant fifth = "M5(number Number) Number\n\tnumber > 1000 then "
+constant stop = "stop"
+constant least = 3240
+constant most = 12
+Run Number
+	if Process.OperatingSystem is not "Windows"
+		logger.Log("CheckExtraPart skipped: only builds for Windows keep an edited function in a part of its own")
+		return 0
+	home = Directory.Current
+	folder = Directory.Temporary + "/ExtraPart_" + Process.Id
+	problem = Separate(folder)
+	Directory.Change(home)
+	if problem is not ""
+		return Error("ExtraPart: " + problem + "\nkept in " + folder + ", tested with " + tool)
+	Directory.Delete(folder)
+	logger.Log("CheckExtraPart passed: an edited function is compiled alone, in one part that a full build removes")
+	0
+Separate(folder Text) Text slow
+	saved = (Process.Variable(variables(0)), Process.Variable(variables(1)), Process.Variable(variables(2)))
+	for ("", "extrapart", "0")
+		Process.ChangeVariable(variables(index), value)
+	problem = Compare(folder)
+	ignore(Process.RunTool(tool, stop))
+	for saved
+		Process.ChangeVariable(variables(index), value)
+	problem
+Compare(folder Text) Text slow
+	Directory.Create(folder + "/.git")
+	Directory.Change(folder)
+	File(mainFile).Write(main)
+	first = Build(Stopped.Wide(0), least) + Expect(false)
+	moved = Build(Stopped.Wide(5), least + 1) + Expect(true)
+	again = Change(Written)
+	mutable others = ""
+	for Range(1, most)
+		others = others + Build(Stopped.Wide(Range(1, value + 1)), least + value) + Expect(true)
+	ignore(Process.RunTool(tool, stop))
+	first + moved + again + others + Build(Stopped.Wide(7), least + 1) + Expect(false)
+Change(before Numbers) Text slow
+	Build(Stopped.Wide(5).Replace(fifth + 6, fifth + 7), least + 2) + Alone(before)
+Build(source Text, expected Number) Text slow
+	File(workFile).Write(source)
+	built = Process.RunTool(tool, "build Main.strict", seconds)
+	ran = Process.RunTool(Directory.Current + "/Main", "").Output.Trim
+	isRight = built.exitCode is 0 and ran is "" + expected
+	isRight then "" else "\nprinted " + ran + " instead of " + expected + built.Output
+Expect(isKept Boolean) Text slow
+	count = Directory.Files("obj", "Main-*.o").Length
+	isKeyed = File(extra + ".owned").Exists
+	isRight = File(extra + objectExtension).Exists is isKept and isKeyed is isKept
+	isRight and count <= HotPart.Slots then "" else "\n" + extra + " with " + count + " parts, expected " + isKept
+Written Numbers slow
+	for Range(0, HotPart.Slots)
+		File(base + value + objectExtension).Exists then File(base + value + objectExtension).Modified else 0
+Alone(before Numbers) Text slow
+	mutable renewed = List(Mutable(Number))
+	for Written
+		if value is not before(index)
+			renewed.Add(index)
+	renewed is List(Number) + HotPart.Index then "" else "\ncompiled again were the parts " + (renewed to Text)

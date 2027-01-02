@@ -9,6 +9,7 @@ has Nowhere Texts
 has Keys Texts
 has SharedMap = Dictionary(Text, Number)
 has DeclMap = Dictionary(Text, Number)
+has Homes = List(Number)
 constant Empty = LaidMemory(List(Text), List(Number), List(Number), List(Number))
 constant Sample = LaidMemory(("module {", "  func.func @A() {", "  }", "}"), List(Number) + 1, List(Number) + 2, List(Number) + 0)
 IsLaid Boolean

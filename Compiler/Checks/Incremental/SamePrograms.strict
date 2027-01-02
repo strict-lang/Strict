@@ -38,3 +38,11 @@ Place(built Bytes, wanted Bytes) Number
 		if index >= wanted.Length or value is not wanted(index)
 			return index
 	built.Length
+Copy(source Text, target Text) slow
+	ignore(Directory.Create(target))
+	for Directory.Files(source, "*.strict") + Directory.Files(source, "*.c") + Directory.Files(source, "*.ico")
+		File(target + "/" + Path(value.Replace("\\", "/")).FileName.text).Write(File(value).ReadBytes)
+	for Directory.Directories(source)
+		name = Path(value.Replace("\\", "/")).FileName.text
+		if name is not in ("obj", ".git")
+			Copy(value, target + "/" + name)

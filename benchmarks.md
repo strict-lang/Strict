@@ -49,6 +49,15 @@ Everyday build with the server running, 16 threads, AiServer, 2027-01-01, one nu
 
 `clang --version` was started 37 times for the C files, 0.70 s, now once. `GpuContract` asked for every loop whether it could run on the card before it looked whether the type has a list that must run there, 0.1 to 0.35 s. The written MLIR of Strict, Arena Wars, Torins Defense (Windows and web), Rocket Commander, FractalZoomer (Windows and web), MossImage, H3Image, H3Video, StrictGen and MossWeb (web), nine programs beside Strict, is the same byte by byte before and after the second step.
 
+The changed function in an object part of its own, and no collection before one clang while memory is free (2027-01-02, median of 5 in two blocks with the order of the versions swapped, other work on the machine):
+
+| Game | before | after |
+|---|---|---|
+| Arena Wars, `FogOfWar.strict` | 2.08 and 2.21 s | 1.45 and 1.48 s |
+| Torins Defense, `Ambient.strict` | 2.44 and 3.04 s | 2.22 and 1.99 s |
+
+A Torins Defense built this way runs as fast as one from a full build: at most 0.5 % slower with 1 thread, -3.7 to +2.6 % with 8 threads (60 pairs).
+
 ## DueTests.Add and used files in plain builds
 
 Measured on AiServer (while other agents ran concurrent builds/tests), 2026-12-30. Baseline `obj/strict.stage76.exe` vs optimized `obj/strict.stage8.exe` (`NamedFiles` single stamp pass + head short-circuit without `Unpack`, `VerdictLog.IsProven` negative+positive `Memo`, `OwnChanges.Due` `O(1)` `Mentions.MarkNames` lookup, `GitLook` `git status` + `git ls-files` beside `clang` and `Tracked` `Memo`, `DueTests` single `Execute.Stale` pass, and post-build `FinishUnproven`).

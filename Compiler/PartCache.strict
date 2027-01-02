@@ -137,7 +137,7 @@ HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	PartCache(Published).HasPublished(Published + "/p", Toolchain.OnWindows)
 	Directory.Files(Published + toolsPartCache, "*.o").Length is 1
 	mutable stamp = ""
-	for Toolchain.Parts
+	for HotPart.Slots
 		part = base + "-" + value
 		text = File(part).Exists and File(part + ownedExtension).Exists and IsFresh(part, since) then Seal(part) else ""
 		if text is not "" and IsShared(value, text, root)

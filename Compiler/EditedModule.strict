@@ -5,7 +5,8 @@ has stamp = ""
 has IsLowered = false
 has Problem = ""
 constant Skipped = "module edited"
-constant setting = "STRICT_EDITED_PARTS"
+constant Setting = "STRICT_EDITED_PARTS"
+constant Plain = "plain"
 constant going = Text.Combine(MlirSplit.CallingFunction, "\n")
 constant longer = going.Replace("    return %r", "    %s = arith.addf %r, %r : f64\n    return %s")
 constant called = "  func.func private @B(%p0: f64) -> f64 {\n    return %p0 : f64\n  }"
@@ -29,7 +30,7 @@ IsHosted(build NativeBuild) Boolean
 	EditedModule(kept, "./Compiler/obj/Strict").IsHosted(NativeBuild(false)) is false
 	isShipped = build.isWeb or build.isAndroid or build.isIOS or build.isReleased or build.isFull or build.isCrossing
 	isParted = Platform.Current is Platform.Windows and RuntimeFiles.IsSelf(base) is false
-	isAsked = Process.Variable(setting) is not "0" and Process.Variable(ToolRunner.OnePiece) is not "1"
+	isAsked = Process.Variable(Setting) is not "0" and Process.Variable(ToolRunner.OnePiece) is not "1"
 	isShipped is false and isParted and base.EndsWith(".test") is false and isAsked
 Fit(build NativeBuild, text Text) ModuleMemory
 	Sample.Fit(NativeBuild(false), "module {\n}").isFitted is Sample.IsHosted(NativeBuild(false))
@@ -71,10 +72,23 @@ Edit(differing Numbers) EditedParts
 		return ApplyGlobals(
 			Laid.parts, EditedDiff(memory.sections, memory.next), memory.text is not "" or memory.laid.IsLaid
 		)
-	mutable current = Laid
+	started = Laid
+	mutable current = started
 	for differing
 		current = current.Refused is "" then current.Swapped(memory.sections(value), memory.next(value)) else current
-	current
+	Heat(started.parts, current)
+Heat(before MlirParts, edited EditedParts) EditedParts
+	Sample.Heat(MlirParts.Sample, EditedParts(MlirParts.Sample)).parts is MlirParts.Sample
+	constant warm = MlirParts(MlirParts.Sample, known = MlirParts.Sample.Keys)
+	constant edit = EditedParts(MlirParts(warm, known = ("a", warm.known.Last)))
+	Sample.Heat(warm, edit).parts.owners.First is HotPart.Index
+	Sample.Heat(warm, edit).parts.homes is warm.owners
+	if edited.Refused is not "" or Process.Variable(Setting) is Plain
+		return edited
+	parts = edited.parts
+	owners = parts.Hot.Renew(before.known, parts.known)
+	homes = parts.homes.Length is 0 then parts.owners else parts.homes
+	owners is parts.owners then edited else EditedParts(MlirParts(parts, owners = owners, homes = homes))
 Globals(differing Numbers) Numbers
 	Sample.Globals((2, 3)) is (2)
 	Sample.Globals(List(Number) + 3).Length is 0
@@ -106,8 +120,9 @@ ApplyGlobals(parts MlirParts, diff EditedDiff, hasText Boolean) EditedParts
 		if current.Refused is ""
 			current = current.Swapped(value, applied.newFuncs(index))
 	if current.Refused is not "" or applied.removed is false
-		return current
-	EditedParts(MlirParts(current.parts, sharedMap = MlirScan(current.parts.split).IndexNames(current.parts.shared)))
+		return Heat(parts, current)
+	indexed = MlirScan(current.parts.split).IndexNames(current.parts.shared)
+	Heat(parts, EditedParts(MlirParts(current.parts, sharedMap = indexed)))
 Laid EditedParts
 	Sample.Laid.parts.known.Length is 2
 	Sample.Laid.parts.starts is (3, 7)
@@ -129,7 +144,8 @@ Parts(laid LaidMemory) MlirParts
 		laid.Nowhere,
 		laid.SharedMap,
 		laid.DeclMap,
-		laid.Keys
+		laid.Keys,
+		laid.Homes
 	)
 Save(parts MlirParts) LaidMemory
 	EditedModule.Save(MlirParts.Sample).starts is (3, 7) and EditedModule.Save(MlirParts.Sample).ends is (6, 9)
@@ -145,7 +161,8 @@ Save(parts MlirParts) LaidMemory
 		parts.nowhere,
 		parts.known,
 		parts.sharedMap,
-		parts.declMap
+		parts.declMap,
+		parts.homes
 	)
 Keep(parts MlirParts) ModuleMemory
 	Sample.Keep(MlirParts.Sample).isFitted and Sample.Keep(MlirParts.Sample).text is ""
@@ -165,18 +182,13 @@ Digests Texts
 Stamp Text
 	EditedModule(ModuleMemory("obj/A", "", "t", digests = ("a", "b")), "obj/A").Stamp is LinkStamp.Digest("a\nb\nt")
 	LinkStamp.Digest(Text.Combine(memory.digests + memory.tail, "\n"))
-Joined Number
-	Sample.Joined is Text.Combine(kept.next, "\n").Length
-	mutable total = memory.next.Length - 1
-	for memory.next
-		total = total + value.Length
-	total
 HostEnd Number
-	Sample.HostEnd is Sample.Joined
+	Sample.HostEnd is kept.Joined
 	EditedModule(ModuleMemory("obj/A", next = ("a", "}", "gpu")), "obj/A").HostEnd is 3
 	if memory.next.Length > 1 and memory.next.Last is "}"
-		return Joined
-	memory.next.Length > 2 and memory.next(memory.next.Length - 2) is "}" then Joined - 1 - memory.next.Last.Length else 0
+		return memory.Joined
+	isClosed = memory.next.Length > 2 and memory.next(memory.next.Length - 2) is "}"
+	isClosed then memory.Joined - 1 - memory.next.Last.Length else 0
 Lowered(build NativeBuild, mlir Text, tools Toolchain) EditedModule slow
 	Sample.Lowered(released, "module {\n}", Toolchain.OnWindows).stamp is ""
 	Sample.Lowered(released, "module {\n}", Toolchain.OnWindows).memory is kept
@@ -191,7 +203,9 @@ Lowered(build NativeBuild, mlir Text, tools Toolchain) EditedModule slow
 	EditedModule(ModuleMemory(memory, isFitted = false, next = List(Text)), base, "", Stamp, true, lowered)
 Fault(build NativeBuild, parts MlirParts, mlir Text, tools Toolchain) Text
 	Sample.Fault(released, MlirParts.Sample, grown, Toolchain.OnWindows) is "EditedLinesDiffer"
-	fresh = MlirParts(MlirSplit(mlir.Lines)).Laid
+	laid = MlirParts(MlirSplit(mlir.Lines)).Laid
+	isHot = parts.homes.Length > 0 and laid.owners is parts.homes
+	fresh = isHot then MlirParts(laid, owners = parts.owners, homes = parts.homes) else laid
 	if fresh.split.lines is not parts.split.lines
 		return "EditedLinesDiffer"
 	isLaid = fresh.starts is parts.starts and fresh.ends is parts.ends and fresh.owners is parts.owners

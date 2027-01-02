@@ -211,7 +211,7 @@ PartsCompiled(base Text) Boolean
 	OnWindows.PartsCompiled("obj/output/Broken") is false
 	mutable compiling = List(Mutable(Text))
 	parted = PartCache.Prefix(base, cpu)
-	for Parts
+	for HotPart.Slots
 		part = parted + "-" + value
 		if File(part).Exists and File(part + ".o").Exists is false
 			compiling.Add(Bitcode(part))
@@ -229,7 +229,7 @@ PartObjects(base Text) Text
 	Toolchain(Platform.Windows, ".", cpu = "skylake").PartObjects("obj/output/Cpu").IndexOf("Cpu.skylake-0.o") > 0
 	mutable parts = ""
 	parted = PartCache.Prefix(base, cpu)
-	for Parts
+	for HotPart.Slots
 		if File(parted + "-" + value + ".o").Exists
 			parts = parts + " " + Quote(parted + "-" + value + ".o")
 	parts

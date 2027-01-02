@@ -32,6 +32,12 @@ Differing Numbers
 	for sections
 		if value is not next(index)
 			index
+Joined Number
+	Sample.Joined is Text.Combine(Sample.next, "\n").Length
+	mutable total = next.Length - 1
+	for next
+		total = total + value.Length
+	total
 IsSame(at Number) Boolean
 	Sample.IsSame(0) is false
 	ModuleMemory(Sample, digests = ("1", "2", "3")).IsSame(0)

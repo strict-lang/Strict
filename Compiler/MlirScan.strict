@@ -98,6 +98,17 @@ PartTags(pieces Texts, root Text, stamp Text, flags Text) Texts
 	MlirScan.PartTags(taggedPieces, ".", "s", "f")(8) is not "" and MlirScan.PartTags(taggedPieces, ".", "s", "f")(9) is ""
 	known = stamp is "" then Dictionary(Text, Boolean) else Mentions.MarkNames(PartCache(root).FindNames(root))
 	LinkStamp.Tags(pieces, known, stamp, flags)
+Used(texts Texts) Dictionary(Text, Number)
+	"x_1" is in MlirScan.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  call @x_1(%a)"))
+	"x_1" is not in MlirScan.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  }"))
+	mutable used = Dictionary(Text, Number)
+	for texts
+		line = value
+		mutable at = line.IndexOf("@")
+		for as long as at >= 0
+			used(Token(line, at + 1)) = 0
+			at = line.IndexOf("@", at + 1)
+	used
 Token(line Text, start Number) Text
 	MlirScan.Token("@x_1 : !llvm.ptr", 1) is "x_1"
 	MlirScan.Token("call @B() : () -> f64", 6) is "B"

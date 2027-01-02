@@ -153,6 +153,7 @@ constant Scenarios = (
 	HandedShapes.Constant, HandedShapes.Inlined, HandedShapes.Returned, HandedShapes.Narrowed,
 	HandedShapes.Generic, HandedShapes.Looped, HandedShapes.Listed, HandedShapes.Changed
 )
+constant modes = (EditedModule.Plain, "hot")
 constant names = (
 	"Layered", "Generics", "Nearer", "Overloads", "Colliding", "Bridged", "Symbols", "Icons", "Lanes", "Tested", "Shared",
 	"Hashes",
@@ -172,19 +173,25 @@ constant names = (
 	"HandedBound", "HandedBoundLast", "HandedSummed", "HandedListed",
 	"HandedTable", "HandedLost", "HandedTruth", "HandedTwice",
 	"HandedConstant", "HandedInlined", "HandedReturned", "HandedNarrowed",
-	"HandedGeneric", "HandedLooped", "HandedValues", "HandedMutable"
+	"HandedGeneric", "HandedLooped", "HandedValues", "HandedMutable",
+	"Random", "Hot"
 )
 Run(arguments Texts) Number
 	if File(tool).Exists is false
 		return Error("ToolNotFound: " + tool)
 	seed = arguments.Length > 0 then arguments(0) to Number else Time.Now.Floor % 1000000
 	count = arguments.Length > 1 then arguments(1) to Number else 8
-	problem = Check(seed, count, arguments.Length > 2 then arguments(2) else "")
+	only = arguments.Length > 2 then arguments(2) else ""
+	root = Directory.Temporary + "/IncCheck_" + Stopped.Slot(only) + "_" + seed + "_" + Process.Id
+	mutable problem = ""
+	for modes
+		problem = problem + Check(seed, count, only, root + "/" + value)
 	if problem is not ""
-		return Error(problem.Trim)
+		return Error(problem.Trim + "\nprojects and what strict wrote (*.log) are kept in " + root)
+	ignore(Directory.Delete(root))
 	logger.Log("CheckIncremental passed with " + count + " random edits of seed " + seed + " using " + tool)
 	0
-Check(seed Number, count Number, only Text) Text slow
+Check(seed Number, count Number, only Text, root Text) Text slow
 	home = Directory.Current
 	saved = (
 		Process.Variable(serverVar),
@@ -194,19 +201,15 @@ Check(seed Number, count Number, only Text) Text slow
 		Process.Variable(emissionCheckVar),
 		Process.Variable(LaterTests.Switch)
 	)
-	slot = Stopped.Slot(only)
-	root = Directory.Temporary + "/IncCheck_" + slot + "_" + seed + "_" + Process.Id
-	Process.ChangeVariable(slotVar, slot)
+	Process.ChangeVariable(slotVar, Stopped.Slot(only))
+	Process.ChangeVariable(EditedModule.Setting, Path(root).FileName.text)
 	Process.ChangeVariable(LaterTests.Switch, "")
-	problem = RunAll(root, Time.Now.Floor to Text, RandomEdits(seed).Steps(count), only)
+	problem = RunAll(root, Time.Now.Floor to Text, (RandomEdits(seed).Steps(count), HotEdits(seed).Steps(count)), only)
 	StopServers
 	for saved
 		Process.ChangeVariable(variables(index), value)
 	Directory.Change(home)
-	if problem is not ""
-		return problem + "\nprojects and what strict wrote (*.log) are kept in " + root
-	ignore(Directory.Delete(root))
-	""
+	problem is "" then "" else "\n" + root + ":" + problem
 StopServers slow
 	slot = Process.Variable(slotVar)
 	base = slot is "" or slot.EndsWith(Stopped.TestSuffix) then (slot is "" then "97" else Stopped.Turn(slot)) else slot
@@ -230,17 +233,15 @@ Cache(work Text, key Text, content Text) slow
 		Directory.Change(work)
 		Process.ChangeVariable(serverVar, "0")
 		ignore(Process.RunTool(tool, commands(0), content to Number))
-RunAll(root Text, cutoff Text, random List(Texts), only Text) Text slow
+RunAll(root Text, cutoff Text, random List(List(Texts)), only Text) Text slow
 	mutable problems = ""
-	for Scenarios
+	for Scenarios + random
 		kept = Stopped.IsSelected(only, index, names(index))
 		problem = kept then RunScenario(root + "/" + names(index), value, cutoff) else ""
 		if problem is not ""
 			told = names(index) is in ChangedConstants.Guarded then ChangedConstants.Warning else ""
 			problems = problems + "\n" + names(index) + " " + problem + told
-	ranRandom = Stopped.IsSelected(only, Scenarios.Length, "Random")
-	randomProblem = ranRandom then RunScenario(root + "/Random", random, cutoff) else ""
-	problems + (randomProblem is "" then "" else "\nRandom " + randomProblem)
+	problems
 RunScenario(work Text, steps List(Texts), cutoff Text) Text slow
 	Process.ChangeVariable(symbolsVar, "")
 	Process.ChangeVariable(Stopped.ToolVariable, "")
@@ -280,17 +281,25 @@ KeepTime(path Text, content Text) slow
 	File(path).Write(content)
 	ignore(Process.RunTool(powershell, item + " = [DateTime]::new(" + ticks + RandomEdits.Settling))
 Step(work Text, expected Text, fresh Text, cutoff Text) Text slow
-	Copy(work, fresh)
 	command = Command(expected)
-	reference = Build(fresh, "0", cutoff, command)
+	reference = Refer(work, fresh, cutoff, command)
 	if Fits(reference, expected) is false
 		return "the fresh build gave [" + reference + "], written down is [" + expected + "]"
 	turn = Process.Variable(Alternated.Variable)
-	same = SamePrograms(command, work, fresh)
+	same = SamePrograms(Process.Variable(EditedModule.Setting) is EditedModule.Plain then command else "", work, fresh)
 	served = turn is Alternated.Direct then reference else same.Judge(Build(work, Alternated.Served, "", command))
 	direct = turn is Alternated.Served then reference else same.Judge(Build(work, Alternated.Direct, "", command))
 	ignore(Directory.Delete(fresh))
 	Differs("served", served, reference, expected) + Differs("direct", direct, reference, expected)
+Refer(work Text, fresh Text, cutoff Text, command Text) Text slow
+	told = fresh.Replace("/" + Process.Variable(EditedModule.Setting) + "/", "/told/")
+	if File(told).Exists
+		return File(told).ReadText
+	SamePrograms.Copy(work, fresh)
+	reference = Build(fresh, "0", cutoff, command)
+	Directory.Create(Path(told).PathOnly.text)
+	File(told).Write(reference)
+	reference
 Differs(kind Text, quick Text, reference Text, expected Text) Text
 	probe.Differs("served", "exit 0: 3\n", "exit 0: 3\n", "3") is ""
 	probe.Differs("direct", failed + "1: x", failed + "1: y", "!x") is ""
@@ -359,11 +368,3 @@ Observe(folder Text, exe Text) Text slow
 	shown = TestIcon.Describe(folder + "/Main.ico", exe)
 	isAsked = Process.Variable(symbolsVar) is "1"
 	shown + (isAsked is false then "" else (File(folder + "/Main.pdb").Exists then "symbols\n" else "no symbols\n"))
-Copy(source Text, target Text) slow
-	ignore(Directory.Create(target))
-	for Directory.Files(source, "*.strict") + Directory.Files(source, "*.c") + Directory.Files(source, "*.ico")
-		File(target + "/" + Path(value.Replace("\\", "/")).FileName.text).Write(File(value).ReadBytes)
-	for Directory.Directories(source)
-		name = Path(value.Replace("\\", "/")).FileName.text
-		if name is not in ("obj", ".git")
-			Copy(value, target + "/" + name)

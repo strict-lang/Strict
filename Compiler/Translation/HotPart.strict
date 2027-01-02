@@ -1,0 +1,110 @@
+has split MlirSplit
+has starts Numbers
+has ends Numbers
+has owners Numbers
+has homes Numbers
+has names Dictionary(Text, Number)
+has small Number
+constant Index = ToolRunner.Parts
+constant Slots = Index + 1
+constant Most = 16
+constant Longest = 3000
+constant caller = ("  func.func @A_Go_0() {", "    func.call @A_Add_0() : () -> ()", "  }")
+constant called = ("  func.func @A_Add_0() {", "    return", "  }", "  func.func @A_Big_0() {", "    return", "    return", "    return", "  }")
+constant Sample = HotPart(
+	MlirSplit(caller + called), (0, 3, 6), (2, 5, 10), (7, 7, 7), List(Number), Dictionary(
+		("A_Go_0", 0), ("A_Add_0", 1), ("A_Big_0", 2)
+	), 3
+)
+constant Hot = HotPart(Sample, owners = (Index, 7, 7), homes = (7, 7, 7))
+constant forced = Text.Combine(caller + called, "\n").Replace("@A_Big_0() {", "@A_Big_0() attributes {llvm.passthrough = [\"alwaysinline\"]} {")
+constant Inlined = HotPart(Hot, split = MlirSplit(forced.Split("\n")))
+Clear(part Text) slow
+	File("obj/output/Cleared.owned").Write("key") is not Error and File("obj/output/Cleared.o").Write("code") is not Error
+	HotPart.Clear("obj/output/Cleared") is not Error and File("obj/output/Cleared.owned").Exists is false
+	File("obj/output/Cleared.o").Exists is false
+	for (".o", ".owned")
+		File(part + value).Delete
+Renew(before Texts, now Texts) Numbers
+	Sample.Renew(("a", "b", "c"), ("a", "b", "c")) is Sample.owners
+	Sample.Renew(List(Text), ("a", "b", "c")) is Sample.owners
+	Sample.Renew(("a", "b", "c"), ("a", "b", "d")) is (7, 7, Index)
+	before is now or before.Length is not now.Length then owners else Owners(Change(before, now))
+Change(before Texts, now Texts) Numbers
+	Sample.Change(("a", "b"), ("a", "c")) is (1)
+	for now
+		if value is not before(index)
+			index
+Owners(changed Numbers) Numbers
+	Sample.Owners(List(Number) + 2) is (7, 7, Index)
+	Sample.Owners(List(Number) + 1) is (Index, Index, 7)
+	Hot.Owners(List(Number) + 2) is (Index, 7, Index)
+	Hot.Owners(List(Number)) is Hot.owners
+	group = Group(changed)
+	joined = Moved - group + group
+	hot = joined.Length > Most or Lines(joined) > Longest then group else joined
+	for owners
+		index is in hot then HotPart.Index else Home(index)
+Group(changed Numbers) Numbers
+	Sample.Group(List(Number) + 1) is (1, 0) and Sample.Group(List(Number) + 2) is (2)
+	Sample.Group(List(Number)).Length is 0
+	mutable group = List(Mutable(Number)) + changed
+	for Range(0, Most)
+		if value < group.Length and IsSmall(group(value))
+			for Callers(group(value))
+				if value is not in group
+					group.Add(value)
+	group.Length <= Most then group else Large(changed)
+Large(changed Numbers) Numbers
+	Sample.Large((0, 1, 2)) is (2)
+	mutable large = List(Mutable(Number))
+	for changed
+		if IsSmall(value) is false
+			large.Add(value)
+	large.Length > Most then List(Number) else large
+Callers(at Number) Numbers
+	Sample.Callers(1) is (0) and Sample.Callers(2).Length is 0
+	mark = "call @" + split.Name(split.lines(starts(at))) + "("
+	use = CallUse(split, starts, ends, names, names, small)
+	for starts
+		if index is not at and Home(index) is Home(at) and use.HasLine(value + 1, ends(index), mark)
+			index
+Moved Numbers
+	Sample.Moved.Length is 0 and Hot.Moved is (0)
+	for owners
+		if value is HotPart.Index
+			index
+Copies Numbers
+	Sample.Copies.Length is 0 and Hot.Copies is (1)
+	mutable found = List(Mutable(Number)) + Moved
+	hot = found.Length
+	for Range(0, hot is 0 then 0 else Most * 4)
+		if value < found.Length
+			for Callees(found(value))
+				if value is not in found
+					found.Add(value)
+	found.Slice(hot, found.Length - hot)
+Callees(at Number) Numbers
+	Hot.Callees(0) is (1) and Hot.Callees(1).Length is 0
+	for Range(starts(at) + 1, ends(at))
+		name = split.lines(value).IndexOf("func.call @") > 0 then split.Name(split.lines(value)) else ""
+		if name is in names and IsCopied(names(name), Home(at))
+			names(name)
+IsCopied(at Number, home Number) Boolean
+	Hot.IsCopied(1, 7) and Hot.IsCopied(1, 8) is false and Hot.IsCopied(0, 7) is false and Hot.IsCopied(2, 7) is false
+	Inlined.IsCopied(2, 7)
+	header = split.Public(split.lines(starts(at)))
+	isKept = header.IndexOf("noinline") >= 0 or header.IndexOf("linkage") >= 0
+	header.StartsWith("  func.func ") and isKept is false and owners(at) is home and IsSmall(at)
+Home(at Number) Number
+	Sample.Home(0) is 7 and Hot.Home(0) is 7
+	homes.Length is 0 then owners(at) else homes(at)
+IsSmall(at Number) Boolean
+	Sample.IsSmall(0) and Sample.IsSmall(2) is false and Inlined.IsSmall(2)
+	ends(at) - starts(at) + 1 <= small or split.lines(starts(at)).IndexOf("alwaysinline") > 0
+Lines(functions Numbers) Number
+	Sample.Lines((0, 2)) is 8
+	mutable total = 0
+	for functions
+		total = total + ends(value) - starts(value) + 1
+	total
