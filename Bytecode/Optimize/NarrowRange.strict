@@ -19,8 +19,10 @@ IsNonZero Boolean
 Exact(number Number) NarrowRange
 	Zero.Exact(7) is NarrowRange(7, 7) and Zero.Exact(-Limit) is NarrowRange(-Limit, -Limit)
 	Zero.Exact(Limit + 2) is Unknown and Zero.Exact(2.5) is Unknown
+	Zero.Exact(1 + 0.0000000000000002220446049250313) is Unknown and Zero.Exact(4503599627370495.5) is Unknown
 	isPlain = number >= -Limit and number <= Limit and number is number.Floor and number - number is 0
-	isPlain and number to Text is not "-0" then NarrowRange(number, number) else Unknown
+	isNonNegZero = number is not 0 or 1 / number > 0
+	isPlain and isNonNegZero and number to Text is not "-0" then NarrowRange(number, number) else Unknown
 Bounded(low Number, high Number) NarrowRange
 	Zero.Bounded(0, 255) is ByteRange and Zero.Bounded(-Limit, Limit + 2) is Unknown
 	low <= high and low >= -Limit and high <= Limit then NarrowRange(low, high) else Unknown
@@ -45,7 +47,8 @@ Multiply(other NarrowRange) NarrowRange
 	ByteRange.Multiply(Zero.Exact(4)) is NarrowRange(0, 1020)
 	Zero.Exact(100000000).Multiply(Zero.Exact(100000000)) is Unknown
 	Zero.Exact(3).Multiply(Zero.Exact(3002399751580331)) is Unknown
-	if IsKnown is false or other.IsKnown is false
+	Zero.Multiply(Zero.Exact(-1)) is Unknown
+	if IsKnown is false or other.IsKnown is false or HasSignZero(other)
 		return Unknown
 	left = (-min).Maximum(max)
 	right = (-other.min).Maximum(other.max)
@@ -54,6 +57,9 @@ Multiply(other NarrowRange) NarrowRange
 	if right > (BitLimit / left).Floor
 		return left % 2 is 0 and left * right is Limit then Product(other) else Unknown
 	Product(other)
+HasSignZero(other NarrowRange) Boolean
+	Zero.HasSignZero(Zero.Exact(-1)) and Bool.HasSignZero(Zero) is false
+	min <= 0 and max >= 0 and other.min < 0 or other.min <= 0 and other.max >= 0 and min < 0
 Product(other NarrowRange) NarrowRange
 	NarrowRange(-2, 3).Product(NarrowRange(-4, 5)) is NarrowRange(-12, 15)
 	p0 = min * other.min
@@ -63,9 +69,10 @@ Product(other NarrowRange) NarrowRange
 	Bounded(p0.Minimum(p1).Minimum(p2).Minimum(p3), p0.Maximum(p1).Maximum(p2).Maximum(p3))
 FloorDivide(other NarrowRange) NarrowRange
 	Zero.Exact(-7).FloorDivide(Zero.Exact(2)) is NarrowRange(-4, -4)
+	Zero.FloorDivide(Zero.Exact(-1)) is Unknown
 	NarrowRange(0, 65535).FloorDivide(Zero.Exact(64)) is NarrowRange(0, 1023)
 	ByteRange.FloorDivide(Bool) is Unknown
-	if IsKnown is false or other.IsNonZero is false
+	if IsKnown is false or other.IsNonZero is false or HasSignZero(other)
 		return Unknown
 	q0 = (min / other.min).Floor
 	q1 = (min / other.max).Floor
@@ -75,8 +82,11 @@ FloorDivide(other NarrowRange) NarrowRange
 Modulo(other NarrowRange) NarrowRange
 	ByteRange.Modulo(Zero.Exact(8)) is NarrowRange(0, 7)
 	NarrowRange(-10, 10).Modulo(Zero.Exact(3)) is NarrowRange(-2, 2)
+	Zero.Exact(-Limit).Modulo(Zero.Exact(2)) is Unknown
 	ByteRange.Modulo(Bool) is Unknown
 	if IsKnown is false or other.IsNonZero is false
+		return Unknown
+	if min <= -Limit or max >= Limit or other.min <= -Limit or other.max >= Limit
 		return Unknown
 	limit = (-other.min).Maximum(other.max) - 1
 	Bounded(min >= 0 then 0 else (-limit).Maximum(min), max <= 0 then 0 else limit.Minimum(max))

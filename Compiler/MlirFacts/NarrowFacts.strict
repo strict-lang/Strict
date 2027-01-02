@@ -197,6 +197,25 @@ RejectsOverflow Boolean
 	).IsNarrow("b") is false
 	Empty.Build(Empty.Store("c", 0) + EndlessAdd).IsNarrow("c") is false
 	Empty.Build(Empty.Store("n", 1000000000000000) + BigLoopAdd).IsNarrow("c") is false
+	Empty.Build(
+		Empty.Store("am", NarrowRange.Limit) + Empty.Store("am", 2) + Empty.Store("am", 3) + (
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "am"),
+			InstructionEntry.LoadNumber(1, 1),
+			InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "am")
+		)
+	).IsNarrow("am") is false
+	Empty.Build(
+		Empty.Store("am", NarrowRange.Limit) + Empty.Store("am", 2) + Empty.Store("am", 3)
+	).Ranges is List(NarrowRange) + NarrowRange(2, NarrowRange.Limit)
+	Empty.Build(
+		Empty.Store("s", 7) + Empty.AndSeq(0, "zr") + (
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "zr"),
+			InstructionEntry.LoadNumber(4, -1),
+			InstructionEntry.Binary(InstructionType.Multiply, (3, 4, 5)),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "ng")
+		)
+	).IsNarrow("ng") is false
 	true
 RejectsNonInteger Boolean
 	Empty.Build(Empty.Store("x", 2.5)).IsNarrow("x") is false
@@ -208,6 +227,9 @@ RejectsNonInteger Boolean
 	Empty.Build(Empty.Store("a", 3) + Empty.PairOp(2, InstructionType.Divide, "q")).IsNarrow("q") is false
 	Empty.Build(Empty.Store("d", 0) + DivByVar).IsNarrow("q") is false
 	Empty.Build(Empty.Store("d", 0) + ModByVar).IsNarrow("r") is false
+	Empty.Build(
+		Empty.Store("c", 0) + BoundedLoop.Slice(0, 3) + InstructionEntry.LoadNumber(2, 0.5) + BoundedLoop.Slice(4, 3)
+	).IsNarrow("c") is false
 	Empty.Build(
 		(LoadParam0, Floor0, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "f")),
 		NumParam

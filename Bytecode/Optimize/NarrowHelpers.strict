@@ -1,6 +1,8 @@
 has instructions List(InstructionEntry)
 constant Empty = NarrowHelpers(List(InstructionEntry))
 constant SampleCall = InstructionEntry.Invoke(0, ("Strict/A", "B", "Strict/Boolean"), List(Number), -1)
+constant FloorName = "Floor"
+constant mathKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
 constant unsafeWrites = (
 	InstructionType.InvokeWriteToList,
 	InstructionType.InvokeWriteToTable,
@@ -35,7 +37,7 @@ IsFusableDivide(at Number, dst Number) Boolean
 	if floorAt >= instructions.Length
 		return false
 	floor = instructions(floorAt)
-	isFloor = floor.kind is InstructionType.Invoke and floor.texts.Length > 1 and floor.texts(1) is "Floor"
+	isFloor = floor.kind is InstructionType.Invoke and floor.texts.Length > 1 and floor.texts(1) is FloorName
 	if isFloor is false or floor.texts.First is not "Strict/Number" or PayloadDecoder(floor).Instance is not dst
 		return false
 	floor.payload.First is dst or HasNoLaterRead(floorAt + 1, dst)
@@ -78,3 +80,69 @@ AreArgsSafe(decoder PayloadDecoder, state NarrowState) Boolean
 		if state.IsSafe(value) is false
 			return false
 	true
+IsArith(at Number) Boolean
+	Empty.IsArith(0) is false
+	if at < 0 or at >= instructions.Length
+		return false
+	entry = instructions(at)
+	if entry.kind is in mathKinds or entry.kind is InstructionType.Divide and IsFusableDivide(at, entry.payload(3))
+		return true
+	isCall = entry.kind is InstructionType.Invoke and entry.texts.Length > 1
+	isNum = isCall and TypeEntry.ShortName(entry.texts.First) is TypeName.Number
+	isNum and entry.texts(1) is in (Keyword.And, Keyword.Or, Keyword.Xor, FloorName)
+ArithVars(vars Texts) Texts
+	Empty.ArithVars(List(Text)).Length is 0
+	if vars.Length is 0
+		return List(Text)
+	reuse = LoadReuse(instructions)
+	mutable used = List(Mutable(Text))
+	for vars
+		if HasArithUse(value, reuse)
+			used.Add(value)
+	used.Length is 0 then used else WithComparedVars(vars, used, reuse)
+HasArithUse(name Text, reuse LoadReuse) Boolean
+	Empty.HasArithUse("x", LoadReuse(List(InstructionEntry))) is false
+	for instructions
+		if VarAt(index, value, List(Text) + name, reuse) is name
+			return true
+		if IsArith(index) and ReadsVar(index, name, reuse)
+			return true
+	false
+ReadsVar(pos Number, name Text, reuse LoadReuse) Boolean
+	Empty.ReadsVar(0, "x", LoadReuse(List(InstructionEntry))) is false
+	if pos < 0 or pos >= instructions.Length
+		return false
+	for reuse.Reads(instructions(pos))
+		if LoadedName(reuse.Writer(value, pos, -1)) is name
+			return true
+	false
+VarAt(pos Number, entry InstructionEntry, vars Texts, reuse LoadReuse) Text
+	Empty.VarAt(0, SampleCall, List(Text), LoadReuse(List(InstructionEntry))) is ""
+	if entry.kind is not InstructionType.StoreRegisterToVariable or entry.texts.Length is 0
+		return ""
+	target = entry.texts.First
+	writer = target is in vars then reuse.Writer(entry.payload.First, pos, -1) else Number.NotFound
+	writer >= 0 and IsArith(writer) then target else ""
+WithComparedVars(vars Texts, seed Texts, reuse LoadReuse) Texts
+	Empty.WithComparedVars(List(Text), List(Text), LoadReuse(List(InstructionEntry))).Length is 0
+	mutable all = List(Mutable(Text))
+	for seed
+		all.Add(value)
+	for instructions
+		if value.kind > InstructionType.StoreSeparator and value.kind < InstructionType.BinaryOperatorsSeparator
+			name = CmpPartner(index, (vars, seed), reuse)
+			if name is not "" and name is not in all
+				all.Add(name)
+	all
+CmpPartner(pos Number, scope List(Texts), reuse LoadReuse) Text
+	Empty.CmpPartner(0, (List(Text), List(Text)), LoadReuse(List(InstructionEntry))) is ""
+	if pos < 0 or pos >= instructions.Length
+		return ""
+	entry = instructions(pos)
+	n1 = LoadedName(reuse.Writer(entry.payload(1), pos, -1))
+	n2 = LoadedName(reuse.Writer(entry.payload(2), pos, -1))
+	n1 is in scope(1) and n2 is in scope(0) then n2 else n2 is in scope(1) and n1 is in scope(0) then n1 else ""
+LoadedName(writerPos Number) Text
+	Empty.LoadedName(Number.NotFound) is ""
+	isLoad = writerPos >= 0 and instructions(writerPos).kind is InstructionType.LoadVariableToRegister
+	isLoad then instructions(writerPos).texts.First else ""

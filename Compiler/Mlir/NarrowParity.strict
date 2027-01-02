@@ -1,0 +1,86 @@
+has seed Number
+constant Sample = NarrowParity(7)
+constant badStepError = Error("badStep")
+constant tinyEpsilon = 0.0000000000000002220446049250313
+constant halfEdge = 4503599627370495.5
+constant maxExactBase = 4503599627370495
+constant exactLimit = 9007199254740992
+constant bigInput = 100000000000000000000
+constant bigExpected = 200000000000000000000
+constant divRest = 3.5
+constant lastPassTotal = 9.5
+constant faultReturn = 99
+constant backLen = 12
+constant fwdItem = 20
+IsWholeFractions Boolean
+	Sample.IsWholeFractions
+	mutable tiny = 1 + (seed - 7)
+	tiny = tiny + tinyEpsilon
+	mutable half = halfEdge + (seed - 7)
+	half = half + 0
+	tiny is not 1 and tiny - 1 > 0 and half - maxExactBase is 0.5
+AreLargeNumbers Boolean
+	Sample.AreLargeNumbers
+	mutable exactEdge = exactLimit + (seed - 7)
+	exactEdge = exactEdge + 1
+	mutable nextEven = exactLimit + (seed - 7)
+	nextEven = nextEven + 2
+	mutable huge = bigInput + (seed - 7)
+	huge = huge * 2
+	exactEdge is exactLimit and nextEven > exactLimit and huge is bigExpected
+IsDivisionAndLastPass Boolean
+	Sample.IsDivisionAndLastPass
+	mutable part = seed
+	part = part / 2
+	mutable total = 0
+	for 10
+		total = total + (index is 9 then 0.5 else 1)
+	part is divRest and total is lastPassTotal
+IsNegativeModuloAndFloor Boolean
+	Sample.IsNegativeModuloAndFloor
+	mutable neg = 0
+	neg = -seed
+	evenNeg = -4 + (seed - 7)
+	neg % 3 is -1 and seed % -3 is 1 and neg % -3 is -1 and evenNeg % 2 is 0 and (
+		-seed / 2
+	).Floor is -4 and (-seed / 4).Floor is -2 and (neg and 3) is 1
+HasSignedZeroChecks Boolean
+	Sample.HasSignedZeroChecks
+	Sample.SignedZeroAndNextWrite(false) is 0 and Sample.SignedZeroAndNextWrite(true) is 4
+SignedZeroAndNextWrite(flag Boolean) Number
+	Sample.SignedZeroAndNextWrite(false) is 0
+	mutable z = 1
+	z = seed and 0
+	if 1 / (z * -1) >= 0 or 1 / (z / -1).Floor >= 0 or 1 / (-exactLimit % 2) >= 0
+		return faultReturn
+	mutable amount = exactLimit
+	if flag
+		amount = 2
+		amount = 3
+	amount = amount + 1
+	flag then amount else amount - exactLimit
+IsOverlappingSelfCopy Boolean
+	Sample.IsOverlappingSelfCopy
+	mutable back = (1, 2)
+	for 10
+		back.Add(back(back.Length - 2))
+	mutable fwd = (10, fwdItem)
+	for 5
+		fwd.Add(fwd(1 + index))
+	mutable shared = (1, 2, 3)
+	alias = shared
+	for 4
+		shared.Add(shared(shared.Length - 2))
+	bothOk = back.Length is backLen and back.Last is 2 and fwd.Length is 7 and fwd.Last is fwdItem
+	bothOk and shared.Length is 7 and alias is (1, 2, 3)
+CheckedToken(step Number) Number
+	Sample.CheckedToken(0) is 0 and Sample.CheckedToken(1) is badStepError
+	step is 1 then badStepError else 0
+MidRunError(sharedAlias Boolean) Number
+	Sample.MidRunError(false) is badStepError
+	mutable list = (1)
+	alias = list
+	for 3
+		if CheckedToken(index) is 0
+			list.Add(list(list.Length - 1))
+	sharedAlias then alias.Length else list.Length

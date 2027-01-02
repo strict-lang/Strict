@@ -25,10 +25,26 @@ Emit(function EmitFunction) Text
 Enrich(indexed EmitFunction) EmitFunction
 	Emission(EmitModule.NoFunctions, List(Text)).Enrich(EmitFunction.Counter).kindTable.narrowOps.Length is 2
 	table = indexed.kindTable
-	narrow = NarrowFacts(indexed)
-	ops = NarrowEmit(indexed, narrow.Vars, narrow.Ranges).Ops
-	all = KindTable(table.instructions, table.kinds, table.writers, table.stores, table.hasLoop, narrow.Vars, ops)
+	emitter = ActiveNarrow(indexed)
+	all = KindTable(table.instructions, table.kinds, table.writers, table.stores, table.hasLoop, emitter.vars, emitter.Ops)
 	EmitFunction(indexed, kindTable = all)
+ActiveNarrow(indexed EmitFunction) NarrowEmit
+	Emission(EmitModule.NoFunctions, List(Text)).ActiveNarrow(EmitFunction.Counter).vars.Length is 0
+	narrow = NarrowFacts(indexed)
+	keep = NarrowHelpers(indexed.method.instructions).ArithVars(narrow.Vars)
+	if keep.Length is 0 or keep.Length is narrow.Vars.Length
+		return keep.Length is 0 then NarrowEmit(indexed, List(Text), List(NarrowRange)) else NarrowEmit(
+			indexed,
+			narrow.Vars,
+			narrow.Ranges
+		)
+	mutable keptVars = List(Mutable(Text))
+	mutable keptRanges = List(Mutable(NarrowRange))
+	for narrow.Vars
+		if value is in keep
+			keptVars.Add(value)
+			keptRanges.Add(narrow.Ranges(index))
+	NarrowEmit(indexed, keptVars, keptRanges)
 LayoutKey(used List(TypeEntry), hashes Dictionary(Text, Number)) Text
 	constant shapes = List(TypeEntry) + EmitFunction.Shape
 	Emission(EmitModule.NoFunctions, List(Text)).LayoutKey(shapes, Dictionary(("Shape", 5))) is "Shape=5"

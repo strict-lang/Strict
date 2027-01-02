@@ -14,7 +14,15 @@ constant AndLeftFloat = 7
 constant AndLeftFloatSynced = 8
 constant AndRightFloat = 9
 constant AndRightFloatSynced = 10
-constant StopFlow = (InstructionType.Jump, InstructionType.JumpEnd, InstructionType.LoopBegin, InstructionType.LoopEnd)
+constant BranchKinds = (
+	InstructionType.Jump,
+	InstructionType.JumpEnd,
+	InstructionType.JumpIfTrue,
+	InstructionType.JumpIfFalse,
+	InstructionType.JumpToIdIfFalse,
+	InstructionType.JumpToIdIfTrue
+)
+constant PureNumberMethods = (Keyword.Or, Keyword.Xor, "Floor")
 constant LoadKinds = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
 constant StoreKinds = (InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
 constant MathKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
@@ -28,10 +36,56 @@ Ops Numbers
 	Empty.Ops.Length is EmitFunction.Counter.method.instructions.Length
 	if function.Whole.Length > 0 or function.Float is not "f64" or function.IsDeferred
 		return Zeroes
-	raw = InitialOps
 	loadReuse = LoadReuse(function.method.instructions)
+	helpers = NarrowHelpers(function.method.instructions)
+	mutable ops = InitialOps
+	for 5
+		ops = StepRefine(ops, loadReuse)
+	for ops
+		if value is not KeepFloat and helpers.IsArith(index)
+			return ops
+	Zeroes
+StepRefine(raw Numbers, loadReuse LoadReuse) Numbers
+	Empty.StepRefine(
+		Empty.InitialOps,
+		LoadReuse(EmitFunction.Counter.method.instructions)
+	).Length is EmitFunction.Counter.method.instructions.Length
+	if raw.Length < function.method.instructions.Length
+		return raw
 	for function.method.instructions
 		RefineOp(index, value, raw, loadReuse)
+IsDeadCompare(at Number, op Number, raw Numbers, loadReuse LoadReuse) Boolean
+	Empty.IsDeadCompare(0, KeepFloat, List(Number), LoadReuse(List(InstructionEntry))) is false
+	Empty.IsDeadCompare(0, WriteSynced, (KeepFloat, NarrowCompare), LoadReuse(List(InstructionEntry))) is false
+	entry = function.method.instructions(at)
+	if entry.kind is not in CmpKinds or op is not in (NarrowCompare, WriteNarrow, WriteSynced)
+		return false
+	left = loadReuse.Writer(entry.payload(1), at, -1)
+	right = loadReuse.Writer(entry.payload(2), at, -1)
+	left < 0 or raw(left) is KeepFloat or right < 0 or raw(right) is KeepFloat
+NeedsPromote(writerAt Number, reg Number, raw Numbers) Boolean
+	Empty.NeedsPromote(0, 0, (0, 0, 0, 0, 0, 0, 0)) is false
+	loadReuse = LoadReuse(function.method.instructions)
+	mutable branched = false
+	for Range(writerAt + 1, function.method.instructions.Length)
+		entry = function.method.instructions(value)
+		if entry.kind is not in CmpKinds and HitsReader(entry, reg, raw(value), true)
+			return true
+		if branched is false and (loadReuse.Write(entry) is reg or entry.kind is InstructionType.Return)
+			return false
+		branched = branched or entry.kind is in BranchKinds
+	false
+HasLoopReader(writerAt Number, reg Number, at Number, raw Numbers) Boolean
+	Empty.HasLoopReader(0, 0, 0, (0, 0, 0, 0, 0, 0, 0)) is false
+	if function.method.instructions(at).kind is not InstructionType.LoopEnd
+		return false
+	begin = function.method.LoopBeginOf(at)
+	if begin < 0 or writerAt <= begin
+		return false
+	for Range(begin + 1, writerAt)
+		if HitsReader(function.method.instructions(value), reg, raw(value), false)
+			return true
+	false
 Zeroes Numbers
 	Empty.Zeroes.Length is EmitFunction.Counter.method.instructions.Length
 	for function.method.instructions
@@ -39,13 +93,19 @@ Zeroes Numbers
 RefineOp(at Number, entry InstructionEntry, raw Numbers, loadReuse LoadReuse) Number
 	Empty.RefineOp(0, InstructionEntry.Return(0), List(Number) + KeepFloat, LoadReuse(List(InstructionEntry))) is KeepFloat
 	op = raw(at)
+	if op is PromoteFloat
+		return NeedsPromote(at, WriteReg(entry, loadReuse), raw) then PromoteFloat else KeepFloat
+	if IsDeadCompare(at, op, raw, loadReuse)
+		return KeepFloat
 	if op is not in (WriteNarrow, AndLeftFloat, AndRightFloat) or entry.kind is in StoreKinds
 		return op
 	reg = loadReuse.Write(entry)
 	hasNarrow = HasReader(at, reg, raw, true)
-	if entry.kind is in LoadKinds and hasNarrow is false
-		return KeepFloat
-	HasReader(at, reg, raw, false) then op + 1 else op
+	isDeadLoad = entry.kind is in LoadKinds and hasNarrow is false
+	isDeadLoad then KeepFloat else (HasReader(at, reg, raw, false) then op + 1 else op)
+WriteReg(entry InstructionEntry, loadReuse LoadReuse) Number
+	Empty.WriteReg(InstructionEntry.Return(0), LoadReuse(List(InstructionEntry))) is Number.NotFound
+	entry.kind is InstructionType.CheckError then entry.payload.First else loadReuse.Write(entry)
 InitialOps Numbers
 	Empty.InitialOps.Length is EmitFunction.Counter.method.instructions.Length
 	mutable state = NarrowState.One.Empty(LoadReuse(function.method.instructions).RegisterCount.Maximum(1))
@@ -109,7 +169,7 @@ InitInvoke(entry InstructionEntry, prev NarrowState, next NarrowState) Number
 	name = entry.texts(1)
 	if owner is TypeName.Number and name is Keyword.And
 		return InitBitAnd(entry, prev, next)
-	if owner is TypeName.Number and name is in (Keyword.Or, Keyword.Xor, "Floor")
+	if owner is TypeName.Number and name is in PureNumberMethods
 		return next.Range(entry.payload.First).IsKnown then WriteNarrow else KeepFloat
 	if owner is TypeName.Boolean and name is Keyword.Not
 		return next.Range(entry.payload.First).IsKnown then WriteNarrow else KeepFloat
@@ -123,16 +183,17 @@ InitBitAnd(entry InstructionEntry, prev NarrowState, next NarrowState) Number
 	rightKnown = prev.Range(decoder.Arguments.First).IsKnown
 	leftKnown and rightKnown then WriteNarrow else (rightKnown then AndLeftFloat else AndRightFloat)
 HasReader(writerAt Number, reg Number, raw Numbers, wantNarrow Boolean) Boolean
-	Empty.HasReader(0, 0, (0, 0, 0, 0, 0, 0, 0), false)
+	Empty.HasReader(0, 0, (0, 0, 0, 0, 0, 0, 0), false) is false
 	loadReuse = LoadReuse(function.method.instructions)
-	mutable depth = 0
+	mutable branched = false
 	for Range(writerAt + 1, function.method.instructions.Length)
 		entry = function.method.instructions(value)
-		if HitsReader(entry, reg, raw(value), wantNarrow)
+		isLoopRead = wantNarrow is false and HasLoopReader(writerAt, reg, value, raw)
+		if HitsReader(entry, reg, raw(value), wantNarrow) or isLoopRead
 			return true
-		if loadReuse.Write(entry) is reg and depth is 0 or entry.kind is in StopFlow
-			return entry.kind is in StopFlow and wantNarrow is false
-		depth = depth + (entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue) then 1 else 0)
+		if branched is false and (loadReuse.Write(entry) is reg or entry.kind is InstructionType.Return)
+			return false
+		branched = branched or entry.kind is in BranchKinds
 	false
 HitsReader(entry InstructionEntry, reg Number, op Number, wantNarrow Boolean) Boolean
 	Empty.HitsReader(InstructionEntry.Return(0), 0, KeepFloat, false)

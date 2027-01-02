@@ -84,7 +84,8 @@ IsIndexAndReadsValid(begin Number, mergeVar Text, target Text) Boolean
 		return false
 	isLookback = IsLookbackIndex(idxWriter, begin, mergeVar, target)
 	isForward = isLookback is false and IsForwardIndex(idxWriter, begin, mergeVar, target)
-	(isLookback or isForward) and HasOnlySafeReads(begin, idxWriter, isLookback, mergeVar)
+	isFwdClean = isLookback or NonCheckReaders(instructions(position).payload(1), idxWriter, position).Length is 0
+	(isLookback or isForward) and isFwdClean and HasOnlySafeReads(begin, idxWriter, isLookback, mergeVar)
 IsLookbackIndex(idxWriter Number, begin Number, mergeVar Text, target Text) Boolean
 	ListRunCopy(ListRunFacts.CopyFunction, 7).IsLookbackIndex(6, 0, "", "result")
 	entry = function.method.instructions(idxWriter)
@@ -109,9 +110,13 @@ IsForwardIndex(idxWriter Number, begin Number, mergeVar Text, target Text) Boole
 		entry.payload(1), idxWriter, begin, blocked
 	)
 BlockedNames(target Text, mergeVar Text) Texts
-	ListRunCopy(ListRunFacts.CopyFunction, 7).BlockedNames("result", "temp").Length is 4
-	base = (target, Implicit.Index, Implicit.Value)
-	mergeVar is "" then base else base + mergeVar
+	ListRunCopy(ListRunFacts.CopyFunction, 7).BlockedNames("result", "temp").Length >= 4
+	mutable names = List(Mutable(Text)) + target + Implicit.Index + Implicit.Value
+	if mergeVar is not ""
+		names.Add(mergeVar)
+	for function.type.members
+		names.Add(value.Name)
+	names
 IsLengthOf(reg Number, before Number, begin Number, target Text) Boolean
 	ListRunCopy(ListRunFacts.CopyFunction, 7).IsLengthOf(2, 6, 0, "result")
 	instructions = function.method.instructions
@@ -145,7 +150,7 @@ IsInvariantReg(reg Number, before Number, begin Number, blocked Texts) Boolean
 		return false
 	if entry.kind is in (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
 		return true
-	isPure = entry.kind is in (InstructionType.Invoke, InstructionType.FieldLoad) or (
+	isPure = ListRunFacts(function, position).IsPureMath(entry) or (
 		entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.BinaryOperatorsSeparator
 	)
 	isPure and AreInvariant(reuse.Reads(entry), writer, begin, blocked)
@@ -175,11 +180,21 @@ IsSafeRead(loadPos Number, begin Number, idxWriter Number, forwardTarget Text) B
 	isLookback = forwardTarget is ""
 	if name is (isLookback then instructions(position).texts(0) else forwardTarget)
 		return IsSafeTargetLoad(loadPos, idxWriter, isLookback)
-	(name is Implicit.Index or isCount and name is Implicit.Value) is false or isLookback is false and (
-		loadPos is idxWriter or NonCheckReaders(instructions(loadPos).payload(0), loadPos, position) is (
-			List(Number) + idxWriter
-		)
-	)
+	if IsMemberName(name)
+		return false
+	isSingleForward = NonCheckReaders(instructions(loadPos).payload(0), loadPos, position).Length is 0
+	isIdxUse = loadPos is idxWriter and isSingleForward or NonCheckReaders(
+		instructions(loadPos).payload(0),
+		loadPos,
+		position
+	) is List(Number) + idxWriter
+	(name is Implicit.Index or isCount and name is Implicit.Value) is false or isLookback is false and isIdxUse
+IsMemberName(name Text) Boolean
+	ListRunCopy(ListRunFacts.CopyFunction, 7).IsMemberName("nope") is false
+	for function.type.members
+		if value.Name is name
+			return true
+	false
 IsSafeTargetLoad(loadPos Number, idxWriter Number, isLookback Boolean) Boolean
 	ListRunCopy(ListRunFacts.CopyFunction, 7).IsSafeTargetLoad(1, 6, true)
 	ListRunCopy(ListRunFacts.CopyFunction, 7).IsSafeTargetLoad(3, 6, true)

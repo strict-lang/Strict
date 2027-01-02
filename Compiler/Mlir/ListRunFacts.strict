@@ -9,15 +9,33 @@ constant forbiddenKinds = (
 	InstructionType.InvokeRemove,
 	InstructionType.CopyList,
 	InstructionType.Set,
-	InstructionType.ConstructValueType
+	InstructionType.ConstructValueType,
+	InstructionType.FieldLoad
 )
+constant pureNumberCalls = (
+	"Floor",
+	"Ceiling",
+	"Round",
+	"Absolute",
+	"Maximum",
+	"Minimum",
+	"Sign",
+	"Truncated",
+	Keyword.And,
+	Keyword.Or,
+	Keyword.Xor
+)
+constant boolNotMethod = "Not"
 constant resultName = "result"
 constant listTypeName = "Strict/List(Number)"
+constant listPrefix = "Strict/List("
+constant numberTypeName = "Strict/Number"
+constant booleanTypeName = "Strict/Boolean"
 constant LengthName = "Length"
 constant resultMember = MemberEntry(resultName, listTypeName, List(InstructionEntry), false)
-constant distMember = MemberEntry("distance", "Strict/Number", List(InstructionEntry), false)
+constant distMember = MemberEntry("distance", numberTypeName, List(InstructionEntry), false)
 constant lenLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, resultName)
-constant lenCall = InstructionEntry.Invoke(2, (listTypeName, LengthName, "Strict/Number"), List(Number), 1)
+constant lenCall = InstructionEntry.Invoke(2, (listTypeName, LengthName, numberTypeName), List(Number), 1)
 constant distLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "distance")
 constant subIdx = InstructionEntry.Binary(InstructionType.Subtract, (2, 3, 4))
 constant copyRead = InstructionEntry(InstructionType.IndexCall, resultName, (5, 4))
@@ -54,7 +72,7 @@ constant ForwardFunction = EmitFunction(
 	EmitFunction.Shape,
 	MethodEntry(
 		"Fwd",
-		(resultMember, MemberEntry("start", "Strict/Number", List(InstructionEntry), false)),
+		(resultMember, MemberEntry("start", numberTypeName, List(InstructionEntry), false)),
 		listTypeName,
 		ForwardBody
 	)
@@ -162,6 +180,73 @@ constant RangeFunction = EmitFunction(
 		(List(InstructionEntry) + InstructionEntry.LoopBegin(0, 1)) + copyBody.Slice(1, 9)
 	)
 )
+constant InputCondFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"InputCond",
+		(resultMember, distMember),
+		listTypeName,
+		(
+			InstructionEntry.LoopBegin(0, -1),
+			InstructionEntry.Invoke(0, ("Strict/Process", "InputLine", "Strict/Text"), List(Number), -1),
+			InstructionEntry.Binary(InstructionType.Equal, (0, 0)),
+			InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1),
+			lenLoad,
+			lenCall,
+			distLoad,
+			subIdx,
+			copyRead,
+			copyWrite,
+			InstructionEntry.Jump(InstructionType.JumpEnd, 1),
+			endLoop
+		)
+	)
+)
+constant FieldCondFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"FieldCond",
+		(resultMember, distMember),
+		listTypeName,
+		(
+			InstructionEntry.LoopBegin(0, -1),
+			InstructionEntry.Named(InstructionType.FieldLoad, 0, "counter"),
+			lenLoad,
+			lenCall,
+			distLoad,
+			subIdx,
+			copyRead,
+			copyWrite,
+			endLoop
+		)
+	)
+)
+constant CondWriteFunction = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"CondWrite",
+		(resultMember, distMember),
+		listTypeName,
+		(
+			InstructionEntry.LoopBegin(0, -1),
+			distLoad,
+			InstructionEntry.LoadNumber(1, 0),
+			InstructionEntry.Binary(InstructionType.GreaterThan, (3, 1)),
+			InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1),
+			lenLoad,
+			lenCall,
+			distLoad,
+			subIdx,
+			copyRead,
+			copyWrite,
+			InstructionEntry.Jump(InstructionType.JumpEnd, 1),
+			endLoop
+		)
+	)
+)
 constant PairFunction = EmitFunction(
 	List(TypeEntry) + PairSlots.Pairing,
 	PairSlots.Pairing,
@@ -181,6 +266,11 @@ IsStructureValid Boolean
 	ListRunFacts(TransformedFunction, 5).IsStructureValid is false
 	ListRunFacts(RangeFunction, 7).IsStructureValid is false
 	ListRunFacts(PairFunction, 7).IsStructureValid is false
+	ListRunFacts(InputCondFunction, 8).IsStructureValid is false and ListRunFacts(
+		FieldCondFunction,
+		6
+	).IsStructureValid is false
+	ListRunFacts(CondWriteFunction, 9).IsStructureValid is false
 	begin = BeginPosition
 	if begin < 0 or IsKindValid(Target) is false
 		return false
@@ -233,13 +323,32 @@ WritePosition(begin Number, end Number) Number
 	found
 HasBadInstruction(begin Number, end Number) Boolean
 	ListRunFacts(NestedFunction, 4).HasBadInstruction(0, 6)
+	ListRunFacts(InputCondFunction, 8).HasBadInstruction(0, 11)
+	ListRunFacts(FieldCondFunction, 6).HasBadInstruction(0, 8)
 	ListRunFacts(CopyFunction, 7).HasBadInstruction(0, 9) is false
 	instructions = function.method.instructions
 	for Range(begin + 1, end)
 		entry = instructions(value)
-		if entry.kind is in forbiddenKinds or entry.kind is InstructionType.IndexCall and value is not position
+		isBadCall = entry.kind is InstructionType.Invoke and (value >= position or IsAllowedCall(value) is false)
+		isBadIdx = entry.kind is InstructionType.IndexCall and value is not position
+		if entry.kind is in forbiddenKinds or isBadCall or isBadIdx
 			return true
 	false
+IsAllowedCall(pos Number) Boolean
+	ListRunFacts(CopyFunction, 7).IsAllowedCall(4)
+	ListRunFacts(InputCondFunction, 8).IsAllowedCall(1) is false
+	entry = function.method.instructions(pos)
+	isLen = entry.texts.Length >= 2 and entry.texts(1) is LengthName and (
+		entry.texts(0).StartsWith(listPrefix) or entry.texts(0) is TypeName.List
+	)
+	isLen or IsPureMath(entry)
+IsPureMath(entry InstructionEntry) Boolean
+	ListRunFacts(CopyFunction, 7).IsPureMath(InstructionEntry.Return(0)) is false
+	if entry.kind is not InstructionType.Invoke or entry.texts.Length < 2
+		return false
+	typeMatchesNum = entry.texts(0) is numberTypeName or entry.texts(0) is TypeName.Number
+	typeMatchesBool = entry.texts(0) is booleanTypeName or entry.texts(0) is TypeName.Boolean
+	typeMatchesNum and entry.texts(1) is in pureNumberCalls or typeMatchesBool and entry.texts(1) is boolNotMethod
 MergeVariable(writePos Number, end Number) Text
 	ListRunFacts(MergingFunction, 12).MergeVariable(16, 17) is "temp"
 	ListRunFacts(CopyFunction, 7).MergeVariable(8, 9) is ""
@@ -309,11 +418,11 @@ IsMergeUsedOutside(begin Number, writePos Number, end Number, mergeVar Text) Boo
 	false
 HasBadTail(writePos Number, end Number) Boolean
 	ListRunFacts(CopyFunction, 7).HasBadTail(8, 9) is false
+	ListRunFacts(CondWriteFunction, 9).HasBadTail(10, 12)
 	instructions = function.method.instructions
 	for Range(writePos + 1, end)
 		entry = instructions(value)
-		isAllowed = entry.kind is InstructionType.CheckError or entry.kind is InstructionType.JumpEnd
 		isSelfLoad = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is Target
-		if isAllowed is false and isSelfLoad is false
+		if entry.kind is not InstructionType.CheckError and isSelfLoad is false
 			return true
 	false

@@ -4,6 +4,7 @@ constant Empty = NarrowScan(EmitFunction.Counter, List(Text))
 constant SampleVar = NarrowScan(EmitFunction.Counter, List(Text) + "a")
 constant BytesFormat = 9
 constant MaxCollectionTrips = 1099511627776
+constant Unwritten = NarrowRange(2, 0)
 FixedVars List(NarrowRange)
 	Empty.FixedVars.Length is 0
 	if vars.Length is 0 or function.Whole.Length > 0 or function.Float is not "f64" or function.IsDeferred
@@ -64,7 +65,7 @@ IsSame(left List(NarrowRange), right List(NarrowRange)) Boolean
 Simulate(initial List(NarrowRange), isSeed Boolean) List(NarrowRange)
 	Empty.Simulate(List(NarrowRange), false).Length is 0
 	mutable cur = List(Mutable(NarrowRange)) + initial
-	mutable written = List(Mutable(NarrowRange)) + NarrowState.One.FilledRanges(vars.Length, NarrowRange(2, 0))
+	mutable written = List(Mutable(NarrowRange)) + NarrowState.One.FilledRanges(vars.Length, Unwritten)
 	mutable state = NarrowState.One.Empty(LoadReuse(function.method.instructions).RegisterCount.Maximum(1))
 	for function.method.instructions
 		idx = WriteIndex(value)
@@ -74,8 +75,9 @@ Simulate(initial List(NarrowRange), isSeed Boolean) List(NarrowRange)
 		state = NarrowEval(function, vars, cur).Step(index, state)
 	FinishWritten(written)
 NextWrite(prev NarrowRange, incoming NarrowRange) NarrowRange
-	Empty.NextWrite(NarrowRange(2, 0), NarrowRange.ByteRange) is NarrowRange.ByteRange
-	prev.min is 2 then incoming else prev.Union(incoming)
+	Empty.NextWrite(Unwritten, NarrowRange.ByteRange) is NarrowRange.ByteRange
+	Empty.NextWrite(NarrowRange(2, 5), NarrowRange(3, 3)) is NarrowRange(2, 5)
+	prev is Unwritten then incoming else prev.Union(incoming)
 FinishWritten(written List(NarrowRange)) List(NarrowRange)
 	SampleVar.FinishWritten(List(NarrowRange) + NarrowRange(2, 0)) is List(NarrowRange) + NarrowRange.Unknown
 	for vars.Length
@@ -119,8 +121,9 @@ LoopBound(at Number, startRange NarrowRange, endRange NarrowRange) Number
 	if entry.kind is not InstructionType.LoopBegin or isEndless
 		return Number.NotFound
 	if entry.payload.Length > 1 and entry.payload(1) is 1
-		isKnown = startRange.IsKnown and endRange.IsKnown
-		return isKnown then (endRange.max - startRange.min).Maximum(0) else Number.NotFound
+		up = endRange.max - startRange.min
+		down = startRange.max - endRange.min
+		return startRange.IsKnown and endRange.IsKnown then up.Maximum(down).Maximum(0) else Number.NotFound
 	kind = KindFacts(function).KindOf(at, entry.payload.First)
 	isText = NumberFormats.Format(kind) is BytesFormat or TypeEntry.ShortName(kind) is TypeName.Text
 	isSeries = kind.StartsWith("List(") or kind.StartsWith("Strict/List(") or isText
