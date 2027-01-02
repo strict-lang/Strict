@@ -77,7 +77,7 @@ constant mlirParts = (
 	"\nfunc.func private @test_pin_body(%o: ~p, %f: i64, %t: i64) -> f64 {\n%a = llvm.ptrtoint %o : ~p to",
 	" i64\n~crc_pin(%a) : (i64) -> ()\n%z = ~a0.0 : f64\nreturn %z : f64\n}"
 )
-constant m39 = "\nfunc.func @test_released() {\n~cgc_release() : () -> ()\nreturn\n}"
+constant m39 = "\nfunc.func @test_released() {\n%m = ~a1000000 : i64\n~cgc_release(%m) : (i64) -> ()\nreturn\n}"
 constant recordRcParts = (
 	"\n~crc_counted() : () -> ()\n%s96 = ~a96 : i64\n%bx = ~calloc(%s96) : (i64) -> ~p\n",
 	"%bxb = ~cbits(%bx) : (~p) -> f64\n~cpin(%bxb) : (f64) -> ()\nfunc.call @test_seed_dirty(%bx) : (~p) -> ()\n",

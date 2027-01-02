@@ -11854,7 +11854,8 @@
   }
   // before waiting for a batch of other processes (16 mlir-opt take 2.4 GB) when at least as much was allocated since
   // the last full collection as it kept and 64 MB: collect, sweep every page and give the free pages back except 64 MB.
-  // Not when 2 GB and 1 GB for each tool are free: it took 0.15 s before the one clang of an edited program
+  // Not when 2 GB, 1 GB for each tool and 16 times what was allocated are free: it took 0.15 s before the one clang of an
+  // edited program. Many big programs that wait side by side still give theirs back
   func.func private @strict_gc_release(%tools: i64) {
     %busy = func.call @strict_rc_busy() : () -> i1
     cf.cond_br %busy, ^done, ^check
@@ -11872,7 +11873,11 @@
     %gigabyte = arith.constant 1073741824.0 : f64
     %shares = arith.addi %tools, %spare : i64
     %shareNumber = arith.sitofp %shares : i64 to f64
-    %needed = arith.mulf %shareNumber, %gigabyte : f64
+    %toolBytes = arith.mulf %shareNumber, %gigabyte : f64
+    %sixteen = arith.constant 16.0 : f64
+    %held = arith.uitofp %allocated : i64 to f64
+    %heldBytes = arith.mulf %held, %sixteen : f64
+    %needed = arith.addf %toolBytes, %heldBytes : f64
     %available = func.call @strict_memory_available() : () -> f64
     %isShort = arith.cmpf olt, %available, %needed : f64
     cf.cond_br %isShort, ^release, ^done
